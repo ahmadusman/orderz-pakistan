@@ -10,6 +10,15 @@ export function sanitizePaymentMethods(pm) {
     if (!m || typeof m !== 'object') continue;
     const clean = { ...m };
     if (method === 'moneris') { delete clean.api_key; delete clean.store_id; }
+    // PayFast carries only its enable flag publicly. The merchant id, secured key,
+    // merchant name and mode are credentials and live in VendorPaymentCredentials.
+    if (method === 'payfast') {
+      result[method] = {
+        enabled: clean.enabled === true,
+        label: clean.label || 'Card / Wallet / Raast (PayFast)',
+      };
+      continue;
+    }
     result[method] = clean;
   }
   return result;

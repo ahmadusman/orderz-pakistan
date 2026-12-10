@@ -234,6 +234,9 @@ export default function StoreSettings() {
         raast: { enabled: false, account_title: '', raast_id: '', instructions: '', ...(currentUser.vendor_payment_methods?.raast || {}) },
         jazzcash: { enabled: false, account_title: '', mobile_number: '', instructions: '', ...(currentUser.vendor_payment_methods?.jazzcash || {}) },
         easypaisa: { enabled: false, account_title: '', mobile_number: '', instructions: '', ...(currentUser.vendor_payment_methods?.easypaisa || {}) },
+        // Credential fields start empty — they are never read back from the
+        // public profile; credMask shows what is already saved server-side.
+        payfast: { enabled: false, merchant_id: '', secured_key: '', merchant_name: '', mode: '', ...(currentUser.vendor_payment_methods?.payfast || {}) },
         square: { enabled: false, instructions: '', ...(currentUser.vendor_payment_methods?.square || {}) },
         moneris: { enabled: false, instructions: '', ...(currentUser.vendor_payment_methods?.moneris || {}), api_key: '', store_id: '' },
         google_pay: { enabled: false, merchant_id: '', instructions: '', ...(currentUser.vendor_payment_methods?.google_pay || {}) },
@@ -267,6 +270,19 @@ export default function StoreSettings() {
       const monerisStore = data.vendor_payment_methods?.moneris?.store_id || '';
       if (data.vendor_payment_methods?.moneris) { data.vendor_payment_methods.moneris.api_key = ''; data.vendor_payment_methods.moneris.store_id = ''; }
 
+      // PayFast credentials are secrets too: they go ONLY to VendorPaymentCredentials.
+      // Only the enable flag is left on the payment methods object, so nothing
+      // credential-shaped can ever reach the public profile.
+      const pf = data.vendor_payment_methods?.payfast || {};
+      const pfMerchantId = String(pf.merchant_id || '').trim();
+      const pfSecuredKey = String(pf.secured_key || '').trim();
+      const pfMerchantName = String(pf.merchant_name || '').trim();
+      const pfMode = pf.mode || credMask.payfast_mode || 'sandbox';
+      const pfEnabled = pf.enabled === true;
+      if (data.vendor_payment_methods?.payfast) {
+        data.vendor_payment_methods.payfast = { enabled: pfEnabled };
+      }
+
       // Save to User entity — only when editing your own account.
       // When an admin is viewing another vendor (claimed or unclaimed listing),
       // we must NOT call updateMe (that would overwrite the admin's own account).
@@ -284,13 +300,18 @@ export default function StoreSettings() {
 
       // Persist any newly-entered payment secrets to the restricted
       // credentials entity.
-      const hasCredentialUpdate = !!(monerisKey || monerisStore);
+      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode);
       if (!isUnclaimedListing && hasCredentialUpdate) {
         try {
           const credRes = await base44.functions.invoke('saveVendorCredentials', {
             target_vendor_id: isAdminViewing ? user.id : undefined,
             moneris_api_key: monerisKey,
             moneris_store_id: monerisStore,
+            payfast_enabled: pfEnabled,
+            payfast_mode: pfMode,
+            payfast_merchant_id: pfMerchantId,
+            payfast_secured_key: pfSecuredKey,
+            payfast_merchant_name: pfMerchantName,
           });
           if (credRes.data) setCredMask(credRes.data);
         } catch (e) { console.error('Credential save failed', e); }

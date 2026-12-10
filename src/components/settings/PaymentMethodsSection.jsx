@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import GatewayOffBanner from '@/components/settings/GatewayOffBanner';
 import ManualTransferMethods from '@/components/settings/ManualTransferMethods';
+import PayFastCard from '@/components/settings/PayFastCard';
 
 // Extracted VERBATIM from StoreSettings' Payment Methods tab — the inline
 // version is the source of truth (this file's previous content was a stale,
@@ -93,6 +94,15 @@ export default function PaymentMethodsSection({
                   formData={formData}
                   updatePaymentMethod={updatePaymentMethod}
                   gatewayAvailable={gatewayAvailable}
+                />
+
+                {/* PayFast — automated online checkout. Its credentials are saved
+                    to the restricted VendorPaymentCredentials entity; only the
+                    enable flag reaches the public profile. */}
+                <PayFastCard
+                  formData={formData}
+                  updatePaymentMethod={updatePaymentMethod}
+                  credMask={credMask}
                 />
 
                 {/* Square — enablement only. The OAuth connection (and its

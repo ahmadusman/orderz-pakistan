@@ -20,9 +20,19 @@ export default async function (req: Request) {
     if (body.moneris_api_key) update.moneris_api_key = String(body.moneris_api_key).trim();
     if (body.moneris_store_id) update.moneris_store_id = String(body.moneris_store_id).trim();
     if (body.foodhub_api_key) update.foodhub_api_key = String(body.foodhub_api_key).trim();
+
+    // PayFast credentials — secrets stay in this entity only. The enable flag and the
+    // environment are always written (they are what the checkout path reads); the
+    // credential values are written only when the vendor typed a new one.
+    if (typeof body.payfast_enabled === 'boolean') update.payfast_enabled = body.payfast_enabled;
+    if (body.payfast_mode === 'sandbox' || body.payfast_mode === 'live') update.payfast_mode = body.payfast_mode;
+    if (body.payfast_merchant_id) update.payfast_merchant_id = String(body.payfast_merchant_id).trim();
+    if (body.payfast_secured_key) update.payfast_secured_key = String(body.payfast_secured_key).trim();
+    if (body.payfast_merchant_name) update.payfast_merchant_name = String(body.payfast_merchant_name).trim();
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
-        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key'].includes(f)) {
+        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key'].includes(f)) {
           update[f] = '';
         }
       }
@@ -43,6 +53,12 @@ export default async function (req: Request) {
       moneris_store_id_masked: mask(record?.moneris_store_id),
       foodhub_api_key_configured: !!record?.foodhub_api_key,
       foodhub_api_key_masked: mask(record?.foodhub_api_key),
+      payfast_enabled: !!record?.payfast_enabled,
+      payfast_mode: record?.payfast_mode || 'sandbox',
+      payfast_merchant_id_configured: !!record?.payfast_merchant_id,
+      payfast_merchant_id_masked: mask(record?.payfast_merchant_id),
+      payfast_secured_key_configured: !!record?.payfast_secured_key,
+      payfast_merchant_name: record?.payfast_merchant_name || '',
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });
