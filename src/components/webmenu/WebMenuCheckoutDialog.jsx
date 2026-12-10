@@ -220,7 +220,11 @@ export default function WebMenuCheckoutDialog({
             <Select value={orderForm.payment_method} onValueChange={v => setOrderForm(p => ({...p, payment_method: v}))}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {allowedPaymentOptions.map((o) => (
+                {allowedPaymentOptions
+                  // PayFast charges the FULL order total, so it is never offered
+                  // beside a partial gift card (same rule as the app checkout).
+                  .filter((o) => !(o.value === 'payfast' && appliedGiftCard && calculateFinalTotal() > 0))
+                  .map((o) => (
                   <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                 ))}
               </SelectContent>

@@ -152,7 +152,7 @@ export default function CustomerCheckoutDialog({
   // customer already covered with the gift card.
   useEffect(() => {
     if (!appliedGiftCard || giftCardCoversAll) return;
-    if (orderForm.payment_method !== 'square') return;
+    if (!['square', 'payfast'].includes(orderForm.payment_method)) return;
     setOrderForm((f) => ({
       ...f,
       payment_method: pm.cash_on_delivery?.enabled ? 'cash'
@@ -737,7 +737,7 @@ export default function CustomerCheckoutDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {allowedPaymentOptions
-                    .filter((o) => !(o.value === 'square' && appliedGiftCard))
+                    .filter((o) => !(['square', 'payfast'].includes(o.value) && appliedGiftCard))
                     .map((o) => (
                       <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                     ))}

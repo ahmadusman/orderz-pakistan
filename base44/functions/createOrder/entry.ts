@@ -605,9 +605,16 @@ export default async function(req: Request) {
       // vendor's own bank or wallet, and only the vendor can confirm the money
       // arrived (verifyManualPayment). Until then it is visible on the board but
       // not workable and never kitchen-visible — see manualPayments.ts.
+      //
+      // PAYFAST starts in the same state: the customer is redirected to PayFast's
+      // hosted page right after this order is created, and only its verified
+      // callback (or the vendor) confirms the money. Starting 'pending' would put
+      // an unpaid order on the board as workable if the customer never finishes.
       payment_status: useTrusted
         ? (payment_status || 'pending')
-        : (isManualTransferMethod(payment_method) ? AWAITING_VERIFICATION_STATUS : 'pending'),
+        : ((isManualTransferMethod(payment_method) || String(payment_method || '').toLowerCase() === 'payfast')
+          ? AWAITING_VERIFICATION_STATUS
+          : 'pending'),
       payment_reference: useTrusted ? (payment_reference || '') : '',
       notes: notes || '',
       delivery_location: delivery_location || null,

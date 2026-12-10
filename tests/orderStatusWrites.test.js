@@ -46,6 +46,8 @@ const ALLOWED_STATUS_WRITERS = {
   'base44/functions/managePOSTerminal/entry.ts': 'POS settle_check (paid + delivered in one settlement write) and terminal order creation (initial status, not a transition).',
   'base44/functions/manageRiderDelivery/entry.ts': 'assign_rider stamps rider + out_for_delivery atomically (safe today: same write carries the rider); cancel_dispatch restores confirmed; complete_delivery marks delivered from the rider flow. FLAGGED for routing through the gate.',
   'base44/functions/manageUberDelivery/entry.ts': 'resolve_failure switches a failed dispatch to pickup/ready through the canonical refund path.',
+  'base44/functions/payfastCallback/entry.ts': 'Verified gateway callback writes paid + confirmed in ONE write (a payment status alone would leave a paid order unworkable); the trust boundary is the SHA-256 signature check, not a staff action.',
+  'base44/functions/verifyManualPayment/entry.ts': 'Vendor confirms a manual transfer: paid + confirmed in ONE write so an order is never paid but unworkable.',
   'base44/functions/updateOrderStatus/entry.ts': 'THE canonical status function — owns the rider gate.',
   'base44/shared/uberDirect.ts': 'Uber Direct driver-webhook mirror (partner reports pickup/delivered; trust boundary is the webhook signature check).',
 };
