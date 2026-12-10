@@ -58,6 +58,10 @@ export const PAYMENT_GATEWAYS = [
     id: 'easypaisa', name: 'Easypaisa', markets: ['CA', 'PK'], implemented: true,
     note: 'Manual pay-by-transfer: checkout shows the vendor\'s EasyPaisa wallet and the vendor confirms the payment.',
   },
+  {
+    id: 'payfast', name: 'Card / Wallet / Raast (PayFast)', markets: ['CA', 'PK'], implemented: true,
+    note: 'Hosted checkout at gopayfast (Pakistan): the customer pays by card, wallet or Raast on PayFast\'s page and the money lands in the vendor\'s own PayFast merchant account.',
+  },
 ];
 
 export function gatewayById(id) {
@@ -95,6 +99,7 @@ export const CUSTOMER_PAYMENT_METHOD_TO_GATEWAY = {
   apple_pay: 'apple_pay',
   jazzcash: 'jazzcash',
   easypaisa: 'easypaisa',
+  payfast: 'payfast',
 };
 
 // Gate for customer payment methods. Unknown values are rejected — the same

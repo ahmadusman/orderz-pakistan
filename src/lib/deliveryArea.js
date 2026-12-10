@@ -62,7 +62,7 @@ export function isLocationInDeliveryArea(profile, zones, location) {
 /** Prepaid methods this vendor actually offers (square / stripe / paypal / transfer). */
 export function prepaidMethodsOffered(profile) {
   const pm = profile?.vendor_payment_methods || {};
-  return ['square', 'stripe', 'paypal', 'bank_transfer'].filter((key) => pm[key]?.enabled);
+  return ['square', 'stripe', 'paypal', 'payfast', 'bank_transfer'].filter((key) => pm[key]?.enabled);
 }
 
 // One geocode per distinct address, shared across surfaces — a customer

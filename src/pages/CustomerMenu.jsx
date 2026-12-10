@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import CustomerCheckoutDialog from '@/components/checkout/CustomerCheckoutDialog';
 import ManualTransferPayDialog from '@/components/checkout/ManualTransferPayDialog';
 import { isManualTransferMethod } from '@/lib/manualPayments';
+import { startPayfastCheckout } from '@/lib/payfastCheckout';
 import OfflineBanner from '@/components/pwa/OfflineBanner';
 import useOnlineStatus from '@/hooks/useOnlineStatus';
 import { useVendorResolution } from '@/hooks/useVendorResolution';
@@ -775,6 +776,18 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
       discardWhatsAppTab(waTabRef.current);
       waTabRef.current = null;
       setManualPayOrder(order);
+      return;
+    }
+
+    // PayFast: the order exists and the customer is handed straight to PayFast's
+    // hosted page (card / wallet / Raast). Nothing here marks it paid — only
+    // PayFast's verified server callback does.
+    if (String(order?.payment_method || '').toLowerCase() === 'payfast') {
+      discardWhatsAppTab(waTabRef.current);
+      waTabRef.current = null;
+      startPayfastCheckout(order.id, order.customer_phone).catch((e) => {
+        toast.error(invokeErrorMessage(e, 'Could not open the PayFast payment page. Please try again.'));
+      });
       return;
     }
 

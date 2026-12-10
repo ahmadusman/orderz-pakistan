@@ -9,6 +9,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import MenuSkeleton from '@/components/webmenu/MenuSkeleton';
 import ManualTransferPayDialog from '@/components/checkout/ManualTransferPayDialog';
 import { isManualTransferMethod } from '@/lib/manualPayments';
+import { startPayfastCheckout } from '@/lib/payfastCheckout';
 import UnclaimedBanner from '@/components/menu/UnclaimedBanner';
 import { UNCLAIMED_ORDERING_MESSAGE } from '@/lib/claimStatus';
 import { Button } from '@/components/ui/button';
@@ -572,6 +573,17 @@ export default function WebMenu({ previewMode, previewData } = {}) {
         discardWhatsAppTab(waTabRef.current);
         waTabRef.current = null;
         setManualPayOrder(order);
+        return;
+      }
+
+      // PayFast: hand the browser straight to PayFast's hosted page. Only its
+      // verified server callback can mark the order paid.
+      if (String(order?.payment_method || '').toLowerCase() === 'payfast') {
+        discardWhatsAppTab(waTabRef.current);
+        waTabRef.current = null;
+        startPayfastCheckout(order.id, order.customer_phone).catch((e) => {
+          toast.error(invokeErrorMessage(e, 'Could not open the PayFast payment page. Please try again.'));
+        });
         return;
       }
 

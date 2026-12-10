@@ -43,6 +43,7 @@ export default function WebMenuCheckoutDialog({
   const prepaidOnly = outsideDeliveryArea;
   const pmMethods = profile?.vendor_payment_methods || {};
   const paymentOptions = [
+    pmMethods.payfast?.enabled && { value: 'payfast', label: 'Pay online — Card / Wallet / Raast (PayFast)' },
     pmMethods.square?.enabled && { value: 'square', label: 'Credit / Debit Card (Square)' },
     pmMethods.stripe?.enabled && { value: 'stripe', label: 'Credit / Debit Card (Stripe)' },
     pmMethods.paypal?.enabled && { value: 'paypal', label: 'PayPal' },
@@ -226,6 +227,11 @@ export default function WebMenuCheckoutDialog({
             </Select>
             {prepaidOnly && !prepaidAvailable && (
               <p className="text-xs font-semibold text-amber-800">{NO_PREPAY_MESSAGE}</p>
+            )}
+            {orderForm.payment_method === 'payfast' && (
+              <p className="text-xs text-gray-600">
+                Secure payment — after placing the order you are taken to PayFast to pay by card, wallet or Raast.
+              </p>
             )}
           </div>
 

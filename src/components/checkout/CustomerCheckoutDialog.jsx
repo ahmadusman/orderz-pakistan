@@ -122,6 +122,7 @@ export default function CustomerCheckoutDialog({
   const deliveryBlocked = !isWithinDeliveryZone || outsideDeliveryArea;
   const prepaidOnly = outsideDeliveryArea && !tableId;
   const paymentOptions = [
+    pm.payfast?.enabled && { value: 'payfast', label: 'Pay online — Card / Wallet / Raast (PayFast)' },
     pm.square?.enabled && { value: 'square', label: 'Credit / Debit Card (Square)' },
     pm.stripe?.enabled && { value: 'stripe', label: 'Credit / Debit Card (Stripe)' },
     pm.paypal?.enabled && { value: 'paypal', label: 'PayPal' },
@@ -749,6 +750,11 @@ export default function CustomerCheckoutDialog({
             {appliedGiftCard && !giftCardCoversAll && (
               <p className="text-xs text-gray-500">
                 Pay the remaining {currency} {amountDue.toFixed(2)} with the method above.
+              </p>
+            )}
+            {!giftCardCoversAll && orderForm.payment_method === 'payfast' && (
+              <p className="text-xs text-gray-500">
+                Secure payment — after placing the order you are taken to PayFast to pay by card, wallet or Raast.
               </p>
             )}
           </div>

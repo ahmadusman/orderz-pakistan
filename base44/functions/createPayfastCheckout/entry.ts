@@ -71,7 +71,6 @@ export default async function (req: Request) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
     const orderId = String(body?.order_id || '').trim();
@@ -84,9 +83,17 @@ export default async function (req: Request) {
 
     // Only the customer who owns the order, the vendor it belongs to, or an admin
     // may start its checkout. Everyone else gets a plain 404 — no hint it exists.
-    const isOwner = !!order.customer_user_id && order.customer_user_id === user.id;
-    const isVendor = order.vendor_id === user.id;
-    if (!isOwner && !isVendor && user.role !== 'admin') {
+    // A GUEST order carries no customer_user_id, so the phone number the order was
+    // placed with is its proof of ownership — the same rule submitManualPaymentProof
+    // uses. Without it a guest (web menu, no account) could never pay online.
+    const digits = (v: any) => String(v || '').replace(/\D/g, '');
+    const isOwner = !!user && !!order.customer_user_id && order.customer_user_id === user.id;
+    const isVendor = !!user && order.vendor_id === user.id;
+    const isAdmin = !!user && user.role === 'admin';
+    const isGuestOwner = !order.customer_user_id
+      && digits(body?.customer_phone).length >= 6
+      && digits(body?.customer_phone) === digits(order.customer_phone);
+    if (!isOwner && !isVendor && !isAdmin && !isGuestOwner) {
       return Response.json({ error: 'Order not found' }, { status: 404 });
     }
 
@@ -125,7 +132,7 @@ export default async function (req: Request) {
     const currency = String(profile.vendor_currency || 'PKR').toUpperCase();
 
     // Customer contact details for the hosted page.
-    let customerEmail = String(user.email || '').trim();
+    let customerEmail = String(user?.email || '').trim() || String(profile.vendor_email || '').trim();
     if (order.customer_user_id) {
       const customer = await base44.asServiceRole.entities.User.get(order.customer_user_id).catch(() => null);
       if (customer?.email) customerEmail = String(customer.email);
@@ -177,7 +184,7 @@ export default async function (req: Request) {
     // NOT paid: it lands in the vendor's Pending Payments queue with the BASKET_ID
     // (our order id) as the reference the vendor checks against.
     const nowIso = new Date().toISOString();
-    const actorRole = isVendor ? 'vendor' : (!isOwner && user.role === 'admin' ? 'admin' : 'customer');
+    const actorRole = isVendor ? 'vendor' : (isAdmin && !isOwner && !isGuestOwner ? 'admin' : 'customer');
     await base44.asServiceRole.entities.Order.update(order.id, {
       payment_status: AWAITING_VERIFICATION_STATUS,
       payment_method: 'payfast',
@@ -186,8 +193,8 @@ export default async function (req: Request) {
       payment_submitted_at: nowIso,
       payment_audit: appendAudit(order.payment_audit, auditEntry({
         action: 'submitted',
-        actor_id: user.id,
-        actor_name: user.full_name || order.customer_name || 'Customer',
+        actor_id: user?.id || '',
+        actor_name: user?.full_name || order.customer_name || 'Customer',
         actor_role: actorRole as any,
         amount: total,
         method: 'payfast',
