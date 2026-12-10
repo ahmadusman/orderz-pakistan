@@ -23,6 +23,7 @@ export const AWAITING_VERIFICATION_STATUS = "awaiting_verification";
 export const MANUAL_TRANSFER_METHODS = ["bank_transfer", "raast", "jazzcash", "easypaisa"];
 
 export const MANUAL_METHOD_LABELS: Record<string, string> = {
+  payfast: "PayFast",
   bank_transfer: "Bank Transfer / Interac",
   raast: "Raast",
   jazzcash: "JazzCash",
