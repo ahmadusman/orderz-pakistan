@@ -425,7 +425,7 @@
     },
     "vendor_payment_methods": {
       "type": "object",
-      "description": "Customer-facing payment configuration. Only public-safe fields live here (enabled flags, Stripe publishable_key, bank-transfer and manual transfer display details, PayPal client_id, instructions). Gateway SECRETS (Stripe secret_key, Moneris api_key/store_id) and the per-mode PayPal webhook ids live in the restricted VendorPaymentCredentials entity and are read server-side only.",
+      "description": "Customer-facing payment configuration. Only public-safe fields live here (enabled flags, Stripe publishable_key, bank-transfer and manual transfer display details, PayPal client_id, instructions). Gateway SECRETS (Stripe secret_key, Moneris api_key/store_id, PayFast merchant_id/secured_key) and the per-mode PayPal webhook ids live in the restricted VendorPaymentCredentials entity and are read server-side only.",
       "properties": {
         "cash_on_delivery": {
           "type": "object",
@@ -623,6 +623,20 @@
             },
             "instructions": {
               "type": "string"
+            }
+          }
+        },
+        "payfast": {
+          "type": "object",
+          "description": "PayFast (gopayfast, Pakistan) automated online checkout. Non-secret display data only: the merchant id and secured key live in VendorPaymentCredentials, server-side only, and are never written here.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "label": {
+              "type": "string",
+              "default": "Card / Wallet / Raast (PayFast)"
             }
           }
         }
