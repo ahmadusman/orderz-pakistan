@@ -54,6 +54,7 @@ import BankReturn from './pages/BankReturn';
 import CustomDomainRedirect from '@/components/CustomDomainRedirect';
 import CustomLandingGate from '@/components/customPages/CustomLandingGate';
 import CustomPageView from './pages/CustomPageView';
+import OAuthConsent from './pages/OAuthConsent';
 import DialogHost from '@/components/ui/DialogHost';
 import ModuleGate from '@/components/guards/ModuleGate';
 import OrderAlertProvider from '@/components/alerts/OrderAlertProvider';
@@ -160,6 +161,9 @@ const AuthenticatedApp = () => {
       <Route path="/CustomerProfile" element={<CustomerProfile />} />
       <Route path="/CustomerDisplay" element={<CustomerDisplay />} />
       <Route path="/ClaimRestaurant" element={<ClaimRestaurant />} />
+      {/* MCP consent page — must stay outside every auth guard: the page
+          handles the signed-out case itself and preserves the ctx on login. */}
+      <Route path="/oauth/consent" element={<OAuthConsent />} />
       <Route path="/ReviewForm" element={<ReviewForm />} />
       <Route path="/gloriafood-alternative" element={<GloriaFoodAlternative />} />
       <Route path="/lifetime-subscription" element={<LifetimeSubscription />} />
