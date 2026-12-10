@@ -51,6 +51,7 @@ import GloriaFoodAlternative from './pages/GloriaFoodAlternative';
 import LifetimeSubscription from './pages/LifetimeSubscription';
 import PayPalReturn from './pages/PayPalReturn';
 import BankReturn from './pages/BankReturn';
+import OrderStatus from './pages/OrderStatus';
 import CustomDomainRedirect from '@/components/CustomDomainRedirect';
 import CustomLandingGate from '@/components/customPages/CustomLandingGate';
 import CustomPageView from './pages/CustomPageView';
@@ -169,6 +170,10 @@ const AuthenticatedApp = () => {
       <Route path="/lifetime-subscription" element={<LifetimeSubscription />} />
       <Route path="/PayPalReturn" element={<PayPalReturn />} />
       <Route path="/BankReturn" element={<BankReturn />} />
+      {/* Where a hosted payment (PayFast SUCCESS_URL / FAILURE_URL) returns the
+          customer: reads the order's payment_status from the database, polls
+          while the callback is still in flight, and never trusts the URL. */}
+      <Route path="/OrderStatus" element={<OrderStatus />} />
       <Route path="/SquareCallback" element={<SquareCallback />} />
       <Route path="/compare/:slug" element={<CompetitorComparison />} />
 

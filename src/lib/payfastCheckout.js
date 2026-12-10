@@ -22,6 +22,12 @@ export async function startPayfastCheckout(orderId, customerPhone) {
     throw new Error(data.error || 'Could not start the PayFast checkout.');
   }
 
+  // Remember the order's phone in this browser: a guest returning from PayFast
+  // has no account, so /OrderStatus proves ownership with it (the server's rule).
+  try {
+    if (customerPhone) localStorage.setItem(`payfast_return_phone_${orderId}`, String(customerPhone));
+  } catch (_) { /* private mode — the page asks for the phone instead */ }
+
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = data.post_url;

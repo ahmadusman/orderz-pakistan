@@ -86,7 +86,7 @@ export default async function (req: Request) {
     // FAILURE_URL). No signature, nothing to verify — send them to their order.
     if (!signature && !transactionId && !errCode) {
       const target = basketId
-        ? `${url.origin}/CustomerOrderHistory?order=${encodeURIComponent(basketId)}`
+        ? `${url.origin}/OrderStatus?order=${encodeURIComponent(basketId)}`
         : `${url.origin}/`;
       return Response.redirect(target, 302);
     }
