@@ -84,7 +84,9 @@ export function auditEntry(opts: {
   action: "submitted" | "verified" | "rejected";
   actor_id?: string;
   actor_name?: string;
-  actor_role: "customer" | "vendor" | "admin";
+  // 'system' is a verified gateway callback (PayFast) — not a person, so it is
+  // named as such on the trail instead of being attributed to the vendor.
+  actor_role: "customer" | "vendor" | "admin" | "system";
   amount?: number;
   method?: string;
   note?: string;

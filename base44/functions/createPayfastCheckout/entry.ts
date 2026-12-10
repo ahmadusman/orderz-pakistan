@@ -25,9 +25,10 @@ const PAYFAST_BASE_URL = {
 // The hosted-checkout form version PayFast documents for its merchant cart.
 const PAYFAST_VERSION = 'MERCHANT-CART-0.1';
 
-// Where the customer lands after paying (or failing). PayFast redirects the
-// browser here; the authoritative result still arrives at CHECKOUT_URL.
-const RETURN_PAGE = '/CustomerOrderHistory';
+// PayFast calls payfastCallback twice, for two different jobs: server-to-server
+// on CHECKOUT_URL (the verified result — the only thing that can mark the order
+// paid) and as the customer's browser redirect on SUCCESS_URL / FAILURE_URL,
+// which that function bounces on to the order status page.
 
 function appOrigin(req: Request): string {
   const header = req.headers.get('x-base44-app-url') || req.headers.get('origin') || '';
@@ -196,7 +197,10 @@ export default async function (req: Request) {
 
     // 3) Everything the browser needs to POST to the hosted page — and nothing more.
     const origin = appOrigin(req);
-    const returnUrl = `${origin}${RETURN_PAGE}?order=${encodeURIComponent(basketId)}`;
+    const callbackUrl = `${origin}/functions/payfastCallback`;
+    // The browser comes back here with the basket id only — no signature, so the
+    // callback redirects it to the order page and changes nothing.
+    const returnUrl = `${callbackUrl}?basket_id=${encodeURIComponent(basketId)}`;
 
     const fields = {
       MERCHANT_ID: merchantId,
@@ -212,7 +216,7 @@ export default async function (req: Request) {
       CUSTOMER_EMAIL_ADDRESS: customerEmail,
       SUCCESS_URL: returnUrl,
       FAILURE_URL: returnUrl,
-      CHECKOUT_URL: `${origin}/functions/payfastCallback`,
+      CHECKOUT_URL: callbackUrl,
       SIGNATURE: signatureFor(basketId),
       VERSION: PAYFAST_VERSION,
     };
