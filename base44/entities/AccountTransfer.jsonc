@@ -1,0 +1,132 @@
+{
+  "name": "AccountTransfer",
+  "type": "object",
+  "properties": {
+    "from_account_id": {
+      "type": "string",
+      "description": "Source account ID"
+    },
+    "from_account_name": {
+      "type": "string",
+      "description": "Source account name"
+    },
+    "to_account_id": {
+      "type": "string",
+      "description": "Destination account ID"
+    },
+    "to_account_name": {
+      "type": "string",
+      "description": "Destination account name"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Transfer amount"
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "CAD",
+        "AUD",
+        "NZD",
+        "CHF",
+        "JPY",
+        "CNY",
+        "KRW",
+        "HKD",
+        "SGD",
+        "TWD",
+        "INR",
+        "PKR",
+        "BDT",
+        "LKR",
+        "NPR",
+        "AED",
+        "SAR",
+        "QAR",
+        "KWD",
+        "BHD",
+        "OMR",
+        "MYR",
+        "THB",
+        "IDR",
+        "PHP",
+        "VND",
+        "TRY",
+        "ZAR",
+        "EGP",
+        "NGN",
+        "KES",
+        "BRL",
+        "MXN",
+        "ARS",
+        "CLP",
+        "COP",
+        "SEK",
+        "NOK",
+        "DKK",
+        "PLN",
+        "CZK",
+        "HUF",
+        "RON",
+        "RUB",
+        "UAH",
+        "ILS"
+      ],
+      "default": "PKR",
+      "description": "Currency"
+    },
+    "transfer_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of transfer"
+    },
+    "reference_number": {
+      "type": "string",
+      "description": "Transaction reference"
+    },
+    "description": {
+      "type": "string",
+      "description": "Transfer description"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes"
+    }
+  },
+  "required": [
+    "from_account_id",
+    "to_account_id",
+    "amount",
+    "transfer_date"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "write": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

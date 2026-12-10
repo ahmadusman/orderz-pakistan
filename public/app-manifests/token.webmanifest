@@ -1,0 +1,25 @@
+{
+  "id": "orderflow-token-queue-standalone",
+  "name": "OrderFlow Queue Display",
+  "short_name": "Queue",
+  "description": "Customer-facing order token queue display",
+  "start_url": "/TokenQueueDisplay?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#030712",
+  "theme_color": "#14B8A6",
+  "icons": [
+    {
+      "src": "https://media.base44.com/images/public/694db571cf9dcb239e37fc90/31d668681_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://media.base44.com/images/public/694db571cf9dcb239e37fc90/31d668681_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

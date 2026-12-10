@@ -1,0 +1,108 @@
+{
+  "name": "MessageTemplate",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who created this template"
+    },
+    "name": {
+      "type": "string",
+      "description": "Template name for identification"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "welcome",
+        "order_confirmation",
+        "order_update",
+        "promotion",
+        "reminder",
+        "thank_you",
+        "custom"
+      ],
+      "default": "custom"
+    },
+    "message": {
+      "type": "string",
+      "description": "Template message content"
+    },
+    "variables": {
+      "type": "array",
+      "description": "Available variables like {customer_name}, {order_number}",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "usage_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of times this template has been used"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name",
+    "message"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "name": "LoyaltyReward",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "reward_name": {
+      "type": "string",
+      "description": "Name of the reward"
+    },
+    "reward_description": {
+      "type": "string",
+      "description": "Description of the reward"
+    },
+    "reward_type": {
+      "type": "string",
+      "enum": [
+        "discount_percentage",
+        "discount_fixed",
+        "free_item",
+        "free_delivery"
+      ],
+      "default": "discount_percentage",
+      "description": "Type of reward"
+    },
+    "reward_value": {
+      "type": "number",
+      "description": "Value of the reward (percentage or fixed amount)"
+    },
+    "free_item_id": {
+      "type": "string",
+      "description": "Menu item ID for free item rewards"
+    },
+    "points_required": {
+      "type": "number",
+      "description": "Points required to redeem this reward"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether this reward is currently active"
+    },
+    "minimum_order_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Minimum order amount to redeem this reward"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date",
+      "description": "Expiry date of this reward"
+    },
+    "usage_limit": {
+      "type": "number",
+      "description": "Total times this reward can be redeemed (null = unlimited)"
+    },
+    "usage_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of times this reward has been redeemed"
+    },
+    "tier_required": {
+      "type": "string",
+      "description": "Minimum tier required to redeem (Bronze, Silver, Gold)"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "reward_name",
+    "reward_type",
+    "points_required"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

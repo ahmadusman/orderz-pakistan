@@ -1,0 +1,132 @@
+{
+  "name": "DeliveryPartnerConfig",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "partner": {
+      "type": "string",
+      "enum": [
+        "doordash",
+        "uber_direct",
+        "custom"
+      ],
+      "description": "Delivery partner service"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": false
+    },
+    "api_key": {
+      "type": "string",
+      "description": "API key for the delivery partner (Uber Direct: client ID)"
+    },
+    "api_secret": {
+      "type": "string",
+      "description": "API secret (Uber Direct: client secret)"
+    },
+    "developer_id": {
+      "type": "string",
+      "description": "Developer/merchant ID (Uber Direct: customer ID from the portal)"
+    },
+    "business_id": {
+      "type": "string",
+      "description": "Business/store ID on the partner platform"
+    },
+    "environment": {
+      "type": "string",
+      "enum": [
+        "sandbox",
+        "production"
+      ],
+      "default": "sandbox"
+    },
+    "webhook_url": {
+      "type": "string",
+      "description": "Webhook URL for status updates"
+    },
+    "webhook_signing_secret": {
+      "type": "string",
+      "description": "Dedicated webhook signing secret from the partner portal (Uber Direct). Used to verify webhook signatures; falls back to the client secret when empty."
+    },
+    "default_tip_type": {
+      "type": "string",
+      "enum": [
+        "none",
+        "percentage",
+        "fixed"
+      ],
+      "default": "none"
+    },
+    "default_tip_value": {
+      "type": "number",
+      "default": 0
+    },
+    "auto_dispatch": {
+      "type": "boolean",
+      "default": false,
+      "description": "Automatically dispatch to partner when order is ready"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "partner"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "name": "BackupHistory",
+  "type": "object",
+  "properties": {
+    "backup_name": {
+      "type": "string",
+      "description": "Name/description of the backup"
+    },
+    "backup_type": {
+      "type": "string",
+      "enum": [
+        "full",
+        "vendors_only",
+        "orders_only",
+        "menu_only"
+      ],
+      "default": "full"
+    },
+    "entity_counts": {
+      "type": "object",
+      "description": "Count of records backed up per entity",
+      "properties": {
+        "users": {
+          "type": "number"
+        },
+        "orders": {
+          "type": "number"
+        },
+        "menu_items": {
+          "type": "number"
+        },
+        "categories": {
+          "type": "number"
+        },
+        "tables": {
+          "type": "number"
+        },
+        "staff": {
+          "type": "number"
+        },
+        "coupons": {
+          "type": "number"
+        },
+        "riders": {
+          "type": "number"
+        }
+      }
+    },
+    "file_size_mb": {
+      "type": "number",
+      "description": "Approximate size of backup in MB"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "failed",
+        "in_progress"
+      ],
+      "default": "completed"
+    },
+    "error_message": {
+      "type": "string"
+    },
+    "gdrive_file_url": {
+      "type": "string",
+      "description": "Google Drive URL if uploaded to Drive"
+    },
+    "gdrive_file_id": {
+      "type": "string",
+      "description": "Google Drive file ID"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "backup_name",
+    "backup_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

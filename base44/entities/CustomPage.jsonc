@@ -1,0 +1,75 @@
+{
+  "name": "CustomPage",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Human name shown in the admin list and used as the browser tab title."
+    },
+    "slug": {
+      "type": "string",
+      "description": "URL-safe public path (e.g. 'promo-eid' renders at /promo-eid). Must be unique across Custom Pages; uniqueness is enforced by the admin editor."
+    },
+    "htmlContent": {
+      "type": "string",
+      "description": "A full self-contained HTML document, pasted by the admin or read from an uploaded .html file. May include <style> and <script>. Rendered inside an isolated iframe, never injected into the app shell."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "published"
+      ],
+      "default": "draft",
+      "enumColors": [
+        "gray",
+        "green"
+      ],
+      "description": "draft = only the admin sees it; published = it renders for visitors at /<slug>."
+    },
+    "isLandingPage": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true AND published, this page replaces the site's home page at '/'. Only one page may be true at a time \u2014 the admin editor clears the flag on the others when it is set."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional admin note."
+    }
+  },
+  "required": [
+    "title",
+    "slug",
+    "htmlContent"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "published"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

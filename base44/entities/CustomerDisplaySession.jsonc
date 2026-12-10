@@ -1,0 +1,192 @@
+{
+  "name": "CustomerDisplaySession",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "Vendor whose till opened this customer display"
+    },
+    "terminal_id": {
+      "type": "string",
+      "description": "POS terminal the display is bound to. A session only ever shows that terminal's current transaction."
+    },
+    "terminal_name": {
+      "type": "string"
+    },
+    "store_name": {
+      "type": "string",
+      "description": "Store name snapshot for the customer-facing header"
+    },
+    "session_token": {
+      "type": "string",
+      "description": "Secret carried by the QR link. The customer page reads only through this token, so the raw record is never exposed to the browser."
+    },
+    "transaction_id": {
+      "type": "string",
+      "description": "The till cart this session belongs to (client_order_id of the sale being rung). One QR = one transaction: a new transaction gets a fresh session and this link stops showing live data."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "live",
+        "ended"
+      ],
+      "default": "live",
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "description": "live = the customer's phone may read the transaction; ended = the transaction was paid, suspended, replaced or expired and the page shows a closed state."
+    },
+    "end_reason": {
+      "type": "string",
+      "enum": [
+        "paid",
+        "suspended",
+        "replaced",
+        "closed",
+        "expired"
+      ],
+      "description": "Why the session stopped: paid = the sale completed (points landed), suspended = the sale was parked, replaced = a new transaction opened on the terminal, closed = the cashier closed the display, expired = the link timed out."
+    },
+    "items": {
+      "type": "array",
+      "description": "Snapshot of the cart lines being rung (name, quantity, unit price, subtotal) so the customer sees items as they are added.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "default": []
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0
+    },
+    "discount_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "tax_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "total": {
+      "type": "number",
+      "default": 0,
+      "description": "Running total the customer sees. Display only \u2014 the order path prices every line authoritatively at payment."
+    },
+    "currency": {
+      "type": "string"
+    },
+    "loyalty_customer": {
+      "type": "object",
+      "description": "The member attached to this transaction \u2014 set by the cashier (attached_by cashier) or by the customer on their own phone (attached_by customer). Points are only DISPLAYED here; the order path credits them once the sale is paid in full.",
+      "properties": {
+        "phone": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "member_code": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "available_points": {
+          "type": "number"
+        },
+        "effective_rate": {
+          "type": "number"
+        },
+        "minimum_order_amount": {
+          "type": "number"
+        }
+      }
+    },
+    "attached_by": {
+      "type": "string",
+      "description": "'customer' = the member attached themselves from their phone (the till adopts it); 'cashier' = the member was entered at the till. Empty = nobody attached yet."
+    },
+    "pending_points": {
+      "type": "number",
+      "default": 0,
+      "description": "Points this transaction will earn when paid, computed from the member's earn rate and the running subtotal. Never credited from here."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "After this instant the link stops showing live data even if the sale is still open."
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_push_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time the till pushed its cart to this session"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "terminal_id",
+    "session_token",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

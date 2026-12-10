@@ -1,0 +1,83 @@
+{
+  "name": "TrialContact",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "The trial vendor this contact log is about (User.id)"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Store name snapshot for readability"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "call",
+        "whatsapp",
+        "email",
+        "visit"
+      ],
+      "description": "How the operator reached the vendor"
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "no_answer",
+        "spoke",
+        "not_interested",
+        "needs_help",
+        "converted",
+        "follow_up"
+      ],
+      "description": "Result of the contact"
+    },
+    "note": {
+      "type": "string",
+      "description": "Free-text note from the operator"
+    },
+    "follow_up_date": {
+      "type": "string",
+      "format": "date",
+      "description": "When to follow up next (drives the due-today list)"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "Admin user who logged the contact"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "channel",
+    "outcome"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

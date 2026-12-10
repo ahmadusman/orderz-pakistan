@@ -1,0 +1,323 @@
+{
+  "name": "PlatformSettings",
+  "type": "object",
+  "properties": {
+    "setting_key": {
+      "type": "string",
+      "description": "Unique key for the setting"
+    },
+    "feature_flags": {
+      "type": "object",
+      "description": "System-wide feature flags controlled by admin",
+      "properties": {
+        "pos_system_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable/disable POS system for all vendors"
+        },
+        "kitchen_display_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable/disable Kitchen Display for all vendors"
+        },
+        "table_management_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable/disable Table Management for all vendors"
+        }
+      }
+    },
+    "vendor_feature_overrides": {
+      "type": "object",
+      "description": "Per-vendor feature overrides. Key is vendor_id, value is object with feature booleans.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "pos_system_enabled": {
+            "type": "boolean"
+          },
+          "kitchen_display_enabled": {
+            "type": "boolean"
+          },
+          "table_management_enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "hero_headline": {
+      "type": "string"
+    },
+    "hero_headline_size": {
+      "type": "string"
+    },
+    "hero_static_text": {
+      "type": "string"
+    },
+    "hero_rotating_words": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hero_subheadline": {
+      "type": "string"
+    },
+    "hero_description": {
+      "type": "string"
+    },
+    "hero_cta_text": {
+      "type": "string"
+    },
+    "hero_cta_url": {
+      "type": "string"
+    },
+    "hero_cta_secondary_text": {
+      "type": "string"
+    },
+    "hero_cta_secondary_url": {
+      "type": "string"
+    },
+    "hero_image_url": {
+      "type": "string"
+    },
+    "hero_video_url": {
+      "type": "string"
+    },
+    "hero_badge_text": {
+      "type": "string"
+    },
+    "hero_stats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "facebook_pixel_id": {
+      "type": "string"
+    },
+    "seo_home_title": {
+      "type": "string"
+    },
+    "seo_home_description": {
+      "type": "string"
+    },
+    "seo_home_keywords": {
+      "type": "string"
+    },
+    "seo_pricing_title": {
+      "type": "string"
+    },
+    "seo_pricing_description": {
+      "type": "string"
+    },
+    "seo_pricing_keywords": {
+      "type": "string"
+    },
+    "seo_og_image": {
+      "type": "string"
+    },
+    "data_section_title": {
+      "type": "string"
+    },
+    "data_section_subtitle": {
+      "type": "string"
+    },
+    "data_cards": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "whatsapp_section_title": {
+      "type": "string"
+    },
+    "whatsapp_section_description": {
+      "type": "string"
+    },
+    "whatsapp_section_video": {
+      "type": "string"
+    },
+    "whatsapp_features": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "launch_steps": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "cta_title": {
+      "type": "string"
+    },
+    "cta_description": {
+      "type": "string"
+    },
+    "cta_button_text": {
+      "type": "string"
+    },
+    "contact_title": {
+      "type": "string"
+    },
+    "contact_description": {
+      "type": "string"
+    },
+    "whatsapp_support_number": {
+      "type": "string"
+    },
+    "footer_description": {
+      "type": "string"
+    },
+    "footer_address": {
+      "type": "string"
+    },
+    "footer_phone": {
+      "type": "string"
+    },
+    "faq_list": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "features_section_title": {
+      "type": "string"
+    },
+    "features_section_subtitle": {
+      "type": "string"
+    },
+    "features_list": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "business_types": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "business_section_title": {
+      "type": "string"
+    },
+    "business_section_subtitle": {
+      "type": "string"
+    },
+    "show_testimonials": {
+      "type": "boolean"
+    },
+    "testimonials_title": {
+      "type": "string"
+    },
+    "testimonials_subtitle": {
+      "type": "string"
+    },
+    "testimonials": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "show_trust_badges": {
+      "type": "boolean"
+    },
+    "trust_badges_title": {
+      "type": "string"
+    },
+    "trust_badges": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "show_customer_logos": {
+      "type": "boolean"
+    },
+    "customer_logos_title": {
+      "type": "string"
+    },
+    "customer_logos": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "show_support_section": {
+      "type": "boolean"
+    },
+    "support_section_title": {
+      "type": "string"
+    },
+    "support_section_subtitle": {
+      "type": "string"
+    },
+    "support_cards": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "admin_payment_methods": {
+      "type": "object"
+    },
+    "payment_gateway_availability": {
+      "type": "object",
+      "description": "Admin-controlled AVAILABILITY of customer payment gateways, per market (CA / PK). Keyed by gateway id (registry in base44/shared/paymentGateways.ts + src/lib/paymentGateways.js), value maps market -> available boolean. This is AVAILABILITY only (which gateways exist for vendors to configure); vendor ENABLEMENT stays on PublicVendorProfile.vendor_payment_methods. Unimplemented gateways are never available regardless of this field. Non-secret by design \u2014 credentials never go here; they stay in VendorPaymentCredentials. A gateway missing here defaults to available (if implemented and in-market); a stored false disables it for that market only.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "CA": {
+            "type": "boolean"
+          },
+          "PK": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "setting_key"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

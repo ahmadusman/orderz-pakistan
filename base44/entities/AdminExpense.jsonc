@@ -1,0 +1,169 @@
+{
+  "name": "AdminExpense",
+  "type": "object",
+  "properties": {
+    "expense_category": {
+      "type": "string",
+      "enum": [
+        "marketing",
+        "operations",
+        "salaries",
+        "software",
+        "infrastructure",
+        "support",
+        "other"
+      ],
+      "default": "other",
+      "description": "Category of expense"
+    },
+    "description": {
+      "type": "string",
+      "description": "Expense description"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Expense amount"
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "CAD",
+        "AUD",
+        "NZD",
+        "CHF",
+        "JPY",
+        "CNY",
+        "KRW",
+        "HKD",
+        "SGD",
+        "TWD",
+        "INR",
+        "PKR",
+        "BDT",
+        "LKR",
+        "NPR",
+        "AED",
+        "SAR",
+        "QAR",
+        "KWD",
+        "BHD",
+        "OMR",
+        "MYR",
+        "THB",
+        "IDR",
+        "PHP",
+        "VND",
+        "TRY",
+        "ZAR",
+        "EGP",
+        "NGN",
+        "KES",
+        "BRL",
+        "MXN",
+        "ARS",
+        "CLP",
+        "COP",
+        "SEK",
+        "NOK",
+        "DKK",
+        "PLN",
+        "CZK",
+        "HUF",
+        "RON",
+        "RUB",
+        "UAH",
+        "ILS"
+      ],
+      "default": "PKR"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "bank_transfer",
+        "sadapay",
+        "nayapay",
+        "cash",
+        "card",
+        "other"
+      ],
+      "default": "bank_transfer"
+    },
+    "reference_number": {
+      "type": "string",
+      "description": "Payment reference or receipt number"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Vendor/supplier name"
+    },
+    "expense_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of expense"
+    },
+    "is_recurring": {
+      "type": "boolean",
+      "default": false
+    },
+    "recurring_frequency": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "quarterly",
+        "yearly"
+      ],
+      "description": "Frequency if recurring"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "receipt_url": {
+      "type": "string",
+      "description": "URL to receipt/invoice image"
+    },
+    "paid_from_account_id": {
+      "type": "string",
+      "description": "Bank account ID from which expense was paid"
+    },
+    "paid_from_account_name": {
+      "type": "string",
+      "description": "Bank account name for reference"
+    }
+  },
+  "required": [
+    "expense_category",
+    "description",
+    "amount",
+    "expense_date"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "write": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

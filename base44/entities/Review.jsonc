@@ -1,0 +1,195 @@
+{
+  "name": "Review",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "Order this review is tied to. Reviews are always attached to a real order \u2014 no unattached reviews."
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "customer_email": {
+      "type": "string"
+    },
+    "rating": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "1-5 stars, required, immutable once posted."
+    },
+    "comment": {
+      "type": "string",
+      "description": "Free-text, optional, immutable once posted."
+    },
+    "item_ratings": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5
+          }
+        }
+      },
+      "description": "Optional per-item ratings from the order."
+    },
+    "order_source": {
+      "type": "string",
+      "description": "Order source snapshot (mobile_app, web_menu, whatsapp, qr_table, kiosk, pos, aggregator, etc.)"
+    },
+    "fulfilment_type": {
+      "type": "string",
+      "enum": [
+        "pickup",
+        "delivery",
+        "dine_in",
+        "counter",
+        "kiosk"
+      ]
+    },
+    "request_channel": {
+      "type": "string",
+      "enum": [
+        "whatsapp",
+        "email",
+        "link",
+        "unknown"
+      ],
+      "default": "unknown"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "read"
+      ],
+      "default": "new"
+    },
+    "reply": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "sent_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sent_by_id": {
+          "type": "string"
+        },
+        "sent_by_name": {
+          "type": "string"
+        },
+        "edited_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "is_edited": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "is_reported": {
+      "type": "boolean",
+      "default": false
+    },
+    "report_reason": {
+      "type": "string",
+      "enum": [
+        "abusive",
+        "personal_data",
+        "fraudulent",
+        "other"
+      ]
+    },
+    "report_note": {
+      "type": "string"
+    },
+    "reported_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reported_by_id": {
+      "type": "string"
+    },
+    "admin_resolution": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "upheld",
+        "dismissed"
+      ],
+      "default": "pending",
+      "description": "Admin moderation outcome for a reported review."
+    },
+    "admin_resolution_note": {
+      "type": "string"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolved_by_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "order_id",
+    "rating"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

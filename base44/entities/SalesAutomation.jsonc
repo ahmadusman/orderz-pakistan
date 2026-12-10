@@ -1,0 +1,98 @@
+{
+  "name": "SalesAutomation",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Automation rule name"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "trigger_type": {
+      "type": "string",
+      "enum": [
+        "status_change",
+        "followup_due",
+        "lead_created",
+        "days_inactive"
+      ],
+      "description": "What triggers this automation"
+    },
+    "trigger_value": {
+      "type": "string",
+      "description": "Specific trigger value (e.g., status name, days count)"
+    },
+    "action_type": {
+      "type": "string",
+      "enum": [
+        "send_email",
+        "send_whatsapp",
+        "assign_rep",
+        "update_status",
+        "create_task"
+      ],
+      "description": "Action to perform"
+    },
+    "action_config": {
+      "type": "object",
+      "properties": {
+        "email_subject": {
+          "type": "string"
+        },
+        "email_body": {
+          "type": "string"
+        },
+        "whatsapp_message": {
+          "type": "string"
+        },
+        "new_status": {
+          "type": "string"
+        },
+        "assignment_method": {
+          "type": "string"
+        }
+      }
+    },
+    "execution_count": {
+      "type": "number",
+      "default": 0
+    },
+    "last_executed": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "name",
+    "trigger_type",
+    "action_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

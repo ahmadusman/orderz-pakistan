@@ -1,0 +1,111 @@
+{
+  "name": "PendingManualPayment",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor making the payment"
+    },
+    "vendor_email": {
+      "type": "string",
+      "description": "Email of the vendor"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Name of the vendor/store"
+    },
+    "package_type": {
+      "type": "string",
+      "description": "Subscription package (e.g., standard_plus)"
+    },
+    "billing_cycle": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "yearly"
+      ],
+      "description": "Billing cycle chosen"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Payment amount"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "sadapay",
+        "nayapay",
+        "keenu",
+        "bank_transfer"
+      ],
+      "description": "Payment method used"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "default": "pending",
+      "description": "Payment approval status"
+    },
+    "initiated_date": {
+      "type": "string",
+      "description": "Date when payment was initiated"
+    },
+    "processed_date": {
+      "type": "string",
+      "description": "Date when admin processed the payment"
+    },
+    "admin_notes": {
+      "type": "string",
+      "description": "Notes from admin about the payment"
+    },
+    "processed_by_admin_id": {
+      "type": "string",
+      "description": "ID of admin who processed the payment"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "package_type",
+    "billing_cycle",
+    "amount",
+    "payment_method"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,191 @@
+{
+  "name": "DesignTemplate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Trademark-safe, descriptive template name"
+    },
+    "description": {
+      "type": "string",
+      "description": "One-line description shown on the template card"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "popular",
+        "regional",
+        "seasonal",
+        "business",
+        "general",
+        "islamic",
+        "pakistan",
+        "canada",
+        "family",
+        "palettes"
+      ],
+      "default": "general",
+      "description": "Template grouping shown in the gallery"
+    },
+    "market": {
+      "type": "string",
+      "enum": [
+        "canada",
+        "pakistan",
+        "both"
+      ],
+      "default": "both",
+      "description": "Which vendors see this template"
+    },
+    "cuisine_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Optional cuisine tags for future auto-suggestion"
+    },
+    "plan_requirement": {
+      "type": "string",
+      "enum": [
+        "starter",
+        "standard",
+        "allinone"
+      ],
+      "description": "Optional gating tier. Read against the shared PLANS object, never hardcoded."
+    },
+    "template_type": {
+      "type": "string",
+      "enum": [
+        "theme",
+        "overlay",
+        "preset"
+      ],
+      "description": "Theme templates replace a vendor's design when applied. Overlay templates are seasonal: while inside their seasonal_window they layer accent/primary/flourish/banner on top of a vendor's base theme, and are ignored outside it (no vendor action). Overlays may never touch layout, fonts or radius. Preset templates are bundled full-theme snapshots that set colour, type, shape AND layout tokens; applying one snapshots its published_config into the vendor's draft exactly like a theme."
+    },
+    "published": {
+      "type": "boolean",
+      "default": false,
+      "description": "Drafts are admin-visible only; vendors see published templates."
+    },
+    "sort_order": {
+      "type": "number",
+      "default": 0
+    },
+    "seasonal_window": {
+      "type": "object",
+      "description": "Optional auto appear/hide window resolved in the vendor timezone.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "start": {
+          "type": "string",
+          "description": "MM-DD inclusive"
+        },
+        "end": {
+          "type": "string",
+          "description": "MM-DD inclusive. end <= start wraps the year boundary."
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "description": "Current draft design_config (what the admin is editing). For overlays this may only contain primary_color, accent_color, flourish and banner_line. For themes and presets it is a full design_config snapshot."
+    },
+    "published_config": {
+      "type": "object",
+      "description": "The frozen config vendors see. Set on publish. Applying copies this into the vendor's draft (snapshot, never a reference)."
+    },
+    "preview_colors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Thumbnail palette swatches"
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "config": {
+            "type": "object"
+          },
+          "saved_by_id": {
+            "type": "string"
+          },
+          "saved_by_name": {
+            "type": "string"
+          },
+          "saved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "published": {
+            "type": "boolean",
+            "default": false
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "default": []
+    },
+    "applied_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many vendors have applied this template (analytics only)."
+    },
+    "applied_vendor_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "legacy_id": {
+      "type": "string",
+      "description": "Original hardcoded template id, kept for migration traceability"
+    }
+  },
+  "required": [
+    "name",
+    "category"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.published": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "name": "PrintJob",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "printer_id": {
+      "type": "string"
+    },
+    "printer_name": {
+      "type": "string"
+    },
+    "printer_connection": {
+      "type": "string",
+      "enum": [
+        "network",
+        "browser",
+        "bluetooth",
+        "usb"
+      ]
+    },
+    "receipt_type": {
+      "type": "string",
+      "enum": [
+        "kitchen",
+        "receipt",
+        "rider",
+        "drawer"
+      ],
+      "description": "drawer = a standalone cash-drawer kick with no print content."
+    },
+    "drawer_trigger": {
+      "type": "string",
+      "enum": [
+        "cash_sale",
+        "card_sale",
+        "cash_refund",
+        "nosale",
+        "day_end",
+        "manual",
+        "test"
+      ],
+      "description": "For receipt_type=drawer (and receipt jobs that include a kick): what caused the drawer to open."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "For drawer jobs: do not retry/execute after this time (default 60s from creation). A drawer opening late, unattended, is a security problem \u2014 expire and alert instead."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "printing",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "expired"
+      ],
+      "default": "pending"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "next_attempt_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Next retry time for the backoff schedule (5s, 15s, 45s)"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "layout": {
+      "type": "object",
+      "description": "Frozen receipt layout snapshot used for reprint and browser fallback"
+    },
+    "bytes_base64": {
+      "type": "string",
+      "description": "ESC/POS payload for network/bridge printing (text mode)"
+    },
+    "is_reprint": {
+      "type": "boolean",
+      "default": false
+    },
+    "is_changed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Kitchen ticket printed after an order edit \u2014 marks lines"
+    },
+    "triggered_by": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "manual"
+      ],
+      "default": "auto"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "receipt_type",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

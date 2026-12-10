@@ -1,0 +1,100 @@
+// Frontend mirror of base44/shared/statusMessages.ts — keep the two in sync.
+// tests/whatsappStatusUpdates.test.js fails the build if the mirror drifts
+// from the shared module (the same copy the FCM push function sends, so
+// there is ONE source of customer message text, not two that drift).
+
+export const STATUS_MESSAGES = {
+  confirmed: { title: '✅ Order Confirmed!', body: 'Your order has been confirmed and will be prepared soon.' },
+  preparing: { title: '👨‍🍳 Being Prepared', body: 'Your delicious food is being prepared right now!' },
+  ready: { title: '✅ Order Ready!', body: 'Your order is ready! It will be delivered/available for pickup shortly.' },
+  out_for_delivery: { title: '🛵 Out for Delivery!', body: 'Your order is on its way to you!' },
+  delivered: { title: '🎉 Delivered!', body: 'Your order has been delivered. Enjoy your meal!' },
+  cancelled: { title: '❌ Order Cancelled', body: 'Your order has been cancelled. Contact us if you have questions.' },
+};
+
+// The statuses that carry a customer WhatsApp prompt. 'scheduled'/'pending'
+// are deliberately absent — the vendor confirms INTO 'confirmed', which is
+// the first customer-facing update.
+export const WHATSAPP_STATUSES = ['confirmed', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'cancelled'];
+
+// Default WhatsApp template for a status — SAME copy as the push notification
+// (STATUS_MESSAGES), woven with the placeholders vendors can rewrite:
+// {{customer_name}} {{order_number}} {{restaurant_name}} {{total}} {{tracking_url}}
+export function defaultWhatsAppTemplate(status) {
+  const m = STATUS_MESSAGES[status];
+  if (!m) return null;
+  let t = `Hi {{customer_name}} 👋\n\n${m.title}\n${m.body}`;
+  if (status === 'out_for_delivery') t += `\n\nTrack your delivery: {{tracking_url}}`;
+  t += `\n\nOrder #{{order_number}} · {{restaurant_name}}\nTotal: {{total}}`;
+  return t;
+}
+
+// Substitutes {{key}} placeholders. Known keys are replaced; unknown keys are
+// left literal so a typo'd placeholder is visible instead of silently blank.
+export function fillTemplate(template, vars) {
+  return String(template ?? '').replace(/\{\{(\w+)\}\}/g, (match, key) =>
+    Object.prototype.hasOwnProperty.call(vars || {}, key) ? String(vars[key]) : match);
+}
+
+// Drops lines that still carry an unfilled placeholder (e.g. a tracking link
+// that doesn't exist for this order) instead of sending the customer a
+// literal {{tracking_url}}.
+export function dropUnfilledLines(text) {
+  return String(text ?? '')
+    .split('\n')
+    .filter((line) => !/\{\{\w+\}\}/.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// ── Phone normalisation ───────────────────────────────────────────────────
+// wa.me needs international digits. The vendor's country (derived from their
+// currency) tells us how to read local formats; numbers that still can't be
+// trusted return null so the caller says so instead of opening a broken link.
+
+const PHONE_COUNTRY = {
+  PK: { cc: '92', minLocal: 9, maxLocal: 10 },
+  CA: { cc: '1', minLocal: 10, maxLocal: 10 },
+  US: { cc: '1', minLocal: 10, maxLocal: 10 },
+};
+
+export function countryForCurrency(currency) {
+  const map = { PKR: 'PK', CAD: 'CA', USD: 'US' };
+  return map[String(currency || '').toUpperCase()] || null;
+}
+
+export function normalizePhone(raw, country) {
+  let d = String(raw ?? '').replace(/\D/g, '');
+  if (!d) return null;
+  if (d.startsWith('00')) d = d.slice(2); // international dialling prefix
+  const cfg = PHONE_COUNTRY[country];
+  // Unknown country: pass through only plausible international digits.
+  if (!cfg) return (d.length >= 8 && d.length <= 15) ? d : null;
+  if (d.startsWith('0')) d = cfg.cc + d.replace(/^0+/, ''); // local trunk-prefix format: 0300… → 92 300…
+  else if (!d.startsWith(cfg.cc) && d.length <= cfg.maxLocal) d = cfg.cc + d; // bare local number
+  // Not the home market's format — a valid foreign international number
+  // (e.g. a +92… customer at a Canadian restaurant) passes through if
+  // plausible, instead of silently blocking the WhatsApp auto-open.
+  if (!d.startsWith(cfg.cc)) return (d.length >= 8 && d.length <= 15) ? d : null;
+  const localLen = d.length - cfg.cc.length;
+  if (localLen < cfg.minLocal || localLen > cfg.maxLocal) return null;
+  return d;
+}
+
+// ── Prompt eligibility ────────────────────────────────────────────────────
+// Should the persistent WhatsApp prompt be offered for this order right now?
+// Structural rules only — dine-in / walk-in orders are deliberately NOT
+// excluded here: without a customer phone they are filtered by 'no_phone',
+// and with a phone on record the vendor may still want to message the table.
+export function whatsappStatusPrompt(order, config) {
+  const status = order?.status;
+  if (!WHATSAPP_STATUSES.includes(status)) return { offer: false };
+  if (order?.source === 'aggregator') return { offer: false, reason: 'aggregator' };
+  const phone = String(order?.customer_phone || '').trim();
+  if (!phone || phone === 'N/A') return { offer: false, reason: 'no_phone' };
+  if (config?.statuses && config.statuses[status] === false) return { offer: false, reason: 'disabled' };
+  const opened = (order?.whatsapp_updates || []).find((u) => u && u.status === status);
+  if (opened) return { offer: false, reason: 'already_opened', opened };
+  return { offer: true, status };
+}

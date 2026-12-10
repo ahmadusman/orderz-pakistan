@@ -1,0 +1,152 @@
+{
+  "name": "SalesLead",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Lead/Contact name"
+    },
+    "email": {
+      "type": "string",
+      "description": "Email address"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Phone number"
+    },
+    "website": {
+      "type": "string",
+      "description": "Vendor's web address / website URL"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "Restaurant/Business name"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "website",
+        "referral",
+        "social_media",
+        "cold_call",
+        "whatsapp",
+        "email_campaign",
+        "trade_show",
+        "other"
+      ],
+      "default": "website",
+      "description": "Lead source"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "contacted",
+        "qualified",
+        "proposal",
+        "negotiation",
+        "won",
+        "lost"
+      ],
+      "default": "new",
+      "description": "Lead status in sales funnel"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "urgent"
+      ],
+      "default": "medium"
+    },
+    "interested_package": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "standard_plus",
+        "prime",
+        "prime_plus",
+        "undecided"
+      ],
+      "default": "undecided"
+    },
+    "estimated_value": {
+      "type": "number",
+      "default": 0,
+      "description": "Estimated deal value"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes"
+    },
+    "assigned_to": {
+      "type": "string",
+      "description": "Sales rep assigned"
+    },
+    "last_contact_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "next_followup_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "lost_reason": {
+      "type": "string",
+      "description": "Reason if lead was lost"
+    },
+    "converted_vendor_id": {
+      "type": "string",
+      "description": "Vendor ID if converted"
+    },
+    "activities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          }
+        }
+      },
+      "default": []
+    }
+  },
+  "required": [
+    "name",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

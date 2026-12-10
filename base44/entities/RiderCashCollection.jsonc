@@ -1,0 +1,128 @@
+{
+  "name": "RiderCashCollection",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "rider_id": {
+      "type": "string",
+      "description": "ID of the delivery rider"
+    },
+    "rider_name": {
+      "type": "string",
+      "description": "Name of the rider"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "ID of the order"
+    },
+    "order_number": {
+      "type": "string",
+      "description": "Order number for reference"
+    },
+    "collection_type": {
+      "type": "string",
+      "enum": [
+        "cash_collected",
+        "deposited",
+        "adjustment"
+      ],
+      "description": "Type of transaction"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Amount collected or deposited"
+    },
+    "payment_method": {
+      "type": "string",
+      "description": "Payment method (cash, card, etc.)"
+    },
+    "collection_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When cash was collected"
+    },
+    "deposited_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When cash was deposited to vendor"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "deposited",
+        "verified"
+      ],
+      "default": "pending",
+      "description": "Status of cash transaction"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "User ID of vendor who verified deposit"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "rider_id",
+    "rider_name",
+    "collection_type",
+    "amount"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

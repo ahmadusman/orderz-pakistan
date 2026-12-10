@@ -1,0 +1,300 @@
+{
+  "name": "Staff",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor/restaurant"
+    },
+    "name": {
+      "type": "string",
+      "description": "Staff member's full name"
+    },
+    "email": {
+      "type": "string",
+      "description": "Staff email for login"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Contact phone number"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "manager",
+        "cashier",
+        "waiter",
+        "kitchen_staff",
+        "delivery_staff",
+        "custom"
+      ],
+      "default": "waiter",
+      "description": "Staff role"
+    },
+    "custom_role_name": {
+      "type": "string",
+      "description": "Custom role name if role is 'custom'"
+    },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "view_orders": {
+          "type": "boolean",
+          "default": true
+        },
+        "create_orders": {
+          "type": "boolean",
+          "default": true
+        },
+        "edit_orders": {
+          "type": "boolean",
+          "default": false
+        },
+        "cancel_orders": {
+          "type": "boolean",
+          "default": false
+        },
+        "access_pos": {
+          "type": "boolean",
+          "default": false
+        },
+        "access_kitchen_display": {
+          "type": "boolean",
+          "default": false
+        },
+        "access_delivery": {
+          "type": "boolean",
+          "default": false
+        },
+        "manage_menu": {
+          "type": "boolean",
+          "default": false
+        },
+        "manage_tables": {
+          "type": "boolean",
+          "default": false
+        },
+        "manage_staff": {
+          "type": "boolean",
+          "default": false
+        },
+        "view_reports": {
+          "type": "boolean",
+          "default": false
+        },
+        "manage_settings": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "description": "Detailed permissions for this staff member"
+    },
+    "pin_code": {
+      "type": "string",
+      "description": "4-digit PIN for quick login on tablets"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether staff member is currently active"
+    },
+    "assigned_tables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Table IDs assigned to this waiter"
+    },
+    "shift_schedule": {
+      "type": "object",
+      "properties": {
+        "monday": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "is_off": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "tuesday": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "is_off": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "wednesday": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "is_off": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "thursday": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "is_off": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "friday": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "is_off": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "saturday": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "is_off": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "sunday": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "is_off": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      }
+    },
+    "total_orders_taken": {
+      "type": "number",
+      "default": 0,
+      "description": "Total orders created by this staff"
+    },
+    "total_sales": {
+      "type": "number",
+      "default": 0,
+      "description": "Total sales value from orders taken"
+    },
+    "rating": {
+      "type": "number",
+      "default": 5,
+      "description": "Staff performance rating"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes about staff member"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name",
+    "role"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

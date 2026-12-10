@@ -1,0 +1,90 @@
+{
+  "name": "ListingVisit",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor whose public link was visited"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Store name of the visited vendor (for reference)"
+    },
+    "profile_id": {
+      "type": "string",
+      "description": "PublicVendorProfile record id that was viewed"
+    },
+    "source": {
+      "type": "string",
+      "description": "Where the visit came from, e.g. web_menu, app_menu, claim_page",
+      "default": "web_menu"
+    },
+    "is_owner": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the visit was made by the vendor owner viewing their own public link (detected via matching authenticated user id)"
+    },
+    "ip": {
+      "type": "string",
+      "description": "Visitor IP address (best-effort from forwarded headers)"
+    },
+    "city": {
+      "type": "string",
+      "description": "City derived from IP geolocation"
+    },
+    "region": {
+      "type": "string",
+      "description": "Region/state derived from IP geolocation"
+    },
+    "country": {
+      "type": "string",
+      "description": "Country name derived from IP geolocation"
+    },
+    "country_code": {
+      "type": "string",
+      "description": "ISO country code derived from IP geolocation"
+    },
+    "lat": {
+      "type": "number",
+      "description": "Latitude of the visitor (IP-based)"
+    },
+    "lng": {
+      "type": "number",
+      "description": "Longitude of the visitor (IP-based)"
+    },
+    "user_agent": {
+      "type": "string",
+      "description": "Visitor browser user agent"
+    },
+    "referrer": {
+      "type": "string",
+      "description": "Referrer URL if available"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id"
+  ],
+  "rls": {
+    "create": true,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

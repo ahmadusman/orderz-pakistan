@@ -1,0 +1,236 @@
+{
+  "name": "DeliveryDispatch",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "rider_id": {
+      "type": "string",
+      "description": "ID of the in-house delivery rider assigned to this delivery"
+    },
+    "rider_name": {
+      "type": "string",
+      "description": "Name of the assigned rider (for reference)"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "Local order ID. Empty for a checkout-stage quote record that has no order yet (bound later via the bind_quote action)."
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "partner": {
+      "type": "string",
+      "enum": [
+        "doordash",
+        "uber_direct",
+        "custom",
+        "in_house"
+      ]
+    },
+    "external_delivery_id": {
+      "type": "string",
+      "description": "Delivery ID from the partner"
+    },
+    "external_quote_id": {
+      "type": "string",
+      "description": "Uber Direct quote id (dqt_\u2026) this dispatch was priced against. Uber requires the quote at delivery creation."
+    },
+    "quote_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the stored Uber quote expires. A dispatch NEVER runs against an expired figure \u2014 the server re-quotes and settles the difference with the customer first."
+    },
+    "tracking_url": {
+      "type": "string",
+      "description": "Customer tracking URL"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "quote_requested",
+        "quote_received",
+        "dispatched",
+        "driver_assigned",
+        "picked_up",
+        "in_transit",
+        "delivered",
+        "cancelled",
+        "failed"
+      ],
+      "default": "quote_requested"
+    },
+    "driver_info": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "photo_url": {
+          "type": "string"
+        },
+        "vehicle_type": {
+          "type": "string"
+        },
+        "vehicle_color": {
+          "type": "string"
+        },
+        "license_plate": {
+          "type": "string"
+        }
+      }
+    },
+    "driver_location": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      }
+    },
+    "pickup_address": {
+      "type": "string"
+    },
+    "dropoff_address": {
+      "type": "string"
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "cash_on_delivery_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Cash amount the rider collected from the customer (if COD order)"
+    },
+    "cash_collected": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether cash was collected from the customer at delivery"
+    },
+    "quote_amount": {
+      "type": "number",
+      "description": "Quoted delivery fee"
+    },
+    "final_amount": {
+      "type": "number",
+      "description": "Final delivery fee charged"
+    },
+    "partner_fee": {
+      "type": "number",
+      "default": 0,
+      "description": "What the delivery partner (e.g. Uber) charges the vendor for this delivery, in major currency units. The figure that belongs in fulfilment-channel cost reporting."
+    },
+    "partner_cancellation_fee": {
+      "type": "number",
+      "default": 0,
+      "description": "Billed by the partner when a dispatched delivery was cancelled or failed, in major units. Distinct from partner_fee so failed-dispatch costs are visible on their own line."
+    },
+    "fee_currency": {
+      "type": "string",
+      "description": "Currency of the partner fees (as reported by Uber, e.g. cad)"
+    },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "none",
+        "fee_refunded_pickup",
+        "refunded_cancelled"
+      ],
+      "default": "none",
+      "description": "How a failed dispatch was resolved: delivery fee refunded + order switched to pickup, or order fully refunded + cancelled. Set only via the resolve_failure action so every resolution passes through the canonical refund path."
+    },
+    "tip_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "estimated_pickup_time": {
+      "type": "string"
+    },
+    "estimated_delivery_time": {
+      "type": "string"
+    },
+    "actual_pickup_time": {
+      "type": "string"
+    },
+    "actual_delivery_time": {
+      "type": "string"
+    },
+    "distance_km": {
+      "type": "number"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "error_message": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "order_id",
+    "partner"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

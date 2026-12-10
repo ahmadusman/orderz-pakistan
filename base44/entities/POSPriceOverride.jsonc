@@ -1,0 +1,125 @@
+{
+  "name": "POSPriceOverride",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor whose POS terminal recorded the override"
+    },
+    "staff_id": {
+      "type": "string",
+      "description": "ID of the acting staff member / terminal that rang up the sale"
+    },
+    "staff_name": {
+      "type": "string",
+      "description": "Name of the acting staff member / terminal (snapshot for the audit trail)"
+    },
+    "terminal_id": {
+      "type": "string",
+      "description": "ID of the POS terminal that recorded the override"
+    },
+    "terminal_name": {
+      "type": "string",
+      "description": "Name of the POS terminal (snapshot)"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "The order this override belongs to"
+    },
+    "order_number": {
+      "type": "string",
+      "description": "Order number snapshot for readability"
+    },
+    "menu_item_id": {
+      "type": "string",
+      "description": "The menu item whose price was overridden"
+    },
+    "item_name": {
+      "type": "string",
+      "description": "Menu item name snapshot at the time of the override"
+    },
+    "expected_subtotal": {
+      "type": "number",
+      "description": "Server-recomputed expected line subtotal from stored menu data"
+    },
+    "supplied_subtotal": {
+      "type": "number",
+      "description": "The subtotal actually rung up by staff (manual pricing)"
+    },
+    "delta": {
+      "type": "number",
+      "description": "supplied_subtotal - expected_subtotal. Signed: positive = priced up, negative = priced down."
+    },
+    "override_value": {
+      "type": "number",
+      "description": "Absolute value of the delta \u2014 the magnitude of pricing discretion exercised on this line. Summed for the overrides report and the session-threshold alert."
+    },
+    "quantity": {
+      "type": "number",
+      "default": 1
+    },
+    "session_id": {
+      "type": "string",
+      "description": "Active cash session (CashSession id) at the time of the override, if any. Used to group overrides by session for the threshold alert."
+    },
+    "shift_label": {
+      "type": "string",
+      "description": "Coarse shift bucket (Morning / Evening / Night) derived from the override time in the vendor timezone"
+    },
+    "business_day_start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Business day (rollover-aware) this override belongs to"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "staff_id",
+    "staff_name",
+    "menu_item_id",
+    "item_name",
+    "expected_subtotal",
+    "supplied_subtotal",
+    "delta"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "Loyalty Birthday Bonuses",
+  "description": "Daily: credits birthday_bonus_points to every loyalty wallet whose birthday is today (in its vendor's timezone), once per year per wallet. The year is claimed atomically before any points move, so a re-run credits nothing twice.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "30 3 * * *",
+      "one_time_date": null,
+      "timezone": "America/Toronto",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "loyalty_birthday_bonuses",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "accrue_birthday_bonuses": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "accrueBirthdayBonuses",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Credit today's birthday bonuses",
+            "description": "Once per wallet per year"
+          }
+        }
+      }
+    ]
+  }
+}

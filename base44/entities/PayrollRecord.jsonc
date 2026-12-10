@@ -1,0 +1,137 @@
+{
+  "name": "PayrollRecord",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "staff_id": {
+      "type": "string",
+      "description": "ID of the staff member"
+    },
+    "staff_name": {
+      "type": "string",
+      "description": "Name of the staff member"
+    },
+    "pay_period_start": {
+      "type": "string",
+      "format": "date",
+      "description": "Start date of pay period"
+    },
+    "pay_period_end": {
+      "type": "string",
+      "format": "date",
+      "description": "End date of pay period"
+    },
+    "base_salary": {
+      "type": "number",
+      "description": "Base salary/wage"
+    },
+    "hours_worked": {
+      "type": "number",
+      "default": 0
+    },
+    "overtime_hours": {
+      "type": "number",
+      "default": 0
+    },
+    "bonus": {
+      "type": "number",
+      "default": 0
+    },
+    "deductions": {
+      "type": "number",
+      "default": 0,
+      "description": "Total deductions (tax, advances, etc.)"
+    },
+    "net_pay": {
+      "type": "number",
+      "description": "Final amount to be paid"
+    },
+    "payment_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "paid",
+        "cancelled"
+      ],
+      "default": "pending"
+    },
+    "payment_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "cash",
+        "bank_transfer",
+        "check"
+      ],
+      "default": "cash"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "staff_id",
+    "staff_name",
+    "pay_period_start",
+    "pay_period_end",
+    "base_salary",
+    "net_pay"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

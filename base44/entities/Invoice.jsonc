@@ -1,0 +1,122 @@
+{
+  "name": "Invoice",
+  "type": "object",
+  "properties": {
+    "invoice_number": {
+      "type": "string",
+      "description": "Unique invoice number"
+    },
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor being invoiced"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Vendor store name"
+    },
+    "vendor_email": {
+      "type": "string",
+      "description": "Vendor email address"
+    },
+    "subscription_package": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "standard_plus",
+        "prime",
+        "prime_plus"
+      ],
+      "description": "Subscription plan"
+    },
+    "billing_period_start": {
+      "type": "string",
+      "format": "date",
+      "description": "Start of billing period"
+    },
+    "billing_period_end": {
+      "type": "string",
+      "format": "date",
+      "description": "End of billing period"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Invoice amount"
+    },
+    "currency": {
+      "type": "string",
+      "default": "PKR"
+    },
+    "usage_metrics": {
+      "type": "object",
+      "properties": {
+        "total_orders": {
+          "type": "number"
+        },
+        "total_revenue": {
+          "type": "number"
+        },
+        "menu_items": {
+          "type": "number"
+        },
+        "staff_members": {
+          "type": "number"
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "sent",
+        "paid",
+        "overdue",
+        "cancelled"
+      ],
+      "default": "draft"
+    },
+    "payment_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "sent_at": {
+      "type": "string",
+      "description": "When the invoice was emailed"
+    }
+  },
+  "required": [
+    "invoice_number",
+    "vendor_id",
+    "vendor_name",
+    "amount",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

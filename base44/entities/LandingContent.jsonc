@@ -1,0 +1,108 @@
+{
+  "name": "LandingContent",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "default": "home",
+      "description": "Singleton key. 'home' is the only landing page today; one record per key."
+    },
+    "blocks": {
+      "type": "array",
+      "description": "Published, ordered blocks rendered on the public landing page. Each block = { id, type, visible, data }. An empty array (or a missing record) makes the page fall back to the seeded defaults, so the page never goes blank.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "hero | logo_marquee | feature_grid | products | stats | richtext | image | video | pricing | testimonials | faq | cta_banner | spacer"
+          },
+          "visible": {
+            "type": "boolean",
+            "default": true
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Per-type editable fields (see the block components in src/components/landing/blocks)."
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ]
+      },
+      "default": []
+    },
+    "draft_blocks": {
+      "type": "array",
+      "description": "Unpublished working copy an admin edits. Never rendered on the public page until it is copied into blocks. Same shape as blocks.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "visible": {
+            "type": "boolean",
+            "default": true
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ]
+      },
+      "default": []
+    },
+    "puck_data": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "PUBLISHED visual-editor layout for the main landing page: the Puck data object { root, content }. This is the only layout visitors see \u2014 the public home page renders it with Puck's <Render> when content holds at least one block. Written by Publish in the admin-only editor at /admin/landing-editor. The older blocks / draft_blocks fields are untouched and keep powering the block editor."
+    },
+    "puck_data_draft": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "DRAFT visual-editor layout: what the admin is editing. Written by Save in /admin/landing-editor and never rendered on the public page. Publish copies it into puck_data, so the live page only changes when the admin publishes."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_by": {
+      "type": "string",
+      "description": "Email or user id of the admin who last saved the blocks."
+    }
+  },
+  "required": [
+    "key"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

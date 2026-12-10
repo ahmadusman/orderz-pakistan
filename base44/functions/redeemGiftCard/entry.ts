@@ -1,0 +1,237 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { guardKeyRateLimit } from '../../shared/rateLimit.ts';
+import { normalizeGiftCardCode, resolveRedemptionScope, resolveBalanceScope } from '../../shared/giftCardAccess.ts';
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const body = await req.json();
+    const {
+      code,
+      amount,
+      order_id,
+      order_number,
+      branch_id,
+      customer_name,
+      notes,
+      vendor_id: requesting_vendor_id,
+    } = body;
+
+    const validate_only = !!body.validate_only;
+
+    if (!code) return Response.json({ error: 'Gift card code is required' }, { status: 400 });
+    // validate_only is the balance check used by checkout flows — no amount, no
+    // mutation, no transaction. Redemption itself still requires a positive amount.
+    if (!validate_only && (!amount || amount <= 0))
+      return Response.json({ error: 'Redemption amount must be greater than 0' }, { status: 400 });
+
+    const normalizedCode = normalizeGiftCardCode(code);
+
+    // Rate limit per CODE (not just per caller/IP): balance probing across
+    // vendors is throttled against the code itself, so rotating IPs or
+    // vendors doesn't refresh the budget. Best-effort in-memory limit —
+    // see shared/rateLimit.ts for the horizontal-scaling caveat.
+    const rl = guardKeyRateLimit(req, `gc:${normalizedCode}`, 15, 10 * 60 * 1000);
+    if (rl) return rl;
+
+    // Find the gift card by code — service role, because the card may belong to
+    // a sibling store in the same restaurant group.
+    const cards = await base44.asServiceRole.entities.GiftCard.filter({ code: normalizedCode });
+    if (cards.length === 0) {
+      return Response.json({ error: 'Gift card not found. Please check the code.' }, { status: 404 });
+    }
+
+    const card = cards[0];
+
+    // ── GROUP SCOPE (admin-assigned, never caller-supplied) ────────────────
+    // The ISSUING vendor's group id, read from that vendor's OWN profile. A
+    // card is redeemable at the issuing vendor itself, or at another vendor
+    // ONLY when both carry the same NON-EMPTY group_id. A store NAME grants
+    // nothing. Resolved once per request; group_id is never taken from the card
+    // body, the request, or the caller.
+    let issuingGroupId: string | null = null;
+    const cardGroupId = async (): Promise<string> => {
+      if (issuingGroupId === null) {
+        const sellers = await base44.asServiceRole.entities.PublicVendorProfile.filter({
+          vendor_id: card.vendor_id,
+        });
+        issuingGroupId = String((Array.isArray(sellers) ? sellers : [])[0]?.group_id || '');
+      }
+      return issuingGroupId;
+    };
+
+    // Balance-only peek (checkout validation): nothing is moved, nothing is
+    // written. Scoped to the REQUESTING vendor's pool — cards outside it answer
+    // with the same generic not-found error, so a code holder cannot probe
+    // balances across the platform or even confirm a code exists elsewhere. The
+    // requesting vendor comes from the checkout surface the caller is on.
+    if (validate_only) {
+      let requestingVendor: any = null;
+      if (requesting_vendor_id) {
+        const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({
+          vendor_id: requesting_vendor_id,
+        });
+        if (profiles[0]) {
+          requestingVendor = {
+            id: requesting_vendor_id,
+            store_name: profiles[0].vendor_store_name,
+            group_id: String(profiles[0].group_id || ''),
+          };
+        }
+      }
+      if (!resolveBalanceScope(card, requestingVendor, await cardGroupId()).in_scope) {
+        return Response.json({ error: 'Gift card not found. Please check the code.' }, { status: 404 });
+      }
+      if (card.status === 'cancelled') {
+        return Response.json({ error: 'This gift card has been cancelled.' }, { status: 400 });
+      }
+      if (card.status === 'expired' || (card.expiry_date && new Date(card.expiry_date) < new Date())) {
+        return Response.json({ error: 'This gift card has expired.' }, { status: 400 });
+      }
+      if (card.status === 'used' || card.current_balance <= 0) {
+        return Response.json({ error: 'This gift card has no remaining balance.' }, { status: 400 });
+      }
+      return Response.json({
+        success: true,
+        validate_only: true,
+        code: card.code,
+        card_id: card.id,
+        current_balance: card.current_balance,
+        currency: card.currency,
+        status: card.status
+      });
+    }
+
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    // Server-resolve the vendor the money is being taken for:
+    //  - an order_id in the body (online customer checkout) → the ORDER's
+    //    vendor, never a caller-claimed id;
+    //  - no order (vendor POS / till redemption) → the caller's own vendor.
+    // A customer caller without an order is refused — customers have no store
+    // name, and the old code compared the card's vendor name against that
+    // empty field, silently blocking every online redemption.
+    // Each carries its own group_id (from ITS profile), which is what allows a
+    // sibling store in the same restaurant group to redeem.
+    let redeemingVendor: any = null;
+    let redeemedOrder: any = null;
+    if (order_id) {
+      const order = await base44.asServiceRole.entities.Order.get(order_id).catch(() => null);
+      if (!order) {
+        return Response.json({ error: 'Order not found for gift card redemption.' }, { status: 404 });
+      }
+      redeemedOrder = order;
+      const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({
+        vendor_id: order.vendor_id,
+      });
+      redeemingVendor = {
+        id: order.vendor_id,
+        store_name: profiles[0]?.vendor_store_name || '',
+        group_id: String(profiles[0]?.group_id || ''),
+      };
+    } else {
+      const ownProfiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({
+        vendor_id: user.id,
+      });
+      redeemingVendor = {
+        id: user.id,
+        store_name: user.vendor_store_name || '',
+        group_id: String((Array.isArray(ownProfiles) ? ownProfiles : [])[0]?.group_id || ''),
+      };
+    }
+
+    // Deliberate cross-vendor refusal: the ISSUING vendor may always spend the
+    // card (its franchise branches share that vendor_id), and a sibling store
+    // may only when an admin put both in the same non-empty restaurant group.
+    const scope = resolveRedemptionScope(card, redeemingVendor, await cardGroupId());
+    if (!scope.allowed) {
+      return Response.json({ error: scope.error }, { status: scope.status || 403 });
+    }
+
+    // Check status
+    if (card.status === 'cancelled') {
+      return Response.json({ error: 'This gift card has been cancelled.' }, { status: 400 });
+    }
+    if (card.status === 'expired' || (card.expiry_date && new Date(card.expiry_date) < new Date())) {
+      return Response.json({ error: 'This gift card has expired.' }, { status: 400 });
+    }
+    if (card.status === 'used' || card.current_balance <= 0) {
+      return Response.json({ error: 'This gift card has no remaining balance.' }, { status: 400 });
+    }
+
+    // Check sufficient balance
+    if (amount > card.current_balance) {
+      return Response.json({
+        error: `Insufficient balance. Card has ${card.currency} ${card.current_balance.toFixed(2)} remaining.`,
+        current_balance: card.current_balance,
+        currency: card.currency
+      }, { status: 400 });
+    }
+
+    const newBalance = card.current_balance - amount;
+    const newStatus = newBalance <= 0 ? 'used' : 'active';
+    const totalRedeemed = (card.total_redemed || 0) + amount;
+
+    // Update the gift card
+    await base44.asServiceRole.entities.GiftCard.update(card.id, {
+      current_balance: newBalance,
+      status: newStatus,
+      total_redemed: totalRedeemed
+    });
+
+    // Create redemption transaction — attributed to the server-resolved
+    // redeeming vendor, not to the caller's account.
+    await base44.asServiceRole.entities.GiftCardTransaction.create({
+      gift_card_id: card.id,
+      gift_card_code: card.code,
+      vendor_id: redeemingVendor.id,
+      vendor_name: redeemingVendor.store_name || 'Store',
+      order_id: order_id || null,
+      order_number: order_number || null,
+      transaction_type: 'redemption',
+      amount: amount,
+      balance_after: newBalance,
+      branch_id: branch_id || null,
+      processed_by: user.full_name || user.id,
+      customer_name: customer_name || card.customer_name || '',
+      notes: notes || 'Gift card redeemed'
+    });
+
+    // Reflect the money on the order it was redeemed against. A gift card is a
+    // TENDER, not a discount: an order whose bill a card just paid must never
+    // stay "unpaid" on the vendor's board. amount_paid records what was really
+    // collected; payment_method becomes gift_card only when the card covered
+    // the whole bill (a partial redemption leaves the chosen method in place
+    // with the rest still due).
+    if (redeemedOrder && redeemedOrder.status !== 'cancelled') {
+      const round2 = (n: any) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+      const orderTotal = round2(redeemedOrder.total_amount);
+      const collected = Math.min(round2((Number(redeemedOrder.amount_paid) || 0) + amount), orderTotal);
+      const fullyPaid = collected >= orderTotal - 0.005;
+      const orderUpdate: any = {
+        amount_paid: collected,
+        payment_status: fullyPaid ? 'paid' : collected > 0 ? 'partial' : 'pending',
+      };
+      if (fullyPaid) orderUpdate.payment_method = 'gift_card';
+      try {
+        await base44.asServiceRole.entities.Order.update(redeemedOrder.id, orderUpdate);
+      } catch (e) {
+        // The card WAS charged — never fail the redemption for this. Logged so
+        // the discrepancy is visible rather than silent.
+        console.error(`Gift card ${card.code} redeemed for order ${redeemedOrder.order_number} but the order record was not updated:`, (e as Error).message);
+      }
+    }
+
+    return Response.json({
+      success: true,
+      code: card.code,
+      redeemed_amount: amount,
+      remaining_balance: newBalance,
+      currency: card.currency,
+      status: newStatus
+    });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

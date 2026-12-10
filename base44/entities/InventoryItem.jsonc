@@ -1,0 +1,138 @@
+{
+  "name": "InventoryItem",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "item_name": {
+      "type": "string",
+      "description": "Name of the inventory item"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "ingredients",
+        "beverages",
+        "packaging",
+        "supplies",
+        "other"
+      ],
+      "default": "ingredients"
+    },
+    "unit": {
+      "type": "string",
+      "enum": [
+        "kg",
+        "g",
+        "l",
+        "ml",
+        "pieces",
+        "boxes",
+        "packets"
+      ],
+      "default": "kg",
+      "description": "Unit of measurement"
+    },
+    "current_stock": {
+      "type": "number",
+      "default": 0,
+      "description": "Current stock quantity"
+    },
+    "minimum_stock": {
+      "type": "number",
+      "default": 0,
+      "description": "Alert threshold for low stock"
+    },
+    "reorder_point": {
+      "type": "number",
+      "default": 0,
+      "description": "Auto-generate PO when stock reaches this level"
+    },
+    "reorder_quantity": {
+      "type": "number",
+      "default": 0,
+      "description": "Quantity to order when reorder point is reached"
+    },
+    "preferred_supplier_id": {
+      "type": "string",
+      "description": "Default supplier for auto-orders"
+    },
+    "unit_cost": {
+      "type": "number",
+      "default": 0,
+      "description": "Cost per unit"
+    },
+    "supplier_name": {
+      "type": "string",
+      "description": "Primary supplier name"
+    },
+    "supplier_contact": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "vendor_id",
+    "item_name",
+    "category",
+    "unit"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

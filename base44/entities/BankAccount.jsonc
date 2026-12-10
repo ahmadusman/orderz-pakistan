@@ -1,0 +1,138 @@
+{
+  "name": "BankAccount",
+  "type": "object",
+  "properties": {
+    "account_name": {
+      "type": "string",
+      "description": "Account name (e.g., Business Current Account)"
+    },
+    "account_type": {
+      "type": "string",
+      "enum": [
+        "bank",
+        "keenu",
+        "sadapay",
+        "nayapay",
+        "stripe",
+        "paypal",
+        "cash",
+        "other"
+      ],
+      "default": "bank",
+      "description": "Type of account"
+    },
+    "bank_name": {
+      "type": "string",
+      "description": "Bank or service name"
+    },
+    "account_number": {
+      "type": "string",
+      "description": "Account number or identifier"
+    },
+    "iban": {
+      "type": "string",
+      "description": "IBAN (if applicable)"
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "CAD",
+        "AUD",
+        "NZD",
+        "CHF",
+        "JPY",
+        "CNY",
+        "KRW",
+        "HKD",
+        "SGD",
+        "TWD",
+        "INR",
+        "PKR",
+        "BDT",
+        "LKR",
+        "NPR",
+        "AED",
+        "SAR",
+        "QAR",
+        "KWD",
+        "BHD",
+        "OMR",
+        "MYR",
+        "THB",
+        "IDR",
+        "PHP",
+        "VND",
+        "TRY",
+        "ZAR",
+        "EGP",
+        "NGN",
+        "KES",
+        "BRL",
+        "MXN",
+        "ARS",
+        "CLP",
+        "COP",
+        "SEK",
+        "NOK",
+        "DKK",
+        "PLN",
+        "CZK",
+        "HUF",
+        "RON",
+        "RUB",
+        "UAH",
+        "ILS"
+      ],
+      "default": "PKR",
+      "description": "Account currency"
+    },
+    "initial_balance": {
+      "type": "number",
+      "default": 0,
+      "description": "Starting balance when account was added"
+    },
+    "current_balance": {
+      "type": "number",
+      "default": 0,
+      "description": "Current account balance"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether account is active"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes"
+    }
+  },
+  "required": [
+    "account_name",
+    "account_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

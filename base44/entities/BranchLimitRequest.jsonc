@@ -1,0 +1,100 @@
+{
+  "name": "BranchLimitRequest",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor requesting more branches"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Store name of the vendor (for reference)"
+    },
+    "vendor_email": {
+      "type": "string"
+    },
+    "current_limit": {
+      "type": "number",
+      "description": "Current branch limit for this vendor"
+    },
+    "current_branch_count": {
+      "type": "number",
+      "description": "How many branches the vendor currently has"
+    },
+    "requested_limit": {
+      "type": "number",
+      "description": "How many total branches the vendor wants"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Vendor's explanation for needing more branches"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "default": "pending"
+    },
+    "admin_notes": {
+      "type": "string",
+      "description": "Admin response notes"
+    },
+    "responded_date": {
+      "type": "string",
+      "description": "ISO timestamp of admin response"
+    },
+    "approved_limit": {
+      "type": "number",
+      "description": "The limit that was approved by admin"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "requested_limit",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,631 @@
+import { toast } from '@/lib/dialogs';
+import React, { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
+import BillingSection from '@/components/dashboard/BillingSection';
+import BuildVersion from '@/components/dashboard/BuildVersion';
+import SoundSettings from '@/components/dashboard/SoundSettings';
+import { sanitizePaymentMethods } from '@/lib/sanitizePaymentMethods';
+import { isGatewayAvailable, marketForCurrency, gatewayById } from '@/lib/paymentGateways';
+import BasicInfoSection from '@/components/settings/BasicInfoSection';
+import OperatingHoursSection from '@/components/settings/OperatingHoursSection';
+import LocationDeliverySection from '@/components/settings/LocationDeliverySection';
+import FeesTaxesSection from '@/components/settings/FeesTaxesSection';
+import PaymentMethodsSection from '@/components/settings/PaymentMethodsSection';
+import FeaturesSection from '@/components/settings/FeaturesSection';
+import { DAYS } from '@/lib/storeSettingsConstants';
+import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
+import { squareConnectionStatus } from '@/lib/squareConnectionStatus';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Store as StoreIcon, MapPin, Receipt, Clock, CreditCard, Crown, ArrowLeft, Bell } from 'lucide-react';
+
+export default function StoreSettings() {
+  const [user, setUser] = useState(null);
+  const [formData, setFormData] = useState({
+    vendor_store_name: '',
+    vendor_slug: '',
+    vendor_whatsapp: '',
+    vendor_phone: '',
+    vendor_email: '',
+    vendor_description: '',
+    vendor_currency: 'USD',
+    vendor_timezone: 'Asia/Karachi',
+    vendor_location: { lat: 24.8607, lng: 67.0011, address: '' },
+    vendor_delivery_radius: 5,
+    vendor_order_types: ['pickup', 'delivery'],
+    scheduled_orders_enabled: true,
+    scheduled_orders_min_lead_time: 30,
+    scheduled_orders_max_days_ahead: 7,
+    scheduled_orders_slot_interval: 30,
+    scheduled_orders_max_per_slot: 0,
+    reviews_enabled: true,
+    customer_messaging_enabled: true,
+    online_table_booking_enabled: false,
+    tableside_first_order_confirmation: true,
+    whatsapp_ordering_enabled: true,
+    order_status_notifications_enabled: true,
+    vendor_delivery_config: {
+      type: 'none',
+      fixed_amount: 0,
+      per_km_rate: 0,
+      minimum_order: 0
+    },
+    vendor_operating_hours: {
+      monday: { open: '09:00', close: '22:00', is_closed: false },
+      tuesday: { open: '09:00', close: '22:00', is_closed: false },
+      wednesday: { open: '09:00', close: '22:00', is_closed: false },
+      thursday: { open: '09:00', close: '22:00', is_closed: false },
+      friday: { open: '09:00', close: '22:00', is_closed: false },
+      saturday: { open: '09:00', close: '22:00', is_closed: false },
+      sunday: { open: '09:00', close: '22:00', is_closed: false }
+    },
+    vendor_tax: { name: '', percentage: 0 },
+    tax_id: '',
+    tax_id_label: '',
+    vendor_packaging_fee: 0,
+    vendor_other_fees: [],
+    vendor_payment_methods: {
+      cash_on_delivery: { enabled: true, instructions: '' },
+      card_on_delivery: { enabled: false, instructions: '' },
+      bank_transfer: { enabled: false, bank_name: '', account_title: '', account_number: '', iban: '', email_or_phone: '', instructions: '' },
+      raast: { enabled: false, account_title: '', raast_id: '', instructions: '' },
+      jazzcash: { enabled: false, account_title: '', mobile_number: '', instructions: '' },
+      easypaisa: { enabled: false, account_title: '', mobile_number: '', instructions: '' },
+      moneris: { enabled: false, api_key: '', store_id: '', instructions: '' },
+      google_pay: { enabled: false, merchant_id: '', instructions: '' },
+      apple_pay: { enabled: false, merchant_id: '', instructions: '' }
+    },
+    third_party_delivery: {
+      bykea: {
+        enabled: false,
+        api_key: '',
+        merchant_id: '',
+        pickup_address: ''
+      },
+      pandago: {
+        enabled: false,
+        api_key: '',
+        merchant_id: '',
+        pickup_address: ''
+      }
+    }
+  });
+
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'basic');
+  const onTabChange = (tab) => {
+    setActiveTab(tab);
+    if (tab === 'basic') setSearchParams({}, { replace: true });
+    else setSearchParams({ tab }, { replace: true });
+  };
+
+  // Resolve the effective vendor (own account, admin-viewing-as a claimed vendor,
+  // or admin-viewing an unclaimed listing) so settings target the right restaurant.
+  const { effectiveUser: currentUser, isLoading: isLoadingUser, isAdminViewing, isUnclaimedListing } = useEffectiveVendor();
+
+  // Admin-controlled platform availability of customer payment gateways
+  // (PlatformSettings.payment_gateway_availability — public data, no secrets).
+  // A gateway turned off for this vendor's market is hidden from checkout and
+  // rejected server-side; here it shows a notice instead of silently vanishing.
+  // The vendor's stored configuration is never touched, so re-enabling restores it.
+  const { data: platformSettings } = useQuery({
+    queryKey: ['platform-settings-main'],
+    queryFn: async () => (await base44.entities.PlatformSettings.filter({ setting_key: 'main' }))[0] || null,
+    staleTime: 5 * 60 * 1000,
+  });
+  const vendorMarket = marketForCurrency(currentUser?.vendor_currency);
+  const gatewayAvailable = (gatewayId) => isGatewayAvailable(platformSettings?.payment_gateway_availability, gatewayId, vendorMarket);
+  // Gateways with no real integration code are hidden entirely — not just
+  // disabled — so vendors can't enter credentials into something that does
+  // nothing. Stored configuration is kept; the cards reappear automatically
+  // the day the registry's implemented flag flips.
+  const gatewayImplemented = (gatewayId) => !!gatewayById(gatewayId)?.implemented;
+
+  // Square connection truth for the payment-method guard — read from the live
+  // connection (manageSquareIntegration 'status', sanitized, no secrets), never
+  // from the toggle. Admin-viewing-as reads the vendor's row directly (the
+  // status action resolves the signed-in caller's own integration). While
+  // loading, the toggle is not restricted; the save guard still applies.
+  const [squareConn, setSquareConn] = useState({ loading: true, status: null });
+  useEffect(() => {
+    if (!currentUser) return;
+    let live = true;
+    (async () => {
+      let status = null;
+      try {
+        if (isAdminViewing) {
+          const row = (await base44.entities.ThirdPartyIntegration.filter({ vendor_id: currentUser.id, integration_type: 'square_pos' }))[0] || null;
+          status = squareConnectionStatus(row, row?.credentials?.sandbox_mode ? 'sandbox' : (row?.credentials?.access_token ? 'production' : null));
+        } else {
+          const res = await base44.functions.invoke('manageSquareIntegration', { action: 'status' });
+          status = squareConnectionStatus(res.data?.integration ?? null, res.data?.environment ?? null);
+        }
+      } catch (_) {
+        status = squareConnectionStatus(null, null);
+      }
+      if (live) setSquareConn({ loading: false, status });
+    })();
+    return () => { live = false; };
+  }, [currentUser?.id, isAdminViewing]);
+
+  // Payment SECRETS live in the restricted VendorPaymentCredentials entity and are shown
+  // masked (••••last4) — never rendered back. This holds the masked indicator state.
+  const [credMask, setCredMask] = useState({
+    moneris_api_key_configured: false, moneris_api_key_masked: '',
+    moneris_store_id_configured: false, moneris_store_id_masked: '',
+    foodhub_api_key_configured: false, foodhub_api_key_masked: '',
+  });
+  useEffect(() => {
+    if (!currentUser || isUnclaimedListing) return;
+    base44.functions.invoke('getVendorCredentials', { target_vendor_id: currentUser.id })
+      .then(r => { if (r.data) setCredMask(r.data); })
+      .catch(() => {});
+  }, [currentUser, isUnclaimedListing]);
+
+  useEffect(() => {
+    if (isLoadingUser) return;
+    if (!currentUser) {
+      base44.auth.redirectToLogin();
+      return;
+    }
+    setUser(currentUser);
+    setFormData({
+      vendor_store_name: currentUser.vendor_store_name || '',
+      vendor_slug: currentUser.vendor_slug || '',
+      vendor_whatsapp: currentUser.vendor_whatsapp || '',
+      vendor_phone: currentUser.vendor_phone || '',
+      vendor_email: currentUser.vendor_email || '',
+      vendor_description: currentUser.vendor_description || '',
+      vendor_currency: currentUser.vendor_currency || 'PKR',
+      vendor_timezone: currentUser.vendor_timezone || 'Asia/Karachi',
+      vendor_location: currentUser.vendor_location || { lat: 24.8607, lng: 67.0011, address: '' },
+      vendor_delivery_radius: currentUser.vendor_delivery_radius || 5,
+      vendor_order_types: currentUser.vendor_order_types || ['pickup', 'delivery'],
+      scheduled_orders_enabled: currentUser.scheduled_orders_enabled ?? true,
+      scheduled_orders_min_lead_time: currentUser.scheduled_orders_min_lead_time ?? 30,
+      scheduled_orders_max_days_ahead: currentUser.scheduled_orders_max_days_ahead ?? 7,
+      scheduled_orders_slot_interval: currentUser.scheduled_orders_slot_interval ?? 30,
+      scheduled_orders_max_per_slot: currentUser.scheduled_orders_max_per_slot ?? 0,
+      reviews_enabled: currentUser.reviews_enabled ?? true,
+      customer_messaging_enabled: currentUser.customer_messaging_enabled ?? true,
+      online_table_booking_enabled: currentUser.online_table_booking_enabled ?? false,
+      tableside_first_order_confirmation: currentUser.tableside_first_order_confirmation ?? true,
+      whatsapp_ordering_enabled: currentUser.whatsapp_ordering_enabled ?? true,
+      order_status_notifications_enabled: currentUser.order_status_notifications_enabled ?? true,
+      vendor_delivery_config: currentUser.vendor_delivery_config || {
+        type: 'none',
+        fixed_amount: 0,
+        per_km_rate: 0,
+        minimum_order: 0,
+        dynamic_config: {
+          base_fee: 0,
+          per_km_rate: 0,
+          peak_hours_enabled: false,
+          peak_hours: [],
+          min_fee: 0,
+          max_fee: undefined,
+          free_delivery_over: undefined
+        }
+      },
+      vendor_operating_hours: currentUser.vendor_operating_hours || {
+        monday: { open: '09:00', close: '22:00', is_closed: false },
+        tuesday: { open: '09:00', close: '22:00', is_closed: false },
+        wednesday: { open: '09:00', close: '22:00', is_closed: false },
+        thursday: { open: '09:00', close: '22:00', is_closed: false },
+        friday: { open: '09:00', close: '22:00', is_closed: false },
+        saturday: { open: '09:00', close: '22:00', is_closed: false },
+        sunday: { open: '09:00', close: '22:00', is_closed: false }
+      },
+      vendor_tax: currentUser.vendor_tax || { name: '', percentage: 0 },
+      tax_id: currentUser.tax_id || '',
+      tax_id_label: currentUser.tax_id_label || '',
+      vendor_packaging_fee: currentUser.vendor_packaging_fee || 0,
+      vendor_other_fees: currentUser.vendor_other_fees || [],
+      vendor_payment_methods: {
+        cash_on_delivery: { enabled: true, instructions: '', ...(currentUser.vendor_payment_methods?.cash_on_delivery || {}) },
+        card_on_delivery: { enabled: false, instructions: '', ...(currentUser.vendor_payment_methods?.card_on_delivery || {}) },
+        bank_transfer: { enabled: false, bank_name: '', account_title: '', account_number: '', iban: '', email_or_phone: '', instructions: '', ...(currentUser.vendor_payment_methods?.bank_transfer || {}) },
+        raast: { enabled: false, account_title: '', raast_id: '', instructions: '', ...(currentUser.vendor_payment_methods?.raast || {}) },
+        jazzcash: { enabled: false, account_title: '', mobile_number: '', instructions: '', ...(currentUser.vendor_payment_methods?.jazzcash || {}) },
+        easypaisa: { enabled: false, account_title: '', mobile_number: '', instructions: '', ...(currentUser.vendor_payment_methods?.easypaisa || {}) },
+        square: { enabled: false, instructions: '', ...(currentUser.vendor_payment_methods?.square || {}) },
+        moneris: { enabled: false, instructions: '', ...(currentUser.vendor_payment_methods?.moneris || {}), api_key: '', store_id: '' },
+        google_pay: { enabled: false, merchant_id: '', instructions: '', ...(currentUser.vendor_payment_methods?.google_pay || {}) },
+        apple_pay: { enabled: false, merchant_id: '', instructions: '', ...(currentUser.vendor_payment_methods?.apple_pay || {}) }
+      },
+      third_party_delivery: currentUser.third_party_delivery || {
+        bykea: {
+          enabled: false,
+          api_key: '',
+          merchant_id: '',
+          pickup_address: ''
+        },
+        pandago: {
+          enabled: false,
+          api_key: '',
+          merchant_id: '',
+          pickup_address: ''
+        }
+      }
+    });
+  }, [currentUser, isLoadingUser]);
+
+  const saveMutation = useMutation({
+    mutationFn: async (data) => {
+      console.log('💾 Saving store settings and creating/updating PublicVendorProfile...');
+
+      // Payment SECRETS go to the restricted VendorPaymentCredentials entity, NOT the
+      // User/PublicVendorProfile records. Only a non-empty input replaces the stored secret;
+      // an empty value means "leave the existing secret untouched".
+      const monerisKey = data.vendor_payment_methods?.moneris?.api_key || '';
+      const monerisStore = data.vendor_payment_methods?.moneris?.store_id || '';
+      if (data.vendor_payment_methods?.moneris) { data.vendor_payment_methods.moneris.api_key = ''; data.vendor_payment_methods.moneris.store_id = ''; }
+
+      // Save to User entity — only when editing your own account.
+      // When an admin is viewing another vendor (claimed or unclaimed listing),
+      // we must NOT call updateMe (that would overwrite the admin's own account).
+      if (!isUnclaimedListing && !isAdminViewing) {
+        await base44.auth.updateMe(data);
+        console.log('✅ User entity updated');
+      } else if (isAdminViewing && !isUnclaimedListing) {
+        // Admin viewing a real (claimed) vendor — update that vendor's User record.
+        await base44.entities.User.update(user.id, data);
+        console.log('✅ Vendor User entity updated (admin viewing as)');
+      } else {
+        // Unclaimed listing has no User record yet; the PublicVendorProfile below is the source of truth.
+        console.log('ℹ️ Unclaimed listing — skipping User entity update, saving to PublicVendorProfile only');
+      }
+
+      // Persist any newly-entered payment secrets to the restricted
+      // credentials entity.
+      const hasCredentialUpdate = !!(monerisKey || monerisStore);
+      if (!isUnclaimedListing && hasCredentialUpdate) {
+        try {
+          const credRes = await base44.functions.invoke('saveVendorCredentials', {
+            target_vendor_id: isAdminViewing ? user.id : undefined,
+            moneris_api_key: monerisKey,
+            moneris_store_id: monerisStore,
+          });
+          if (credRes.data) setCredMask(credRes.data);
+        } catch (e) { console.error('Credential save failed', e); }
+      }
+
+      // CRITICAL: ALWAYS create/update PublicVendorProfile
+      try {
+        const profiles = await base44.entities.PublicVendorProfile.filter({ vendor_id: user.id });
+
+        // For impersonation (unclaimed listing / admin-viewing-as), use the already-resolved
+        // effective user so logo/header/design come from the right restaurant. For normal users,
+        // re-fetch fresh to include any newly uploaded logo/header.
+        const currentUser = (!isUnclaimedListing && !isAdminViewing) ? await base44.auth.me() : user;
+
+        // Prepare COMPLETE public profile data - INCLUDING vendor_logo_bg_color and vendor_header_bg_image
+        const publicData = {
+          vendor_id: user.id,
+          vendor_store_name: data.vendor_store_name,
+          vendor_slug: data.vendor_slug ? data.vendor_slug.toLowerCase().replace(/[^a-z0-9-]/g, '') : null,
+          vendor_logo_url: currentUser.vendor_logo_url || '',
+          vendor_logo_bg_color: currentUser.vendor_logo_bg_color || '#FFFFFF', // CRITICAL: Include logo bg color
+          vendor_header_bg_image: currentUser.vendor_header_bg_image || '', // CRITICAL: Include header bg image
+          vendor_description: data.vendor_description,
+          vendor_currency: data.vendor_currency,
+          vendor_timezone: data.vendor_timezone,
+          vendor_whatsapp: data.vendor_whatsapp,
+          vendor_phone: data.vendor_phone,
+          vendor_email: data.vendor_email,
+          vendor_location: data.vendor_location,
+          vendor_order_types: data.vendor_order_types || ["pickup", "delivery"],
+          vendor_delivery_config: data.vendor_delivery_config,
+          vendor_delivery_radius: data.vendor_delivery_radius,
+          scheduled_orders_enabled: data.scheduled_orders_enabled ?? true,
+          scheduled_orders_min_lead_time: data.scheduled_orders_min_lead_time ?? 30,
+          scheduled_orders_max_days_ahead: data.scheduled_orders_max_days_ahead ?? 7,
+          scheduled_orders_slot_interval: data.scheduled_orders_slot_interval ?? 30,
+          scheduled_orders_max_per_slot: data.scheduled_orders_max_per_slot ?? 0,
+          reviews_enabled: data.reviews_enabled ?? true,
+          customer_messaging_enabled: data.customer_messaging_enabled ?? true,
+          online_table_booking_enabled: data.online_table_booking_enabled ?? false,
+          whatsapp_ordering_enabled: data.whatsapp_ordering_enabled ?? true,
+          order_status_notifications_enabled: data.order_status_notifications_enabled ?? true,
+          vendor_delivery_zone_type: currentUser.vendor_delivery_zone_type || 'radius',
+
+          vendor_delivery_zone_polygon: currentUser.vendor_delivery_zone_polygon || [],
+          vendor_operating_hours: data.vendor_operating_hours,
+          vendor_tax: data.vendor_tax,
+          vendor_packaging_fee: data.vendor_packaging_fee,
+          vendor_other_fees: data.vendor_other_fees,
+          vendor_banners: currentUser.vendor_banners || [],
+          vendor_payment_methods: sanitizePaymentMethods(data.vendor_payment_methods),
+          design_config: currentUser.design_config || {},
+          pwa_config: currentUser.pwa_config || {}
+        };
+
+        console.log('📋 PublicVendorProfile data to save:', {
+          vendor_id: publicData.vendor_id,
+          has_store_name: !!publicData.vendor_store_name,
+          has_header_bg_image: !!publicData.vendor_header_bg_image,
+          header_bg_url: publicData.vendor_header_bg_image,
+          has_logo_bg_color: !!publicData.vendor_logo_bg_color,
+          logo_bg_color: publicData.vendor_logo_bg_color,
+          delivery_zone_type: publicData.vendor_delivery_zone_type
+        });
+
+        if (profiles.length > 0) {
+          await base44.entities.PublicVendorProfile.update(profiles[0].id, publicData);
+          console.log('✅ PublicVendorProfile UPDATED successfully with ID:', profiles[0].id);
+        } else {
+          const newProfile = await base44.entities.PublicVendorProfile.create(publicData);
+          console.log('✅ PublicVendorProfile CREATED successfully with ID:', newProfile.id);
+        }
+
+        // Verify it was created/updated
+        const verifyProfiles = await base44.entities.PublicVendorProfile.filter({ vendor_id: user.id });
+        if (verifyProfiles.length === 0) {
+          throw new Error('Failed to verify PublicVendorProfile creation');
+        }
+        console.log('✅ Verified: PublicVendorProfile exists for vendor:', user.id);
+        console.log('✅ Verified header background in profile:', verifyProfiles[0].vendor_header_bg_image);
+
+      } catch (error) {
+        console.error('❌ CRITICAL ERROR: Failed to sync PublicVendorProfile:', error);
+        console.error('Error details:', error.message, error);
+        throw new Error(`Failed to create public menu profile. This is required for customers to access your menu. Error: ${error.message}`);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries();
+      toast.success('Settings saved successfully! Your menu is now publicly accessible to customers.');
+    },
+    onError: (error) => {
+      console.error('❌ Save failed:', error);
+      toast.error(`Failed to save settings: ${error.message}\n\nPlease try again. If the problem persists, contact support.`);
+    }
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    if (!formData.vendor_store_name) {
+      toast.error('Please enter your store name');
+      return;
+    }
+    if (!formData.vendor_whatsapp) {
+      toast.error('Please enter your WhatsApp number');
+      return;
+    }
+    // Every method: enabled means it must have what it needs to
+    // take money (destination / credentials). Checked only for methods the
+    // vendor can actually use here (implemented + available in their market).
+    const missing = missingPaymentFields(
+      formData.vendor_payment_methods, credMask,
+      (id) => gatewayImplemented(id) && gatewayAvailable(id)
+    );
+    if (missing.length) {
+      const { method, label } = missing[0];
+      const name = gatewayById(method)?.name || method;
+      toast.error(`${name} is enabled but "${label}" is missing — enter it in the Payments tab, or turn ${name} off.`);
+      return;
+    }
+    // Square is enableable only with an ACTIVE connection (status + token +
+    // location) — same class of guard as the destination checks above.
+    // Without it customers would hit a dead card option at checkout.
+    if (
+      formData.vendor_payment_methods?.square?.enabled &&
+      squareConn.status && !squareConn.status.canEnable
+    ) {
+      toast.error(
+        squareConn.status.reason === 'no_location'
+          ? 'Square is enabled but no Square location is selected — choose one on the Square page, or turn Square off.'
+          : 'Square is enabled but no active Square connection was found — connect your Square account first, or turn Square off.'
+      );
+      return;
+    }
+    if (!formData.vendor_location.lat || !formData.vendor_location.lng) {
+      toast.info('Please select your store location on the map');
+      return;
+    }
+
+    saveMutation.mutate(formData);
+  };
+
+  const addOtherFee = () => {
+    setFormData(prev => ({
+      ...prev,
+      vendor_other_fees: [...prev.vendor_other_fees, { name: '', amount: 0 }]
+    }));
+  };
+
+  const removeOtherFee = (index) => {
+    setFormData(prev => ({
+      ...prev,
+      vendor_other_fees: prev.vendor_other_fees.filter((_, i) => i !== index)
+    }));
+  };
+
+  const updateOtherFee = (index, field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      vendor_other_fees: prev.vendor_other_fees.map((fee, i) =>
+        i === index ? { ...fee, [field]: field === 'amount' ? parseFloat(value) || 0 : value } : fee
+      )
+    }));
+  };
+
+  const updateOperatingHours = (day, field, value) => {
+    setFormData(prev => {
+      const existing = prev.vendor_operating_hours[day] || {};
+      const next = { ...existing, [field]: value };
+      // Keep the first block of a multi-block day in step with open/close.
+      if (Array.isArray(existing.windows) && existing.windows.length && (field === 'open' || field === 'close')) {
+        next.windows = [{ ...existing.windows[0], [field]: value }, ...existing.windows.slice(1)];
+      }
+      return {
+        ...prev,
+        vendor_operating_hours: { ...prev.vendor_operating_hours, [day]: next }
+      };
+    });
+  };
+
+  const copyHoursToAll = (day) => {
+    const hours = formData.vendor_operating_hours[day];
+    const newHours = {};
+    DAYS.forEach(d => {
+      newHours[d] = { ...hours };
+    });
+    setFormData(prev => ({
+      ...prev,
+      vendor_operating_hours: newHours
+    }));
+  };
+
+  // Auto-geocode the address so the map updates as the vendor types.
+  useEffect(() => {
+    const address = formData.vendor_location?.address?.trim();
+    if (!address || address.length < 5) return;
+    const handle = setTimeout(async () => {
+      try {
+        const geoRes = await base44.functions.invoke('geocodeAddress', { address });
+        const geo = geoRes.data || geoRes;
+        if (geo.success && geo.lat) {
+          setFormData(prev => ({
+            ...prev,
+            vendor_location: {
+              ...prev.vendor_location,
+              lat: geo.lat,
+              lng: geo.lng,
+            },
+          }));
+        }
+      } catch (e) {
+        // ignore — vendor can still click the map manually
+      }
+    }, 900);
+    return () => clearTimeout(handle);
+  }, [formData.vendor_location?.address]);
+
+  const updatePaymentMethod = (method, field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      vendor_payment_methods: {
+        ...prev.vendor_payment_methods,
+        [method]: {
+          ...prev.vendor_payment_methods[method],
+          [field]: value
+        }
+      }
+    }));
+  };
+
+  if (!user) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center gap-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate(createPageUrl('VendorDashboard'))}
+          className="flex items-center gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Dashboard
+        </Button>
+        <div>
+          <h1 className="text-3xl font-bold">Store Settings</h1>
+          <p className="text-gray-600">Configure your store information and preferences</p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <Tabs value={activeTab} onValueChange={onTabChange} className="space-y-6">
+          <TabsList className="flex flex-wrap h-auto justify-start gap-1">
+            <TabsTrigger value="basic">
+              <StoreIcon className="w-4 h-4 mr-2" />
+              Basic Info
+            </TabsTrigger>
+            <TabsTrigger value="hours">
+              <Clock className="w-4 h-4 mr-2" />
+              Operating Hours
+            </TabsTrigger>
+            <TabsTrigger value="location">
+              <MapPin className="w-4 h-4 mr-2" />
+              Location & Delivery
+            </TabsTrigger>
+            <TabsTrigger value="fees">
+              <Receipt className="w-4 h-4 mr-2" />
+              Fees & Taxes
+            </TabsTrigger>
+            <TabsTrigger value="payments">
+              <CreditCard className="w-4 h-4 mr-2" />
+              Payment Methods
+            </TabsTrigger>
+            <TabsTrigger value="features">
+              <Clock className="w-4 h-4 mr-2" />
+              Features
+            </TabsTrigger>
+            <TabsTrigger value="billing">
+              <Crown className="w-4 h-4 mr-2" />
+              Billing
+            </TabsTrigger>
+            <TabsTrigger value="alerts">
+              <Bell className="w-4 h-4 mr-2" />
+              Order Alerts
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="basic">
+            <BasicInfoSection formData={formData} setFormData={setFormData} />
+          </TabsContent>
+
+          <TabsContent value="hours">
+            <OperatingHoursSection formData={formData} updateOperatingHours={updateOperatingHours} copyHoursToAll={copyHoursToAll} />
+          </TabsContent>
+
+          <TabsContent value="location">
+            <LocationDeliverySection formData={formData} setFormData={setFormData} />
+          </TabsContent>
+
+          <TabsContent value="fees">
+            <FeesTaxesSection formData={formData} setFormData={setFormData} addOtherFee={addOtherFee} removeOtherFee={removeOtherFee} updateOtherFee={updateOtherFee} />
+          </TabsContent>
+
+          <TabsContent value="payments">
+            <PaymentMethodsSection formData={formData} updatePaymentMethod={updatePaymentMethod} gatewayAvailable={gatewayAvailable} gatewayImplemented={gatewayImplemented} credMask={credMask} squareConn={squareConn} />
+          </TabsContent>
+
+          <TabsContent value="features">
+            <FeaturesSection formData={formData} setFormData={setFormData} user={user} />
+          </TabsContent>
+
+          <TabsContent value="billing">
+            <BillingSection user={user} />
+            <BuildVersion variant="inline" />
+          </TabsContent>
+
+          <TabsContent value="alerts">
+            <SoundSettings />
+          </TabsContent>
+
+        </Tabs>
+
+        <div className="flex justify-end gap-4 mt-6">
+          <Button type="submit" disabled={saveMutation.isPending} size="lg">
+            {saveMutation.isPending ? 'Saving...' : 'Save All Settings'}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

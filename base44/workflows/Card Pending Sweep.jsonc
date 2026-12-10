@@ -1,0 +1,44 @@
+{
+  "name": "Card Pending Sweep",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "Reconciles card-pending Square orders older than 15 minutes with Square: paid ones flow to the kitchen, declined/abandoned ones are marked failed. Square unreachable = leave alone. Runs unattended every 5 minutes.",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "card_pending_sweep",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "sweep_card_pending": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sweepCardPending"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Reconcile stale card-pending orders",
+            "description": "Ask Square first, then promote or mark failed"
+          }
+        }
+      }
+    ]
+  }
+}

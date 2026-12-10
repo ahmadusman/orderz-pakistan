@@ -1,0 +1,140 @@
+{
+  "name": "MarketingMessage",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "Message campaign name"
+    },
+    "message_template": {
+      "type": "string",
+      "description": "Message template with placeholders"
+    },
+    "target_audience": {
+      "type": "string",
+      "enum": [
+        "all",
+        "active",
+        "inactive",
+        "high_value",
+        "new",
+        "custom"
+      ],
+      "default": "all"
+    },
+    "custom_customer_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Specific customer IDs for custom targeting"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "scheduled",
+        "sent"
+      ],
+      "default": "draft"
+    },
+    "scheduled_date": {
+      "type": "string",
+      "description": "ISO date when to send"
+    },
+    "sent_date": {
+      "type": "string"
+    },
+    "recipients_count": {
+      "type": "number",
+      "default": 0
+    },
+    "sent_count": {
+      "type": "number",
+      "default": 0
+    },
+    "delivery_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of successful deliveries"
+    },
+    "click_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of link clicks"
+    },
+    "response_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of customer responses"
+    },
+    "attached_campaign_id": {
+      "type": "string",
+      "description": "Link to promo campaign if applicable"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name",
+    "message_template"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

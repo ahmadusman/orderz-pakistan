@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <!-- PWA install support. A default global manifest makes every page
+         (marketing site, vendor dashboard) installable on Android; per-vendor
+         customer-menu pages replace this link at runtime via PWAManifestManager
+         so the installed app shows the restaurant's own branding. -->
+    <link rel="manifest" href="/manifest.webmanifest" data-pwa-default="true" />
+    <script>
+      // Swap the global manifest for the vendor's own manifest URL as early as
+      // possible (before React mounts) so iOS reads the vendor start_url at
+      // Add-to-Home-Screen time instead of the global OrderFlow manifest
+      // (start_url=/). The manifest is served by getPublicMenu with
+      // Content-Type application/manifest+json. Surfaces swapped:
+      //   1. /AppMenu or /CustomerMenu with ?vendor=<id> or ?slug=<slug> → mode=menu
+      //   2. <slug>.orderz.online at "/"        → by slug, mode=root
+      //   3. custom domain (not orderz.online) at "/" → by hostname, mode=root
+      // start_path (the exact installing path+query) is forwarded so the
+      // manifest's start_url matches the page the customer installed from.
+      // Everything else (incl. orderz.online root = marketing) keeps the global
+      // default. CustomerMenu re-affirms the vendor link after mount.
+      (function () {
+        try {
+          var host = window.location.hostname;
+          var path = window.location.pathname;
+          var search = window.location.search;
+          var MAIN = 'orderz.online';
+          var SKIP = ['localhost', '127.0.0.1', 'base44.app'];
+          var isSkip = SKIP.some(function (d) { return host.indexOf(d) !== -1; });
+          var O = encodeURIComponent(window.location.origin);
+          var sp = encodeURIComponent(path + search);
+          var href = null;
+          if (path === '/AppMenu' || path === '/CustomerMenu' || path === '/WebMenu') {
+            var params = new URLSearchParams(search);
+            var vendor = params.get('vendor');
+            var slug = params.get('slug');
+            if (vendor) {
+              href = '/functions/getPublicMenu?vendor=' + encodeURIComponent(vendor) + '&manifest=1&mode=menu&origin=' + O + '&start_path=' + sp + '&menu_path=' + encodeURIComponent(path);
+            } else if (slug) {
+              href = '/functions/getPublicMenu?vendor_slug=' + encodeURIComponent(slug) + '&manifest=1&mode=menu&origin=' + O + '&start_path=' + sp + '&menu_path=' + encodeURIComponent(path);
+            }
+          } else if (!isSkip && (path === '/' || path === '')) {
+            if (host === MAIN || host === 'www.' + MAIN) return;
+            if (host.endsWith(MAIN)) {
+              var parts = host.split('.');
+              if (parts.length >= 3 && parts[0] !== 'www') {
+                href = '/functions/getPublicMenu?vendor_slug=' + encodeURIComponent(parts[0]) + '&manifest=1&mode=root&origin=' + O + '&start_path=' + encodeURIComponent('/');
+              }
+            } else {
+              var d = host;
+              if (host.split('.')[0] === 'www') d = host.split('.').slice(1).join('.');
+              href = '/functions/getPublicMenu?domain=' + encodeURIComponent(d) + '&manifest=1&mode=root&origin=' + O + '&start_path=' + encodeURIComponent('/');
+            }
+          }
+          if (!href) return;
+          document.querySelectorAll('link[rel="manifest"]').forEach(function (l) { l.remove(); });
+          var link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = href;
+          document.head.appendChild(link);
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="apple-touch-icon" href="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="OrderFlow" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+    <!-- Primary Meta Tags -->
+    <title>OrderFlow — Your Restaurant's Own Ordering Website, App & POS | $39/mo, 0% Commission</title>
+    <meta name="title" content="OrderFlow — Your Restaurant's Own Ordering Website, App & POS | $39/mo, 0% Commission" />
+    <meta name="description" content="Your restaurant's own ordering website, app & POS. $39/month, 0% commission, unlimited orders. Online ordering, delivery, QR menus, POS, kitchen display, loyalty programs & WhatsApp integration. Free plan available. Migrate from GloriaFood for free." />
+    <meta name="keywords" content="restaurant ordering platform, restaurant app builder, online food ordering system, POS system for restaurants, restaurant POS, kitchen display system, QR code menu, restaurant delivery management, GloriaFood alternative, restaurant loyalty program, WhatsApp ordering, restaurant PWA app, food ordering software, cafe ordering system, restaurant management software" />
+    <meta name="author" content="OrderFlow" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <link rel="canonical" href="https://orderflow.app/" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://orderflow.app/" />
+    <meta property="og:title" content="OrderFlow — Your Restaurant's Own Ordering Website, App & POS" />
+    <meta property="og:description" content="$39/month, 0% commission, unlimited orders. Your restaurant's own ordering website, app & POS. Online ordering, delivery, QR menus, loyalty & WhatsApp integration. Free plan available." />
+    <meta property="og:image" content="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png" />
+    <meta property="og:site_name" content="OrderFlow" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://orderflow.app/" />
+    <meta name="twitter:title" content="OrderFlow — Your Restaurant's Own Ordering Website, App & POS" />
+    <meta name="twitter:description" content="$39/month, 0% commission, unlimited orders. Your restaurant's own ordering website, app & POS with online ordering, delivery, QR menus, loyalty & WhatsApp integration." />
+    <meta name="twitter:image" content="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png" />
+
+    <!-- JSON-LD: Organization -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "OrderFlow",
+      "url": "https://orderflow.app/",
+      "logo": "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png",
+      "description": "OrderFlow is an all-in-one digital ordering platform for restaurants, cafes, and food businesses. Build your branded restaurant app with online ordering, POS, kitchen display, delivery management, loyalty programs, and WhatsApp integration.",
+      "sameAs": []
+    }
+    </script>
+
+    <!-- JSON-LD: Software Application -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "OrderFlow",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Web, iOS, Android",
+      "description": "All-in-one restaurant ordering platform with online ordering, POS, kitchen display, delivery management, loyalty programs, gift cards, and WhatsApp integration. Build your branded restaurant app without coding.",
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Starter",
+          "price": "20.99",
+          "priceCurrency": "CAD",
+          "description": "Digital menu with QR code, unlimited menu items, WhatsApp ordering integration, online payments, scheduled ordering, and free menu migration. CAD$251.88/year billed annually; CAD$29.99/month if billed monthly."
+        },
+        {
+          "@type": "Offer",
+          "name": "Standard",
+          "price": "39.99",
+          "priceCurrency": "CAD",
+          "description": "Everything in Starter, plus customer CRM, design studio, branded ordering website, PWA mobile app, order management, QR tableside ordering, table booking, delivery zones, coupons, and basic analytics. CAD$479.88/year billed annually; CAD$59.99/month if billed monthly."
+        },
+        {
+          "@type": "Offer",
+          "name": "All-in-One",
+          "price": "79.99",
+          "priceCurrency": "CAD",
+          "description": "Everything in Starter and Standard, plus POS system, kitchen display, floor and table management, staff management, loyalty program, delivery management, gift cards, kiosk ordering, inventory, invoicing, and sales analytics. CAD$959.88/year billed annually; CAD$99.99/month if billed monthly."
+        }
+      ],
+      "featureList": [
+        "Online ordering (pickup, delivery, dine-in)",
+        "POS system with barcode scanning",
+        "Kitchen display system",
+        "Table management",
+        "PWA mobile app",
+        "Design studio for branding",
+        "Analytics and reports",
+        "Customer CRM",
+        "Loyalty program with points and tiers",
+        "Delivery management with rider tracking",
+        "Delivery zones by radius or polygon",
+        "Inventory management",
+        "Staff management with payroll",
+        "WhatsApp marketing campaigns",
+        "Coupons and promotions",
+        "Digital gift cards",
+        "QR code digital menu",
+        "Customer reviews and ratings",
+        "Invoicing and accounting",
+        "Kiosk self-service ordering",
+        "Token management and queue display",
+        "Integrations: Google Maps, Google Drive, Stripe, PayPal, WhatsApp Business API"
+      ],
+      "url": "https://orderflow.app/"
+    }
+    </script>
+
+    <!-- JSON-LD: FAQ Page -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is OrderFlow?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "OrderFlow is an all-in-one digital ordering platform for restaurants, cafes, and food businesses. It lets you build a branded restaurant app without coding, with online ordering, POS, kitchen display, delivery management, loyalty programs, gift cards, and WhatsApp integration — all from one dashboard."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is OrderFlow a good GloriaFood alternative?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. OrderFlow is a full GloriaFood replacement with more features including POS, kitchen display, loyalty programs, gift cards, and delivery management. We migrate your entire menu for free within 24 hours. GloriaFood is shutting down April 2027."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How much does OrderFlow cost?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "OrderFlow offers three plans: Starter at CAD$20.99/month billed yearly (CAD$251.88/year), Standard at CAD$39.99/month billed yearly (CAD$479.88/year), and All-in-One at CAD$79.99/month billed yearly (CAD$959.88/year). Monthly billing is also available at CAD$29.99, CAD$59.99, and CAD$99.99 respectively. All plans include 0% commission and no hidden fees — you keep 100% of every order."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does OrderFlow include a POS system?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. OrderFlow includes a built-in POS system with barcode scanning, counter sales, and receipt printing on the All-in-One plan."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can customers order through WhatsApp with OrderFlow?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. OrderFlow has built-in WhatsApp integration — customers can browse the menu, add items to cart, and send their order directly to your WhatsApp for instant checkout. You can also run WhatsApp marketing campaigns and bulk messages."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does OrderFlow support delivery management?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. OrderFlow includes delivery management with rider assignment, live tracking, delivery zones by radius or custom polygon, and dynamic fee calculation by distance."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I build a mobile app for my restaurant with OrderFlow?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. OrderFlow generates a Progressive Web App (PWA) that customers install on any phone — it works offline, feels native, and shows your branding. The PWA is included on the Standard plan and above."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What types of food businesses use OrderFlow?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "OrderFlow is used by restaurants, cafes, food trucks, home chefs, bakeries, cloud kitchens, and multi-chain restaurant groups. It works for any food business that needs online ordering, POS, or delivery management."
+          }
+        }
+      ]
+    }
+    </script>
+
+    <!-- JSON-LD: Breadcrumb -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://orderflow.app/"
+        }
+      ]
+    }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

@@ -1,0 +1,157 @@
+{
+  "name": "LoyaltyReservation",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor whose loyalty program the reward belongs to"
+    },
+    "wallet_id": {
+      "type": "string",
+      "description": "CustomerLoyalty.id the hold sits on. The points are held on the wallet's reserved_points counter, never deducted here."
+    },
+    "customer_phone": {
+      "type": "string",
+      "description": "Customer's phone as stored on the wallet \u2014 the identity the redeemed LoyaltyTransaction is later written against."
+    },
+    "customer_user_id": {
+      "type": "string",
+      "description": "Account the reservation was made by. createOrder requires the placing session to match this, and only this account can release it."
+    },
+    "reward_id": {
+      "type": "string"
+    },
+    "reward_name": {
+      "type": "string",
+      "description": "Snapshot of the reward name for display and the ledger description"
+    },
+    "points_held": {
+      "type": "number",
+      "default": 0,
+      "description": "Points held for this checkout. Added to the wallet's reserved_points at reserve, removed at release/expire, and moved into points_redeemed at commit. total_points is untouched until the order is placed."
+    },
+    "discount_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "What comes OFF the order total at apply time, for the checkout chip (a waived delivery fee counts; a free item does not \u2014 the item is granted, not discounted). The order recomputes the value from the stored reward \u2014 this figure is never trusted for money."
+    },
+    "discount_type": {
+      "type": "string"
+    },
+    "discount_value": {
+      "type": "number"
+    },
+    "order_subtotal": {
+      "type": "number",
+      "default": 0,
+      "description": "The SERVER-computed order subtotal the reward was priced against at apply time (from the stored menu, never the cart's own figure). Frozen here so the commit can re-check the reward's minimum_order_amount against a server number."
+    },
+    "grant_type": {
+      "type": "string",
+      "description": "The non-discount grant this reward carries: 'free_item' (that menu item added to the order at zero, once) or 'free_delivery' (the delivery fee zeroed on the order). Empty for money-off rewards. Priced from server data at apply and re-checked at commit."
+    },
+    "free_item_id": {
+      "type": "string",
+      "description": "For grant_type free_item: the reward's free_item_id, resolved against the vendor's stored menu at apply time."
+    },
+    "free_item_value": {
+      "type": "number",
+      "default": 0,
+      "description": "For grant_type free_item: the SERVER-resolved price of that item when the hold was taken. createOrder re-prices it from the menu; this frozen figure is what the commit re-checks, so a deleted or re-priced item can't ride through."
+    },
+    "delivery_fee_saved": {
+      "type": "number",
+      "default": 0,
+      "description": "For grant_type free_delivery: the SERVER-computed delivery fee this reward waives. createOrder zeroes the order's delivery_fee by it at commit \u2014 the client never supplies the figure."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "reserved",
+        "committing",
+        "committed",
+        "released",
+        "expired"
+      ],
+      "default": "reserved",
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "gray",
+        "red"
+      ],
+      "description": "reserved = points held, waiting for checkout; committing = an order is mid-flight and has claimed this reservation (the once-only gate); committed = points deducted and a redeemed LoyaltyTransaction written with the order_id; released = the customer removed the reward; expired = the hold timed out. Every transition is a guarded updateMany, so each one can happen exactly once."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the hold lapses. A reserved row past this instant is swept to expired and its points freed \u2014 on the next reserve, or by the order path trying to claim it."
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Client key for the apply attempt. A retry of the same apply returns this same reservation instead of holding the points twice."
+    },
+    "order_id": {
+      "type": "string",
+      "description": "Set at commit \u2014 the order the held points were spent on. A reservation with an order_id can never be claimed again."
+    },
+    "claimed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "committed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "released_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "release_reason": {
+      "type": "string",
+      "description": "customer_removed | checkout_closed | timeout | order_failed"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "reward_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.customer_user_id": "{{user.id}}"
+        },
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

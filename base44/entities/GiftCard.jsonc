@@ -1,0 +1,137 @@
+{
+  "name": "GiftCard",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who issued this gift card"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Store name for reference"
+    },
+    "code": {
+      "type": "string",
+      "description": "Unique gift card code (uppercase alphanumeric)"
+    },
+    "initial_balance": {
+      "type": "number",
+      "description": "Original balance loaded on the card"
+    },
+    "current_balance": {
+      "type": "number",
+      "description": "Remaining balance"
+    },
+    "currency": {
+      "type": "string",
+      "default": "USD"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "used",
+        "expired",
+        "cancelled"
+      ],
+      "default": "active"
+    },
+    "expiry_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date when the gift card expires"
+    },
+    "is_multi_branch": {
+      "type": "boolean",
+      "default": true,
+      "description": "If true, can be redeemed at any branch of the franchise"
+    },
+    "created_by_branch_id": {
+      "type": "string",
+      "description": "ID of the branch that created this card (optional)"
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Name of the customer the card is for (optional)"
+    },
+    "customer_email": {
+      "type": "string",
+      "description": "Email of the customer (optional)"
+    },
+    "customer_phone": {
+      "type": "string",
+      "description": "Phone of the customer (optional)"
+    },
+    "design_template": {
+      "type": "string",
+      "default": "classic",
+      "description": "Visual design template for the gift card"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Internal notes"
+    },
+    "total_redemed": {
+      "type": "number",
+      "default": 0,
+      "description": "Cumulative amount redeemed from this card"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "code",
+    "initial_balance",
+    "current_balance",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

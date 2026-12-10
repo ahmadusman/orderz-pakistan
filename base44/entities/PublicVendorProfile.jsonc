@@ -1,0 +1,1452 @@
+{
+  "name": "PublicVendorProfile",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor (matches User.id)"
+    },
+    "group_id": {
+      "type": "string",
+      "default": "",
+      "description": "Admin-assigned Restaurant Group id (grp_...). Vendors sharing the same NON-EMPTY group_id form one pool: the loyalty program + reward catalog, each customer's loyalty wallet, gift cards and the customer CRM are keyed by this group (see base44/shared/restaurantGroup.ts). Empty = standalone, which behaves exactly as before. Written ONLY by the admin-only manageRestaurantGroup function - never accepted from a vendor, customer, order or loyalty request body. Two unrelated stores are never pooled by name: only by this id."
+    },
+    "design_role": {
+      "type": "string",
+      "enum": [
+        "master",
+        "clone"
+      ],
+      "default": "master",
+      "enumColors": [
+        "blue",
+        "gray"
+      ],
+      "description": "This store's part in its group's design: 'master' controls the design for the whole group, 'clone' only receives it. Written by cloneVendor (source stays/promoted to master, the new branch is a clone)."
+    },
+    "design_locked": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true this store cannot edit, save, publish, apply or schedule any design: its look is managed by the group's main store and arrives through the group-wide apply. Enforced server-side (applyVendorTemplate, manageVendorTemplate, sanitizeDesignConfig), not only in the Design Studio UI."
+    },
+    "cloned_from_vendor_id": {
+      "type": "string",
+      "default": "",
+      "description": "Vendor this listing was CLONED from (cloneVendor writes it on the new clone). Lineage only: the clone stays an independent store with its own menu, orders and money \u2014 nothing is merged or shared because of this field. Empty for a store that was not cloned. Declared here because the DB drops undeclared keys on write."
+    },
+    "store_family_id": {
+      "type": "string",
+      "default": "",
+      "description": "Store-family id grouping a source store with its clones: every member carries the SAME id, which equals the ORIGINAL store's own vendor_id. Written at clone time (cloneVendor sets it on the clone and, on the first clone, on the source too) or by an admin one-time 'Link to family' backfill. Display/grouping only \u2014 each member keeps its own menu, orders, loyalty and gift cards. For loyalty pooling the family must additionally be given one group_id (manageRestaurantGroup). Declared here because the DB drops undeclared keys on write."
+    },
+    "is_preview_mode": {
+      "type": "boolean",
+      "default": true,
+      "description": "When true, the customer-facing menu shows 'Preview Only' and ordering/payment is disabled until the vendor publishes their store"
+    },
+    "claim_status": {
+      "type": "string",
+      "enum": [
+        "claimed",
+        "unclaimed",
+        "pending"
+      ],
+      "default": "claimed",
+      "description": "Whether this restaurant listing has been claimed by its owner. Admin-created listings start as 'unclaimed' until a vendor claims them."
+    },
+    "claimed_date": {
+      "type": "string",
+      "description": "ISO timestamp of when the listing was claimed by its owner"
+    },
+    "is_admin_created": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this restaurant was created by an admin (not self-registered by the vendor)"
+    },
+    "vendor_slug": {
+      "type": "string",
+      "description": "URL-friendly unique slug for the vendor (e.g., pizzapalace)"
+    },
+    "vendor_store_name": {
+      "type": "string",
+      "description": "Store name"
+    },
+    "vendor_logo_url": {
+      "type": "string",
+      "description": "Logo image URL"
+    },
+    "vendor_header_bg_image": {
+      "type": "string",
+      "description": "Header background image URL"
+    },
+    "vendor_description": {
+      "type": "string",
+      "description": "Store description"
+    },
+    "vendor_currency": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "CAD",
+        "AUD",
+        "NZD",
+        "CHF",
+        "JPY",
+        "CNY",
+        "KRW",
+        "HKD",
+        "SGD",
+        "TWD",
+        "INR",
+        "PKR",
+        "BDT",
+        "LKR",
+        "NPR",
+        "AED",
+        "SAR",
+        "QAR",
+        "KWD",
+        "BHD",
+        "OMR",
+        "MYR",
+        "THB",
+        "IDR",
+        "PHP",
+        "VND",
+        "TRY",
+        "ZAR",
+        "EGP",
+        "NGN",
+        "KES",
+        "BRL",
+        "MXN",
+        "ARS",
+        "CLP",
+        "COP",
+        "SEK",
+        "NOK",
+        "DKK",
+        "PLN",
+        "CZK",
+        "HUF",
+        "RON",
+        "RUB",
+        "UAH",
+        "ILS"
+      ],
+      "default": "USD"
+    },
+    "vendor_timezone": {
+      "type": "string",
+      "description": "IANA timezone for the restaurant (e.g., America/New_York). Used for operating-hours display and scheduling.",
+      "default": "UTC"
+    },
+    "vendor_whatsapp": {
+      "type": "string",
+      "description": "WhatsApp number for orders"
+    },
+    "vendor_phone": {
+      "type": "string"
+    },
+    "vendor_email": {
+      "type": "string"
+    },
+    "vendor_location": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "address": {
+          "type": "string"
+        }
+      }
+    },
+    "vendor_order_types": {
+      "type": "array",
+      "description": "Fulfillment options enabled by vendor",
+      "items": {
+        "type": "string",
+        "enum": [
+          "pickup",
+          "delivery"
+        ]
+      },
+      "default": [
+        "pickup",
+        "delivery"
+      ]
+    },
+    "vendor_delivery_config": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "none",
+            "fixed",
+            "distance",
+            "free_on_minimum",
+            "dynamic"
+          ],
+          "default": "none"
+        },
+        "fixed_amount": {
+          "type": "number",
+          "default": 0
+        },
+        "per_km_rate": {
+          "type": "number",
+          "default": 0
+        },
+        "minimum_order": {
+          "type": "number",
+          "default": 0
+        },
+        "dynamic_config": {
+          "type": "object",
+          "description": "Dynamic delivery fee configuration",
+          "properties": {
+            "base_fee": {
+              "type": "number",
+              "default": 0
+            },
+            "per_km_rate": {
+              "type": "number",
+              "default": 0
+            },
+            "peak_hours_enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "peak_hours": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string"
+                  },
+                  "end": {
+                    "type": "string"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "surge_multiplier": {
+                    "type": "number",
+                    "default": 1.5
+                  }
+                }
+              },
+              "default": []
+            },
+            "min_fee": {
+              "type": "number",
+              "default": 0
+            },
+            "max_fee": {
+              "type": "number"
+            },
+            "free_delivery_over": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "vendor_delivery_radius": {
+      "type": "number",
+      "description": "Delivery radius in kilometers",
+      "default": 5
+    },
+    "vendor_delivery_zone_polygon": {
+      "type": "array",
+      "description": "Custom delivery zone polygon coordinates",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "vendor_delivery_zone_type": {
+      "type": "string",
+      "enum": [
+        "radius",
+        "polygon"
+      ],
+      "default": "radius"
+    },
+    "vendor_operating_hours": {
+      "type": "object"
+    },
+    "vendor_tax": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "percentage": {
+          "type": "number",
+          "default": 0
+        }
+      }
+    },
+    "vendor_packaging_fee": {
+      "type": "number",
+      "default": 0
+    },
+    "vendor_other_fees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      },
+      "default": []
+    },
+    "vendor_banners": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "banner_type": {
+            "type": "string"
+          },
+          "corner_style": {
+            "type": "string"
+          },
+          "linked_product_id": {
+            "type": "string"
+          },
+          "linked_category_id": {
+            "type": "string",
+            "description": "Optional link target: tapping the banner opens this category. Set alongside linked_product_id/external_url precedence: external_url \u2192 category \u2192 product."
+          },
+          "external_url": {
+            "type": "string",
+            "description": "Optional link target: tapping the banner opens this URL in a new tab. Takes precedence over category/product links."
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "order": {
+            "type": "number"
+          },
+          "promo_config": {
+            "type": "object",
+            "properties": {
+              "layout": {
+                "type": "string"
+              },
+              "bg_color": {
+                "type": "string"
+              },
+              "bg_gradient": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "title_color": {
+                "type": "string"
+              },
+              "title_size": {
+                "type": "number"
+              },
+              "highlight_text": {
+                "type": "string"
+              },
+              "highlight_color": {
+                "type": "string"
+              },
+              "highlight_size": {
+                "type": "number"
+              },
+              "subtitle": {
+                "type": "string"
+              },
+              "subtitle_color": {
+                "type": "string"
+              },
+              "code_text": {
+                "type": "string"
+              },
+              "code_color": {
+                "type": "string"
+              },
+              "border_radius": {
+                "type": "number"
+              },
+              "image_url": {
+                "type": "string"
+              },
+              "text_align": {
+                "type": "string"
+              },
+              "font_weight": {
+                "type": "string"
+              },
+              "font_italic": {
+                "type": "boolean"
+              },
+              "subtitle_size": {
+                "type": "number"
+              },
+              "code_size": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "default": []
+    },
+    "vendor_payment_methods": {
+      "type": "object",
+      "description": "Customer-facing payment configuration. Only public-safe fields live here (enabled flags, Stripe publishable_key, bank-transfer and manual transfer display details, PayPal client_id, instructions). Gateway SECRETS (Stripe secret_key, Moneris api_key/store_id) and the per-mode PayPal webhook ids live in the restricted VendorPaymentCredentials entity and are read server-side only.",
+      "properties": {
+        "cash_on_delivery": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "card_on_delivery": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "bank_transfer": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "bank_name": {
+              "type": "string"
+            },
+            "account_title": {
+              "type": "string"
+            },
+            "account_number": {
+              "type": "string"
+            },
+            "iban": {
+              "type": "string"
+            },
+            "email_or_phone": {
+              "type": "string",
+              "description": "Contact the customer sends their transfer receipt to. Collected in Store Settings / Vendor Onboarding; declared here because the DB silently drops undeclared keys on write."
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "raast": {
+          "type": "object",
+          "description": "Manual pay-by-transfer: the customer sends a Raast transfer to these details and the vendor confirms it. Public-safe display data only \u2014 no secrets, no API integration.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "account_title": {
+              "type": "string"
+            },
+            "raast_id": {
+              "type": "string",
+              "description": "The receiving Raast address: alias, mobile number or IBAN."
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "jazzcash": {
+          "type": "object",
+          "description": "Manual pay-by-transfer: the customer sends money to the vendor's JazzCash wallet and the vendor confirms it. Public-safe display data only.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "account_title": {
+              "type": "string"
+            },
+            "mobile_number": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "easypaisa": {
+          "type": "object",
+          "description": "Manual pay-by-transfer: the customer sends money to the vendor's EasyPaisa wallet and the vendor confirms it. Public-safe display data only.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "account_title": {
+              "type": "string"
+            },
+            "mobile_number": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "paypal": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "email": {
+              "type": "string"
+            },
+            "client_id": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "live",
+                "sandbox"
+              ],
+              "default": "live",
+              "description": "Which PayPal endpoint the stored credentials authenticate against. Sandboxed or test credentials MUST set this to 'sandbox' \u2014 sandbox keys sent to the live endpoint fail at auth with invalid_client before any payment can begin (the root cause of the 2026-10 'payment failed' outage). Unset = PayPal processing is REFUSED server-side (never defaults); the vendor must choose in Store Settings."
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "stripe": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "publishable_key": {
+              "type": "string",
+              "description": "Stripe publishable key (safe for the browser). The matching secret key lives in VendorPaymentCredentials."
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "square": {
+          "type": "object",
+          "description": "Square Web Payments SDK checkout. Enabled only while the vendor has an active Square OAuth connection (ThirdPartyIntegration square_pos, status connected). No secret keys here: the vendor's OAuth token lives in ThirdPartyIntegration.credentials, server-side only.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "moneris": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "google_pay": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "merchant_id": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        },
+        "apple_pay": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "merchant_id": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "design_config": {
+      "type": "object",
+      "description": "Mirrors designSettingsRegistry.ts. The schema MUST declare every registry key or the DB silently drops it on write; a test (tests/designConfigConsistency.test.js) enforces this.",
+      "properties": {
+        "theme": {
+          "type": "string"
+        },
+        "layout_variant": {
+          "type": "string",
+          "description": "Premium layout variant applied to the customer menu (e.g. 'foodgo'). Shared default for both surfaces."
+        },
+        "web_layout_variant": {
+          "type": "string",
+          "description": "Optional layout override for the web surface (WebMenu on desktop/tablet). Unset = inherit layout_variant. An explicit 'classic' opts web out of a shared drill_in/foodgo."
+        },
+        "mobile_layout_variant": {
+          "type": "string",
+          "description": "Optional layout override for the mobile surface (CustomerMenu / phone-width web menu). Unset = inherit layout_variant."
+        },
+        "classic_design": {
+          "type": "string",
+          "enum": [
+            "original",
+            "design1",
+            "design2"
+          ],
+          "default": "original",
+          "description": "Which design of the Classic template the mobile/customer-app menu renders. 'original' = today's classic menu (default, so every existing vendor is unchanged); 'design1' = the app-style home (brand header + banner carousel, category tiles, deals, popular, sticky filters, category sections); 'design2' = the photo-forward home (dark AI-video header, category photo tiles, popular cards, menu rows). Applies ONLY while the resolved mobile layout variant is 'classic' \u2014 the web menu, Foodgo and Drill-In are untouched. Declared here because the DB drops undeclared design_config keys on write."
+        },
+        "banner_orientation": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "default": "horizontal",
+          "description": "Shape of the Classic Design 1 banner band. 'horizontal' = full-width 2:1 landscape carousel with dots (auto-advancing, the default); 'vertical' = a horizontal-scrolling row of ~3:4 portrait cards, about two visible, no auto-advance. The banners themselves are Banner records (image, linked product, order, active). Declared here because the DB drops undeclared design_config keys on write."
+        },
+        "welcome_strip_enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Classic Design 1 welcome strip: shows the vendor's message/PNG inside the brand header, between the customer address row and the search bar. Off by default; the strip also hides itself when both the message and the image are empty. (Distinct from the older show_welcome_message/welcome_message* fields, which back the seasonal welcome banner.)"
+        },
+        "welcome_strip_text": {
+          "type": "string",
+          "default": "",
+          "description": "Welcome strip message, shown beside the strip's PNG and wrapping when long."
+        },
+        "welcome_strip_image": {
+          "type": "string",
+          "default": "",
+          "description": "Uploaded PNG for the welcome strip (public storage \u2014 the customer menu renders this URL). Transparency is preserved; rendered on the leading side, 48px tall, object-fit: contain."
+        },
+        "welcome_strip_color": {
+          "type": "string",
+          "default": "",
+          "description": "Welcome strip text colour as a hex value. Empty = auto-contrast against the brand header (the derived on-brand colour: white on a dark brand, near-black on a light one)."
+        },
+        "welcome_strip_font": {
+          "type": "string",
+          "enum": [
+            "System",
+            "Rounded",
+            "Serif",
+            "Script",
+            "Condensed"
+          ],
+          "default": "System",
+          "description": "Welcome strip font id from the curated list; each maps to a real font stack in src/lib/welcomeStrip.js."
+        },
+        "welcome_strip_size": {
+          "type": "string",
+          "enum": [
+            "Small",
+            "Medium",
+            "Large"
+          ],
+          "default": "Medium",
+          "description": "Welcome strip text size: Small 14px, Medium 17px, Large 21px (see src/lib/welcomeStrip.js)."
+        },
+        "drillin_hero_media": {
+          "type": "string",
+          "enum": [
+            "default",
+            "image",
+            "video"
+          ],
+          "default": "default",
+          "description": "Drill-In home hero card media type: 'default' (header image / brand gradient), 'image' or 'video'"
+        },
+        "drillin_hero_image": {
+          "type": "string",
+          "description": "Custom background image for the Drill-In home hero card"
+        },
+        "drillin_hero_video": {
+          "type": "string",
+          "description": "Background video for the Drill-In home hero card (uploaded or AI-generated)"
+        },
+        "drillin_hero_headline": {
+          "type": "string",
+          "description": "Greeting rendered as real type over the Drill-In home hero card media (e.g. 'Ramadan Mubarak'). AI-generated assets never contain lettering \u2014 the greeting is set here so it is sharp, editable and localisable. Empty = none.",
+          "default": ""
+        },
+        "drillin_hero_overlay": {
+          "type": "number",
+          "default": 20,
+          "description": "Dark overlay percentage over the Drill-In home hero card's custom media, for text readability"
+        },
+        "drillin_show_location_row": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the customer location & restaurant distance row under the Drill-In home hero card"
+        },
+        "drillin_home_blocks": {
+          "type": "array",
+          "description": "Drill-In home page blocks \u2014 ONE ordered array of { block, enabled }, never a key per block. The Hero card is always first and is NOT part of this list. Block ids: banners, menu_cta, offers, featured, popular, whats_new, rewards, about, hours_location. Defaults live in base44/shared/drillinHomeBlocks.ts.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "block": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "required": [
+              "block"
+            ]
+          },
+          "default": []
+        },
+        "drillin_about_text": {
+          "type": "string",
+          "default": "",
+          "description": "Vendor-written text for the Drill-In home About block. Empty = the block hides itself."
+        },
+        "drillin_banner_display": {
+          "type": "string",
+          "enum": [
+            "carousel",
+            "stacked"
+          ],
+          "default": "carousel",
+          "description": "Drill-In home Banners block display: carousel (auto-advancing, uses carousel_interval) or stacked (all banners listed)"
+        },
+        "primary_color": {
+          "type": "string"
+        },
+        "secondary_color": {
+          "type": "string"
+        },
+        "accent_color": {
+          "type": "string"
+        },
+        "background_color": {
+          "type": "string"
+        },
+        "page_padding": {
+          "type": "number"
+        },
+        "background_pattern": {
+          "type": "string"
+        },
+        "font_family": {
+          "type": "string"
+        },
+        "font_size": {
+          "type": "number"
+        },
+        "font_weight": {
+          "type": "number"
+        },
+        "icon_style": {
+          "type": "string"
+        },
+        "button_style": {
+          "type": "string"
+        },
+        "button_shape": {
+          "type": "string"
+        },
+        "show_featured": {
+          "type": "boolean"
+        },
+        "featured_title": {
+          "type": "string"
+        },
+        "featured_style": {
+          "type": "string",
+          "enum": [
+            "strip",
+            "story"
+          ],
+          "default": "strip",
+          "description": "Featured section treatment: 'strip' = the horizontal carousel (unchanged default), 'story' = large full-width hero cards, one per dish, stacked at the top of the menu"
+        },
+        "featured_max": {
+          "type": "number",
+          "enum": [
+            3,
+            4
+          ],
+          "default": 4,
+          "description": "How many dishes the Featured Story band shows (3-4). Caps only the featured band \u2014 never the menu itself."
+        },
+        "show_special_offers": {
+          "type": "boolean"
+        },
+        "special_offers_title": {
+          "type": "string"
+        },
+        "header_layout": {
+          "type": "string"
+        },
+        "show_logo": {
+          "type": "boolean"
+        },
+        "show_store_name": {
+          "type": "boolean"
+        },
+        "logo_shape": {
+          "type": "string"
+        },
+        "logo_position": {
+          "type": "string"
+        },
+        "logo_size": {
+          "type": "number"
+        },
+        "header_bg": {
+          "type": "string"
+        },
+        "header_bg_opacity": {
+          "type": "number"
+        },
+        "header_text_size": {
+          "type": "number"
+        },
+        "header_text_color": {
+          "type": "string"
+        },
+        "image_overlay_opacity": {
+          "type": "number"
+        },
+        "banner_type": {
+          "type": "string"
+        },
+        "banner_corner": {
+          "type": "string"
+        },
+        "card_bg_color": {
+          "type": "string"
+        },
+        "card_border_radius": {
+          "type": "number"
+        },
+        "card_border_style": {
+          "type": "string"
+        },
+        "shadow_intensity": {
+          "type": "number"
+        },
+        "card_shadow": {
+          "type": "boolean"
+        },
+        "card_gap": {
+          "type": "number"
+        },
+        "section_gap": {
+          "type": "number"
+        },
+        "card_padding": {
+          "type": "number"
+        },
+        "density": {
+          "type": "string"
+        },
+        "sticky_categories": {
+          "type": "boolean"
+        },
+        "shape_border_width": {
+          "type": "number"
+        },
+        "sticky_header": {
+          "type": "boolean"
+        },
+        "show_store_description": {
+          "type": "boolean"
+        },
+        "show_rating_in_header": {
+          "type": "boolean"
+        },
+        "show_operating_hours": {
+          "type": "boolean"
+        },
+        "color_star": {
+          "type": "string"
+        },
+        "color_success": {
+          "type": "string"
+        },
+        "color_danger": {
+          "type": "string"
+        },
+        "color_warning": {
+          "type": "string"
+        },
+        "color_info": {
+          "type": "string"
+        },
+        "menu_layout": {
+          "type": "string"
+        },
+        "menu_columns": {
+          "type": "number",
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "default": 2,
+          "description": "Number of product cards shown per line in the menu grid"
+        },
+        "image_shape": {
+          "type": "string"
+        },
+        "show_most_liked_badge": {
+          "type": "boolean"
+        },
+        "show_halal_badge": {
+          "type": "boolean"
+        },
+        "show_vege_badge": {
+          "type": "boolean"
+        },
+        "show_discount_badge": {
+          "type": "boolean"
+        },
+        "show_item_description": {
+          "type": "boolean"
+        },
+        "show_prep_time": {
+          "type": "boolean"
+        },
+        "show_calories": {
+          "type": "boolean"
+        },
+        "show_allergens": {
+          "type": "boolean"
+        },
+        "web_columns": {
+          "type": "number"
+        },
+        "web_max_width": {
+          "type": "string"
+        },
+        "web_nav_style": {
+          "type": "string"
+        },
+        "web_sticky_header": {
+          "type": "boolean"
+        },
+        "web_hero_height": {
+          "type": "number"
+        },
+        "web_hover_effects": {
+          "type": "boolean"
+        },
+        "web_header_bg_image": {
+          "type": "string"
+        },
+        "showcase_promo_text": {
+          "type": "string",
+          "default": "",
+          "description": "Showcase web layout only: thin announcement bar across the very top of the page. Empty = the bar is not rendered."
+        },
+        "showcase_tagline": {
+          "type": "string",
+          "default": "",
+          "description": "Showcase web layout only: one-line service tagline under the store name in the hero (e.g. 'Take Away \u00b7 Dine-in \u00b7 Delivery')."
+        },
+        "showcase_hero_image": {
+          "type": "string",
+          "description": "Showcase web layout only: full-width hero image, used when no header video is enabled. Falls back to the vendor header image, then to a brand gradient."
+        },
+        "showcase_bg_image": {
+          "type": "string",
+          "description": "Showcase web layout only: decorative page background behind all content (full-bleed, with a soft overlay so text and cards keep contrast). Empty = a subtle brand-tinted default texture."
+        },
+        "showcase_banners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "image_url": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              }
+            }
+          },
+          "default": [],
+          "description": "Showcase web layout only: full-width promo banners inserted between product sections (one after every two categories, cycling through the list). Each entry is { image_url, link }."
+        },
+        "showcase_show_payment_badges": {
+          "type": "boolean",
+          "default": false,
+          "description": "Showcase web layout only: show the secure-payment badge row in the hero. Off by default so no payment claim is made until the vendor turns it on."
+        },
+        "web_search_placement": {
+          "type": "string"
+        },
+        "web_seo_title": {
+          "type": "string"
+        },
+        "web_seo_description": {
+          "type": "string"
+        },
+        "web_seo_og_image": {
+          "type": "string"
+        },
+        "web_favicon_url": {
+          "type": "string"
+        },
+        "footer_fixed": {
+          "type": "boolean"
+        },
+        "footer_menu_enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the app-style bottom navigation bar is enabled on the customer menu"
+        },
+        "footer_menu_style": {
+          "type": "string",
+          "description": "Bottom navigation bar style (curved, flat, floating, pill, notch-dark)"
+        },
+        "footer_active_color": {
+          "type": "string"
+        },
+        "footer_bg_color": {
+          "type": "string"
+        },
+        "footer_show_labels": {
+          "type": "boolean",
+          "default": true
+        },
+        "footer_menu_items": {
+          "type": "object"
+        },
+        "footer_nav_style": {
+          "type": "string"
+        },
+        "footer_nav_items": {
+          "type": "object"
+        },
+        "show_banner_carousel": {
+          "type": "boolean"
+        },
+        "carousel_autoplay": {
+          "type": "boolean"
+        },
+        "carousel_interval": {
+          "type": "number"
+        },
+        "show_categories": {
+          "type": "boolean"
+        },
+        "category_scroll": {
+          "type": "boolean"
+        },
+        "category_style": {
+          "type": "string"
+        },
+        "category_card_size": {
+          "type": "string"
+        },
+        "search_style": {
+          "type": "string"
+        },
+        "show_search_bar": {
+          "type": "boolean"
+        },
+        "show_welcome_message": {
+          "type": "boolean"
+        },
+        "welcome_message": {
+          "type": "string"
+        },
+        "welcome_message_size": {
+          "type": "number"
+        },
+        "welcome_message_weight": {
+          "type": "number"
+        },
+        "welcome_bg_color": {
+          "type": "string"
+        },
+        "welcome_text_color": {
+          "type": "string"
+        },
+        "welcome_message_font": {
+          "type": "string"
+        },
+        "header_video_enabled": {
+          "type": "boolean"
+        },
+        "header_video_url": {
+          "type": "string"
+        },
+        "header_video_poster": {
+          "type": "string",
+          "description": "Poster frame for the AI Video Generator's header clip \u2014 shown until the video plays and used as the fallback if playback fails. This is the vendor's own header-media field, NOT a Banner: banner videos are a separate, product-linked system."
+        },
+        "header_video_height": {
+          "type": "number"
+        },
+        "header_video_overlay": {
+          "type": "number"
+        },
+        "header_video_muted": {
+          "type": "boolean"
+        },
+        "header_video_cuisine": {
+          "type": "string",
+          "description": "AI video-header generator: detected/confirmed cuisine, so the studio can show an 'already generated' state."
+        },
+        "header_video_region": {
+          "type": "string",
+          "description": "AI video-header generator: detected/confirmed region."
+        },
+        "header_video_style": {
+          "type": "string",
+          "description": "AI video-header generator: chosen visual style id (e.g. 'warm-rustic')."
+        },
+        "hero_enabled": {
+          "type": "boolean"
+        },
+        "hero_headline": {
+          "type": "string"
+        },
+        "hero_subheadline": {
+          "type": "string"
+        },
+        "hero_text_color": {
+          "type": "string"
+        },
+        "hero_text_position": {
+          "type": "string"
+        },
+        "hero_text_align": {
+          "type": "string"
+        },
+        "hero_height": {
+          "type": "number"
+        },
+        "hero_overlay_opacity": {
+          "type": "number"
+        },
+        "hero_cta_enabled": {
+          "type": "boolean"
+        },
+        "hero_cta_text": {
+          "type": "string"
+        },
+        "hero_cta_url": {
+          "type": "string"
+        },
+        "custom_background_enabled": {
+          "type": "boolean"
+        },
+        "custom_background_url": {
+          "type": "string"
+        },
+        "custom_background_pattern": {
+          "type": "string"
+        },
+        "vendor_logo_bg_color": {
+          "type": "string"
+        },
+        "splash_enabled": {
+          "type": "boolean"
+        },
+        "splash_bg_color": {
+          "type": "string"
+        },
+        "splash_bg_image": {
+          "type": "string"
+        },
+        "splash_logo_size": {
+          "type": "number"
+        },
+        "splash_show_store_name": {
+          "type": "boolean"
+        },
+        "splash_text_color": {
+          "type": "string"
+        },
+        "splash_tagline": {
+          "type": "string"
+        },
+        "splash_tagline_size": {
+          "type": "number"
+        },
+        "splash_duration": {
+          "type": "number"
+        },
+        "splash_animation": {
+          "type": "string"
+        },
+        "layout_hero_style": {
+          "type": "string"
+        },
+        "layout_logo_style": {
+          "type": "string"
+        },
+        "layout_action_bar_style": {
+          "type": "string"
+        },
+        "layout_card_style": {
+          "type": "string"
+        },
+        "layout_category_style": {
+          "type": "string"
+        },
+        "layout_item_card_style": {
+          "type": "string"
+        },
+        "layout_cart_style": {
+          "type": "string"
+        },
+        "layout_mobile_nav_style": {
+          "type": "string"
+        },
+        "section_header": {
+          "type": "string"
+        },
+        "branch_label": {
+          "type": "string",
+          "default": "",
+          "description": "This location's own short name, shown on its card in the branch picker (e.g. 'Clifton Branch'). Empty = the store name is used."
+        },
+        "branch_links": {
+          "type": "array",
+          "default": [],
+          "description": "Sibling locations linked from this one, each { label, url }: label is the area/name shown on the card, url is that branch's menu link (full URL or slug). A link only \u2014 branches share no menu, cart or loyalty data. Declared here because the DB drops undeclared design_config keys on write.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "branch_selector_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the web menu opens on the branch-selection landing page while branch_links has at least one entry. Defaults ON; off = the menu opens directly, as a single-branch store."
+        }
+      }
+    },
+    "pwa_config": {
+      "type": "object"
+    },
+    "subscription_package": {
+      "type": "string",
+      "enum": [
+        "starter",
+        "standard",
+        "all_in_one"
+      ]
+    },
+    "subscription_expires": {
+      "type": "string"
+    },
+    "orders_paused_until": {
+      "type": "string",
+      "description": "ISO timestamp until when orders are paused"
+    },
+    "scheduled_orders_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether customers can schedule orders for later"
+    },
+    "scheduled_orders_min_lead_time": {
+      "type": "number",
+      "default": 30,
+      "description": "Minimum lead time in minutes before a customer can schedule an order"
+    },
+    "scheduled_orders_max_days_ahead": {
+      "type": "number",
+      "default": 7,
+      "description": "Maximum number of days ahead a customer can place a scheduled order (up to 90)"
+    },
+    "scheduled_orders_slot_interval": {
+      "type": "number",
+      "enum": [
+        15,
+        30,
+        60,
+        90
+      ],
+      "default": 30,
+      "description": "Time slot interval in minutes for scheduled order pickup/delivery windows"
+    },
+    "scheduled_orders_max_per_slot": {
+      "type": "number",
+      "default": 0,
+      "description": "Maximum orders per time slot (0 = unlimited)"
+    },
+    "reviews_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether customers can leave ratings and reviews"
+    },
+    "customer_messaging_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether to show WhatsApp contact button in customer menu footer"
+    },
+    "whatsapp_ordering_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether customers can place orders via WhatsApp checkout"
+    },
+    "order_status_notifications_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether to send order status notifications to customers"
+    },
+    "online_table_booking_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether customers can book tables in advance from the web menu"
+    },
+    "customer_delivery_addresses": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "customer_whatsapp": {
+      "type": "string"
+    },
+    "platform_name": {
+      "type": "string"
+    },
+    "platform_logo_url": {
+      "type": "string"
+    },
+    "platform_tagline": {
+      "type": "string"
+    },
+    "platform_primary_color": {
+      "type": "string"
+    },
+    "platform_secondary_color": {
+      "type": "string"
+    },
+    "platform_footer_text": {
+      "type": "string"
+    },
+    "platform_contact_email": {
+      "type": "string"
+    },
+    "platform_contact_phone": {
+      "type": "string"
+    },
+    "foodhub_auto_sync": {
+      "type": "boolean",
+      "default": false,
+      "description": "Automatically push menu to FoodHub on item price/availability change. The FoodHub API key itself lives in VendorPaymentCredentials."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {},
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

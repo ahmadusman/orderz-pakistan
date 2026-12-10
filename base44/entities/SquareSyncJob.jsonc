@@ -1,0 +1,85 @@
+{
+  "name": "SquareSyncJob",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor whose order is being mirrored to Square"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "The paid OrderFlow order being mirrored"
+    },
+    "order_number": {
+      "type": "string",
+      "description": "Snapshot of the order number for display"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "synced",
+        "failed",
+        "disconnected"
+      ],
+      "default": "queued",
+      "description": "queued = waiting for the drain cycle; synced = mirrored into Square as a COMPLETED record; failed = terminal after max attempts or 14 days; disconnected = parked because the vendor's Square connection was down (reconnected vendors' jobs are re-queued automatically)"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of push attempts so far"
+    },
+    "next_attempt_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Backoff gate \u2014 the drain cycle skips queued jobs before this instant"
+    },
+    "last_error": {
+      "type": "string",
+      "description": "Error message from the most recent failed attempt"
+    },
+    "square_order_id": {
+      "type": "string",
+      "description": "Square order id once the record was created"
+    },
+    "synced_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the order was successfully mirrored"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "order_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

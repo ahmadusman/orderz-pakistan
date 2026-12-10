@@ -1,0 +1,25 @@
+{
+  "id": "orderflow-tables-standalone",
+  "name": "OrderFlow Tables",
+  "short_name": "Tables",
+  "description": "Live floor plan and table service for your restaurant",
+  "start_url": "/DiningTableManager?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F9FAFB",
+  "theme_color": "#D97706",
+  "icons": [
+    {
+      "src": "https://media.base44.com/images/public/694db571cf9dcb239e37fc90/ec369cb32_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://media.base44.com/images/public/694db571cf9dcb239e37fc90/ec369cb32_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

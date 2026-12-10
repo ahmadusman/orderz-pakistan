@@ -1,0 +1,50 @@
+{
+  "name": "PakistanWaitlist",
+  "type": "object",
+  "properties": {
+    "phone": {
+      "type": "string",
+      "description": "WhatsApp phone number"
+    },
+    "restaurant_name": {
+      "type": "string",
+      "description": "Restaurant name (optional)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "contacted",
+        "converted",
+        "not_interested"
+      ],
+      "default": "new",
+      "description": "Lead status"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Admin notes"
+    }
+  },
+  "required": [
+    "phone"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

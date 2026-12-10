@@ -1,0 +1,37 @@
+{
+  "name": "Attribute order source on create",
+  "description": "On every new order, derive the structured `source` from the legacy order_source enum when the creator didn't set one (counter\u2192pos, kiosk\u2192kiosk, table\u2192table_ordering). Never overwrites an explicit source; leaves online\u2192unknown.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "Order"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "attribute_order_source_on_create",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "orderSources",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "orderSources"
+  }
+}

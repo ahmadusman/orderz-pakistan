@@ -1,0 +1,580 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "group_id": {
+      "type": "string",
+      "description": "ADMIN-ASSIGNED restaurant-group scope (grp_\u2026), mirrored onto the vendor's own user record so group-scoped entities (VendorTemplate, TemplateSchedule) can be protected by row-level security. Empty for a standalone store \u2014 there its own user id is the scope. Locked: app users can never change it; it is written only by the admin group-management flow (manageRestaurantGroup, service role).",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "design_locked": {
+      "type": "boolean",
+      "default": false,
+      "description": "Admin-set lock: while true this store may not apply a group template or overwrite its design (applyVendorTemplate refuses). Locked for app users so a store cannot unlock itself.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "vendor_store_name": {
+      "type": "string"
+    },
+    "vendor_logo_url": {
+      "type": "string"
+    },
+    "vendor_logo_bg_color": {
+      "type": "string"
+    },
+    "vendor_header_bg_image": {
+      "type": "string"
+    },
+    "vendor_description": {
+      "type": "string"
+    },
+    "vendor_currency": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "CAD",
+        "AUD",
+        "NZD",
+        "CHF",
+        "JPY",
+        "CNY",
+        "KRW",
+        "HKD",
+        "SGD",
+        "TWD",
+        "INR",
+        "PKR",
+        "BDT",
+        "LKR",
+        "NPR",
+        "AED",
+        "SAR",
+        "QAR",
+        "KWD",
+        "BHD",
+        "OMR",
+        "MYR",
+        "THB",
+        "IDR",
+        "PHP",
+        "VND",
+        "TRY",
+        "ZAR",
+        "EGP",
+        "NGN",
+        "KES",
+        "BRL",
+        "MXN",
+        "ARS",
+        "CLP",
+        "COP",
+        "SEK",
+        "NOK",
+        "DKK",
+        "PLN",
+        "CZK",
+        "HUF",
+        "RON",
+        "RUB",
+        "UAH",
+        "ILS"
+      ],
+      "default": "USD"
+    },
+    "vendor_timezone": {
+      "type": "string"
+    },
+    "vendor_whatsapp": {
+      "type": "string"
+    },
+    "vendor_phone": {
+      "type": "string"
+    },
+    "vendor_email": {
+      "type": "string"
+    },
+    "vendor_location": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "address": {
+          "type": "string"
+        }
+      }
+    },
+    "vendor_delivery_config": {
+      "type": "object"
+    },
+    "vendor_order_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "pickup",
+          "delivery"
+        ]
+      },
+      "default": [
+        "pickup",
+        "delivery"
+      ],
+      "description": "Which fulfillment options the vendor offers"
+    },
+    "vendor_delivery_radius": {
+      "type": "number"
+    },
+    "vendor_delivery_zone_type": {
+      "type": "string",
+      "enum": [
+        "radius",
+        "polygon"
+      ],
+      "default": "radius"
+    },
+    "vendor_delivery_zone_polygon": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "vendor_operating_hours": {
+      "type": "object"
+    },
+    "vendor_tax": {
+      "type": "object"
+    },
+    "tax_id": {
+      "type": "string",
+      "description": "Vendor's tax identifier printed on receipts (NTN, STRN, GST, HST, Business Number, etc.). Plain display field, not an integration."
+    },
+    "tax_id_label": {
+      "type": "string",
+      "description": "Label the vendor chooses for their tax ID on receipts (e.g. NTN, GST, HST, Business Number). Defaults to 'Tax ID' when blank."
+    },
+    "vendor_packaging_fee": {
+      "type": "number"
+    },
+    "vendor_other_fees": {
+      "type": "array"
+    },
+    "vendor_banners": {
+      "type": "array"
+    },
+    "vendor_payment_methods": {
+      "type": "object"
+    },
+    "design_config": {
+      "type": "object"
+    },
+    "pwa_config": {
+      "type": "object"
+    },
+    "subscription_package": {
+      "type": "string",
+      "enum": [
+        "starter",
+        "standard",
+        "all_in_one"
+      ]
+    },
+    "subscription_expires": {
+      "type": "string"
+    },
+    "subscription_monthly_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Recurring subscription cost in the vendor's currency, normalized to a monthly amount. The commission-saved card nets this out so the savings figure is honest. 0 = free/starter or not yet billed (card hidden). Falls back to a package default when unset."
+    },
+    "subscription_billing_cycle": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "yearly"
+      ],
+      "default": "monthly"
+    },
+    "subscription_start_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the vendor's paid subscription began. Used for the all-time savings period. Falls back to trial_end_date or created_date when unset."
+    },
+    "stripe_subscription_id": {
+      "type": "string",
+      "description": "Stripe subscription ID for recurring billing"
+    },
+    "stripe_customer_id": {
+      "type": "string",
+      "description": "Stripe customer ID for recurring billing"
+    },
+    "trial_start_date": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trial_end_date": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "is_trial_active": {
+      "type": "boolean",
+      "default": false
+    },
+    "trial_banner_dismissed_until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp until which the dashboard trial banner stays dismissed (per-vendor, server-side)"
+    },
+    "payment_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "verified",
+        "failed"
+      ]
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "bank_transfer",
+        "sadapay",
+        "nayapay",
+        "cash",
+        "other"
+      ]
+    },
+    "payment_amount": {
+      "type": "number"
+    },
+    "payment_verified_date": {
+      "type": "string"
+    },
+    "gdrive_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "gdrive_public_folder_id": {
+      "type": "string"
+    },
+    "gdrive_backup_folder_id": {
+      "type": "string"
+    },
+    "customer_delivery_addresses": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "customer_whatsapp": {
+      "type": "string"
+    },
+    "platform_name": {
+      "type": "string"
+    },
+    "platform_logo_url": {
+      "type": "string"
+    },
+    "platform_tagline": {
+      "type": "string"
+    },
+    "platform_primary_color": {
+      "type": "string"
+    },
+    "platform_secondary_color": {
+      "type": "string"
+    },
+    "platform_footer_text": {
+      "type": "string"
+    },
+    "platform_contact_email": {
+      "type": "string"
+    },
+    "platform_contact_phone": {
+      "type": "string"
+    },
+    "admin_whatsapp": {
+      "type": "string"
+    },
+    "whatsapp_api_phone_id": {
+      "type": "string"
+    },
+    "whatsapp_api_token": {
+      "type": "string"
+    },
+    "whatsapp_api_business_id": {
+      "type": "string"
+    },
+    "whatsapp_api_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "onboarding_completed": {
+      "type": "boolean",
+      "default": false
+    },
+    "onboarding_step": {
+      "type": "number",
+      "default": 0
+    },
+    "onboarding_progress": {
+      "type": "object",
+      "properties": {
+        "welcome": {
+          "type": "boolean",
+          "default": false
+        },
+        "store_info": {
+          "type": "boolean",
+          "default": false
+        },
+        "location": {
+          "type": "boolean",
+          "default": false
+        },
+        "menu": {
+          "type": "boolean",
+          "default": false
+        },
+        "delivery": {
+          "type": "boolean",
+          "default": false
+        },
+        "payment": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "third_party_delivery": {
+      "type": "object",
+      "properties": {
+        "bykea": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "api_key": {
+              "type": "string"
+            },
+            "merchant_id": {
+              "type": "string"
+            },
+            "pickup_address": {
+              "type": "string"
+            }
+          }
+        },
+        "pandago": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "api_key": {
+              "type": "string"
+            },
+            "merchant_id": {
+              "type": "string"
+            },
+            "pickup_address": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "feature_pos_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether POS System module is activated by vendor"
+    },
+    "feature_kitchen_display_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether Kitchen Display module is activated by vendor"
+    },
+    "feature_table_management_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether Table Management module is activated by vendor"
+    },
+    "sale_disclosure_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "sale_disclosure_percent": {
+      "type": "number",
+      "default": 100
+    },
+    "is_yearly_subscriber": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether vendor has an active yearly subscription (unlocks franchise branches)"
+    },
+    "branch_limit_override": {
+      "type": "number",
+      "description": "Admin-approved custom branch limit (overrides default of 5)"
+    },
+    "is_claimed_listing": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when this vendor claimed an admin-created restaurant listing. Claimed restaurants are capped at the Standard package \u2014 All-in-One features (KDS, tables, kiosk, inventory, staff, invoicing, reports) are never available to them."
+    },
+    "scheduled_orders_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether customers can schedule orders for later"
+    },
+    "reviews_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether customers can leave ratings and reviews"
+    },
+    "customer_messaging_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether to show WhatsApp contact button in customer menu footer"
+    },
+    "online_table_booking_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether customers can book tables in advance from the web menu"
+    },
+    "tableside_first_order_confirmation": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether a guest's FIRST table-QR order on a table with no staff-opened check must wait for staff confirmation before it reaches the kitchen (default on). A saved table QR link opened away from the restaurant still mints a valid session, but the order holds unfired until staff at the table confirm it (managePOSTerminal confirm_check)."
+    },
+    "whatsapp_ordering_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether customers can place orders via WhatsApp checkout"
+    },
+    "order_status_notifications_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether to send order status notifications to customers"
+    },
+    "day_end_settings": {
+      "type": "object",
+      "description": "Per-vendor Day End close-out configuration",
+      "properties": {
+        "day_rollover_time": {
+          "type": "string",
+          "description": "HH:MM local time the business day rolls over (orders after this belong to the next day)",
+          "default": "04:00"
+        },
+        "cash_tolerance_pct": {
+          "type": "number",
+          "default": 1,
+          "description": "Cash variance below this percent of expected is acceptable"
+        },
+        "cash_tolerance_flat": {
+          "type": "number",
+          "default": 200,
+          "description": "Flat cash tolerance in currency units (used when smaller than the pct tolerance)"
+        },
+        "aggregator_rate_pct": {
+          "type": "number",
+          "default": 15,
+          "description": "Typical aggregator commission rate used to compute commission saved on direct orders"
+        },
+        "rider_reconciliation_enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether rider cash reconciliation is part of the day-end close"
+        }
+      }
+    },
+    "aggregator_commission_rates": {
+      "type": "object",
+      "description": "Per-platform aggregator commission rates the vendor actually pays, used by the Order Sources report and the commission-saved estimate. Defaults are typical market rates.",
+      "properties": {
+        "ubereats": {
+          "type": "number",
+          "default": 28
+        },
+        "doordash": {
+          "type": "number",
+          "default": 27
+        },
+        "skiptheddishes": {
+          "type": "number",
+          "default": 25
+        },
+        "foodpanda": {
+          "type": "number",
+          "default": 30
+        },
+        "other": {
+          "type": "number",
+          "default": 15,
+          "description": "Blended typical rate used for the direct commission-saved estimate"
+        }
+      }
+    }
+  },
+  "required": [],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

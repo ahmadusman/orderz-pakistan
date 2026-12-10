@@ -1,0 +1,120 @@
+{
+  "name": "Supplier",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "supplier_name": {
+      "type": "string",
+      "description": "Name of the supplier"
+    },
+    "contact_person": {
+      "type": "string",
+      "description": "Contact person name"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "address": {
+      "type": "string"
+    },
+    "payment_terms": {
+      "type": "string",
+      "enum": [
+        "cash_on_delivery",
+        "net_7",
+        "net_15",
+        "net_30",
+        "net_60"
+      ],
+      "default": "cash_on_delivery",
+      "description": "Payment terms"
+    },
+    "credit_limit": {
+      "type": "number",
+      "default": 0,
+      "description": "Maximum credit allowed"
+    },
+    "current_balance": {
+      "type": "number",
+      "default": 0,
+      "description": "Current outstanding balance"
+    },
+    "total_purchases": {
+      "type": "number",
+      "default": 0,
+      "description": "Total purchase value from this supplier"
+    },
+    "rating": {
+      "type": "number",
+      "default": 5,
+      "description": "Supplier rating (1-5)"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "supplier_name"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

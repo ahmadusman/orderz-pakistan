@@ -1,0 +1,191 @@
+{
+  "name": "PrintSettings",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "kitchen_trigger": {
+      "type": "string",
+      "enum": [
+        "received",
+        "accepted",
+        "manual"
+      ],
+      "default": "received",
+      "description": "When kitchen tickets auto-print. Auto-print is network-printer/bridge only; browser printers always require a click."
+    },
+    "receipt_trigger": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "completed",
+        "manual"
+      ],
+      "default": "manual"
+    },
+    "rider_trigger": {
+      "type": "string",
+      "enum": [
+        "assignment",
+        "manual"
+      ],
+      "default": "assignment"
+    },
+    "receipt_language": {
+      "type": "string",
+      "default": "en",
+      "description": "Receipt template language, independent of admin UI language"
+    },
+    "drawer_on_cash": {
+      "type": "boolean",
+      "default": true,
+      "description": "Kick the cash drawer when a cash payment is recorded complete. Cash is the only payment type that requires the drawer."
+    },
+    "drawer_on_card": {
+      "type": "boolean",
+      "default": false,
+      "description": "Kick the drawer on card/digital payment. Off by default \u2014 opening on every card payment is a theft risk and an annoyance."
+    },
+    "drawer_on_cash_refund": {
+      "type": "boolean",
+      "default": true,
+      "description": "Kick the drawer when a refund is issued in cash (cash leaves the till)."
+    },
+    "drawer_on_day_end": {
+      "type": "boolean",
+      "default": false,
+      "description": "Kick the drawer at Day End close (optional)."
+    },
+    "drawer_require_pin_nosale": {
+      "type": "boolean",
+      "default": false,
+      "description": "Require a staff PIN to perform a No Sale (manual drawer-open). Optional security control."
+    },
+    "nosale_allowed_roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "admin"
+      ],
+      "description": "User roles permitted to perform a No Sale. Defaults to owner (admin) only; add 'manager' or custom roles to broaden."
+    },
+    "nosale_alert_threshold": {
+      "type": "number",
+      "default": 0,
+      "description": "Warn when no-sale count in a single session exceeds this number. 0 = off."
+    },
+    "pos_override_alert_threshold": {
+      "type": "number",
+      "default": 0,
+      "description": "Warn when the total value of POS price overrides in a business day exceeds this amount (in the vendor currency). 0 = off. Mirrors the no-sale threshold: the override action stays available, but the pattern becomes visible."
+    },
+    "templates": {
+      "type": "object",
+      "description": "Per-receipt-type template toggles and text",
+      "properties": {
+        "kitchen": {
+          "type": "object",
+          "properties": {
+            "show_time": {
+              "type": "boolean",
+              "default": true
+            },
+            "show_order_type": {
+              "type": "boolean",
+              "default": true
+            },
+            "large_order_number": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "receipt": {
+          "type": "object",
+          "properties": {
+            "show_logo": {
+              "type": "boolean",
+              "default": false
+            },
+            "show_tax_id": {
+              "type": "boolean",
+              "default": true
+            },
+            "footer_text": {
+              "type": "string"
+            },
+            "show_review_qr": {
+              "type": "boolean",
+              "default": false
+            },
+            "social_handles": {
+              "type": "string"
+            }
+          }
+        },
+        "rider": {
+          "type": "object",
+          "properties": {
+            "show_maps_qr": {
+              "type": "boolean",
+              "default": true
+            },
+            "large_cash": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "vendor_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

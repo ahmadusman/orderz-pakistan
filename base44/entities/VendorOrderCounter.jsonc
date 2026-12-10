@@ -1,0 +1,50 @@
+{
+  "name": "VendorOrderCounter",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor this daily counter belongs to"
+    },
+    "date": {
+      "type": "string",
+      "description": "UTC calendar day (YYYY-MM-DD) this counter covers"
+    },
+    "count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of non-trusted (customer-facing) orders placed by this vendor on this date"
+    },
+    "alerted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the admin cap-exceeded alert has already fired for this vendor/date (prevents repeat emails)"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "date"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

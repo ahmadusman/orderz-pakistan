@@ -1,0 +1,37 @@
+{
+  "name": "ReviewOptOut",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "identifier": {
+      "type": "string",
+      "description": "Normalized phone or email of a customer who opted out of review requests."
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "identifier"
+  ],
+  "rls": {
+    "create": true,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

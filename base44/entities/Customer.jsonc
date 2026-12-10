@@ -1,0 +1,123 @@
+{
+  "name": "Customer",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Customer's full name"
+    },
+    "customer_phone": {
+      "type": "string",
+      "description": "Customer's phone number (unique identifier)"
+    },
+    "customer_email": {
+      "type": "string",
+      "description": "Customer's email address"
+    },
+    "customer_address": {
+      "type": "string",
+      "description": "Default delivery address"
+    },
+    "total_orders": {
+      "type": "number",
+      "default": 0,
+      "description": "Total number of orders placed"
+    },
+    "total_spent": {
+      "type": "number",
+      "default": 0,
+      "description": "Total amount spent"
+    },
+    "average_order_value": {
+      "type": "number",
+      "default": 0,
+      "description": "Average order value"
+    },
+    "last_order_date": {
+      "type": "string",
+      "description": "Date of last order"
+    },
+    "first_order_date": {
+      "type": "string",
+      "description": "Date of first order"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Vendor notes about this customer"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Customer tags (VIP, Regular, etc.)"
+    },
+    "favorite_items": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Customer's most ordered items"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "customer_phone"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

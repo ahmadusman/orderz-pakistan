@@ -1,0 +1,47 @@
+# OrderFlow
+
+> OrderFlow is an all-in-one digital ordering platform for restaurants, cafes, and food businesses. Build your branded restaurant app without coding — with online ordering, POS, kitchen display, delivery management, loyalty programs, gift cards, and WhatsApp integration.
+
+OrderFlow helps food businesses launch their own branded ordering app in minutes. It replaces fragmented tools (separate POS, online ordering, delivery, loyalty, marketing) with a single unified dashboard. Key capabilities include online ordering for pickup, delivery, and dine-in; a built-in POS system with barcode scanning; a kitchen display system; table management; a PWA mobile app customers install on any phone; a design studio for full branding customization; analytics and reports; a customer CRM; a loyalty program with points and tiers; delivery management with rider tracking and delivery zones; inventory management; staff management with payroll; WhatsApp marketing campaigns; coupons and promotions; digital gift cards; QR code digital menus; customer reviews; invoicing and accounting; kiosk self-service ordering; and token management with queue display.
+
+## Who it's for
+- Restaurants (single location and multi-chain)
+- Cafes and coffee shops
+- Food trucks
+- Home chefs and cloud kitchens
+- Bakeries and dessert shops
+- Catering businesses
+
+## Pricing
+- **Standard (Free):** Digital menu with QR code, up to 10 menu items, WhatsApp integration, customer CRM
+- **Standard Plus (CAD$99/month or CAD$79/month yearly):** Unlimited menu items, design studio, order management, PWA mobile app, delivery management, POS, kitchen display, table management, staff management, loyalty program, analytics, rider cash reconciliation
+- **Enterprise (CAD$1,599/year):** Multi-chain restaurant management, unlimited branches, complete data migration
+
+## GloriaFood migration
+GloriaFood is shutting down April 2027. OrderFlow offers free menu migration within 24 hours for GloriaFood users switching to OrderFlow.
+
+## Integrations
+Google Maps, Google Drive, Stripe, PayPal, Firebase push notifications, WhatsApp Business API.
+
+## Key pages
+- [Home / Landing](https://orderflow.app/)
+- [Pricing](https://orderflow.app/#pricing)
+- [Features](https://orderflow.app/#features)
+- [FAQ](https://orderflow.app/#faq)
+- [Support Center](https://orderflow.app/SupportCenter)
+- [Comparisons](https://orderflow.app/#comparisons)
+
+## Comparison pages
+- OrderFlow vs Better Resto
+- OrderFlow vs Eatapp
+- OrderFlow vs Sociavore
+- OrderFlow vs Ordrz.pk
+- OrderFlow vs onlineorder.pk
+- OrderFlow vs Restolab
+- OrderFlow vs Owner
+- OrderFlow vs Olo.com
+- OrderFlow vs Menufly
+
+## Contact
+- Website: https://orderflow.app/
+- Support: Available 24/7 through the in-app Support Center

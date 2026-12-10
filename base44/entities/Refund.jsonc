@@ -1,0 +1,180 @@
+{
+  "name": "Refund",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "Vendor who issued the refund"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "Order this refund applies to"
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Refund amount in the order's currency"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "connected",
+        "recorded"
+      ],
+      "description": "connected = OrderFlow called the provider's refund API (money moved). recorded = vendor performs the refund themselves; OrderFlow only tracks it."
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "stripe",
+        "paypal",
+        "square",
+        "none"
+      ],
+      "default": "none"
+    },
+    "destination": {
+      "type": "string",
+      "enum": [
+        "card",
+        "cash",
+        "paypal",
+        "bank"
+      ],
+      "description": "Where the refund is going / was given"
+    },
+    "reason": {
+      "type": "string",
+      "description": "One of the fixed refund reason codes"
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional actor note"
+    },
+    "items": {
+      "type": "array",
+      "description": "Item-level breakdown for partial refunds (menu_item_id/name/amount)",
+      "items": {
+        "type": "object"
+      }
+    },
+    "tax_refund": {
+      "type": "number",
+      "default": 0
+    },
+    "tip_refund": {
+      "type": "number",
+      "default": 0,
+      "description": "Portion of this refund that was a customer TIP (already inside order.total_amount). Full refunds return the remaining tip; partial refunds only when staff ticked 'also refund the tip'. Mirrors the increment to Order.tip_refunded."
+    },
+    "delivery_fee_refund": {
+      "type": "number",
+      "default": 0
+    },
+    "is_full": {
+      "type": "boolean",
+      "default": false
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "succeeded",
+        "failed",
+        "pending"
+      ],
+      "default": "succeeded",
+      "description": "succeeded only when money actually moved (connected) or was recorded as given (recorded). failed = provider call failed; never counts toward refund totals."
+    },
+    "provider_refund_id": {
+      "type": "string",
+      "description": "Stripe/PayPal/Square refund id when connected"
+    },
+    "failure_message": {
+      "type": "string",
+      "description": "Provider error message on failure"
+    },
+    "actor_id": {
+      "type": "string"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "business_day_start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Business day the refund was issued in (for Day End placement)"
+    },
+    "original_business_day_start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Business day of the original order, referenced when refunding a past-day order"
+    },
+    "adjustment_for": {
+      "type": "string",
+      "description": "ID of the original Refund this correction references (append-only corrections only)"
+    },
+    "rider_id": {
+      "type": "string",
+      "description": "Rider whose float was adjusted, if any"
+    },
+    "cash_movement_id": {
+      "type": "string",
+      "description": "CashMovement created for a recorded cash refund, if any"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "order_id",
+    "amount",
+    "mode",
+    "destination",
+    "reason",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

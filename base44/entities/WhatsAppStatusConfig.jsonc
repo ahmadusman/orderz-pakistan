@@ -1,0 +1,122 @@
+{
+  "name": "WhatsAppStatusConfig",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor this WhatsApp status-update config belongs to"
+    },
+    "master_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Master WhatsApp toggle for the Orders screen. ON = changing an order's status auto-opens WhatsApp click-to-chat with that status's message prefilled; OFF = status changes do nothing extra (the detail panel's manual send action stays available). Persisted per vendor. Until a record exists the Orders screen computes the default: OFF for accounts created before the feature launched, ON for newer signups."
+    },
+    "statuses": {
+      "type": "object",
+      "description": "Per-status toggles governing AUTOMATIC WhatsApp updates (auto-open on status change). Missing key = enabled (true). The detail panel's manual send action is always available regardless of these.",
+      "properties": {
+        "confirmed": {
+          "type": "boolean",
+          "default": true
+        },
+        "preparing": {
+          "type": "boolean",
+          "default": true
+        },
+        "ready": {
+          "type": "boolean",
+          "default": true
+        },
+        "out_for_delivery": {
+          "type": "boolean",
+          "default": true
+        },
+        "delivered": {
+          "type": "boolean",
+          "default": true
+        },
+        "cancelled": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "templates": {
+      "type": "object",
+      "description": "Vendor template overrides for WhatsApp status messages (Urdu / Roman Urdu welcome). Missing or empty key = the shared default in base44/shared/statusMessages.ts \u2014 the same copy the FCM push notification sends. Placeholders: {{customer_name}} {{order_number}} {{restaurant_name}} {{total}} {{tracking_url}}.",
+      "properties": {
+        "confirmed": {
+          "type": "string"
+        },
+        "preparing": {
+          "type": "string"
+        },
+        "ready": {
+          "type": "string"
+        },
+        "out_for_delivery": {
+          "type": "string"
+        },
+        "delivered": {
+          "type": "string"
+        },
+        "cancelled": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "required": [
+    "vendor_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

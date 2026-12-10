@@ -1,0 +1,45 @@
+{
+  "name": "Day End Session Close",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "day_end_session_close",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "close_sessions": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "closeDaySessions",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Close ended POS sessions",
+            "description": "Force-closes every till session whose business day has ended"
+          }
+        }
+      }
+    ]
+  },
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "America/Toronto",
+      "interval_value": 1,
+      "interval_unit": "hours",
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "Every hour, closes every open POS/till session whose business day has ended in that vendor's own rollover time and timezone, so sessions never carry over into the next business day. Today's running sessions are never touched; drawer cash carries forward as the next session's opening float."
+}

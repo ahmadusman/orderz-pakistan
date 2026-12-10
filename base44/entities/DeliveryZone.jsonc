@@ -1,0 +1,137 @@
+{
+  "name": "DeliveryZone",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who owns this zone"
+    },
+    "name": {
+      "type": "string",
+      "description": "Zone label shown in the dashboard (e.g. 'Downtown', 'Zone 1')"
+    },
+    "zone_type": {
+      "type": "string",
+      "enum": [
+        "radius",
+        "polygon"
+      ],
+      "default": "radius",
+      "description": "Shape of the zone: a circle (radius_km around a center) or a drawn polygon"
+    },
+    "center_lat": {
+      "type": "number",
+      "description": "Radius zones: circle center latitude. Absent = the store's own location."
+    },
+    "center_lng": {
+      "type": "number",
+      "description": "Radius zones: circle center longitude. Absent = the store's own location."
+    },
+    "radius_km": {
+      "type": "number",
+      "default": 5,
+      "description": "Radius zones: circle radius in kilometers"
+    },
+    "polygon": {
+      "type": "array",
+      "default": [],
+      "description": "Polygon zones: ordered [lat, lng] vertex pairs (leaflet format). Ignored for radius zones.",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "base_fee": {
+      "type": "number",
+      "default": 0,
+      "description": "Flat delivery fee for this zone"
+    },
+    "per_km_rate": {
+      "type": "number",
+      "default": 0,
+      "description": "Additional fee per km of distance from the store"
+    },
+    "min_fee": {
+      "type": "number",
+      "description": "Lower clamp for the computed fee"
+    },
+    "max_fee": {
+      "type": "number",
+      "description": "Upper clamp for the computed fee"
+    },
+    "free_delivery_over": {
+      "type": "number",
+      "description": "Order subtotal at/above which delivery is free in this zone"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Only active zones deliver. When a vendor has no active zones, the legacy single-zone setting applies."
+    },
+    "sort_order": {
+      "type": "number",
+      "default": 0,
+      "description": "Display order in the zone list"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name",
+    "zone_type"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.is_active": true
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

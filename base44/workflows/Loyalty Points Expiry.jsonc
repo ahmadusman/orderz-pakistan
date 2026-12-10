@@ -1,0 +1,45 @@
+{
+  "name": "Loyalty Points Expiry",
+  "description": "Nightly: expires each loyalty wallet's points older than the vendor's points_expiry_days (oldest points first), writing an 'expired' ledger row and decrementing the balance atomically. 0 = never expires.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 3 * * *",
+      "one_time_date": null,
+      "timezone": "America/Toronto",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "loyalty_points_expiry",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "expire_points": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "expireLoyaltyPoints",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Expire aged loyalty points",
+            "description": "Oldest points first, per wallet"
+          }
+        }
+      }
+    ]
+  }
+}

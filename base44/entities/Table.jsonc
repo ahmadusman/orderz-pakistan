@@ -1,0 +1,151 @@
+{
+  "name": "Table",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who owns this table"
+    },
+    "table_number": {
+      "type": "string",
+      "description": "Table number or name (e.g., T1, Table 1, A1)"
+    },
+    "capacity": {
+      "type": "number",
+      "description": "Number of seats at this table",
+      "default": 4
+    },
+    "location": {
+      "type": "string",
+      "description": "Location/zone/room (e.g., Hall, Ladies, Family, Gents, Indoor, Outdoor, Floor 1). Reused as the floor-plan zone grouping."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "available",
+        "occupied",
+        "needs_bill",
+        "reserved",
+        "cleaning"
+      ],
+      "default": "available",
+      "description": "Table status. 'needs_bill' = guests are seated and waiting to pay \u2014 the server-visible flag that drives the floor plan's amber state. It is cleared automatically when the table's check is settled at the POS, or manually from the table dialog / Waiter Interface."
+    },
+    "current_order_id": {
+      "type": "string",
+      "description": "ID of the table's open check. Set when a check opens, cleared when it is settled at the POS. A table with this pointer is a real party \u2014 never auto-freed by the guest-occupancy timeout."
+    },
+    "bill_closed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Set when this table's live check is settled (POS or online payment); cleared by any staff status change. While set and the table is still occupied, the party's bill is closed: guest QR ordering on the table is refused ('bill settled \u2014 speak to staff') and the POS refuses a fresh sale until staff clear the table. Prevents the paid party (or a re-scanned QR link) from opening a new check, while a genuinely new party scanning after staff clear the table orders normally."
+    },
+    "qr_token": {
+      "type": "string",
+      "description": "Per-table secret embedded in the printed tableside QR URL (?table=<id>&t=<token>). Vendor-readable only (Table RLS); never included in public projections."
+    },
+    "qr_token_hash": {
+      "type": "string",
+      "description": "SHA-256 hash of qr_token. Verifies the scanned QR and doubles as the HMAC key signing this table's guest session tokens. Regenerating the QR rotates it, invalidating all outstanding guest sessions."
+    },
+    "guest_session_epoch": {
+      "type": "number",
+      "default": 0,
+      "description": "Monotonic session-generation counter, stamped into every guest session token this table signs. Bumped when the table's live check is PAID and when staff free the table \u2014 every outstanding guest session from before the bump is refused, so a paid party's stale browser tab can never resume ordering or re-occupy the table."
+    },
+    "last_guest_ping": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last guest activity on this table's QR session (scan, heartbeat, or round). An occupied table with no open check and no ping for 30 minutes auto-frees; cleared at settlement so a paid-but-seated party stays staff-managed."
+    },
+    "qr_code_url": {
+      "type": "string",
+      "description": "URL to the QR code image for this table"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "notes": {
+      "type": "string"
+    },
+    "x": {
+      "type": "number",
+      "description": "Floor-plan position: horizontal center of the table as a percentage of the plan width (0-100). Absent until the vendor places the table in the floor plan editor."
+    },
+    "y": {
+      "type": "number",
+      "description": "Floor-plan position: vertical center of the table as a percentage of the plan height (0-100). Absent until the vendor places the table in the floor plan editor."
+    },
+    "shape": {
+      "type": "string",
+      "enum": [
+        "round",
+        "square",
+        "rectangle",
+        "bar"
+      ],
+      "default": "square",
+      "description": "Floor-plan table shape"
+    },
+    "rotation": {
+      "type": "number",
+      "default": 0,
+      "description": "Floor-plan rotation in degrees, for angled tables"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "table_number"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

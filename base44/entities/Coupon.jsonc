@@ -1,0 +1,131 @@
+{
+  "name": "Coupon",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who created this coupon"
+    },
+    "code": {
+      "type": "string",
+      "description": "Coupon code (e.g., SAVE10, WELCOME20)"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of the coupon"
+    },
+    "discount_type": {
+      "type": "string",
+      "enum": [
+        "percentage",
+        "fixed"
+      ],
+      "default": "percentage",
+      "description": "Type of discount"
+    },
+    "discount_value": {
+      "type": "number",
+      "description": "Discount value (percentage or fixed amount)"
+    },
+    "minimum_order": {
+      "type": "number",
+      "default": 0,
+      "description": "Minimum order amount to use coupon"
+    },
+    "maximum_discount": {
+      "type": "number",
+      "description": "Maximum discount amount (for percentage type)"
+    },
+    "usage_limit": {
+      "type": "number",
+      "description": "Total number of times this coupon can be used (null = unlimited)"
+    },
+    "usage_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of times this coupon has been used"
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date",
+      "description": "Start date of coupon validity"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date",
+      "description": "End date of coupon validity"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the coupon is currently active"
+    },
+    "applicable_to": {
+      "type": "string",
+      "enum": [
+        "all",
+        "delivery",
+        "pickup",
+        "dine_in"
+      ],
+      "default": "all",
+      "description": "Which order types this coupon applies to"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "code",
+    "discount_type",
+    "discount_value"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "name": "POSTerminal",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who owns this terminal"
+    },
+    "terminal_token": {
+      "type": "string",
+      "description": "12-char alphanumeric token formatted XXXX-XXXX-XXXX"
+    },
+    "terminal_name": {
+      "type": "string",
+      "default": "POS Terminal"
+    },
+    "terminal_type": {
+      "type": "string",
+      "enum": [
+        "counter",
+        "waiter"
+      ],
+      "default": "counter",
+      "description": "'counter' = cash-taking till (instant paid sales). 'waiter' = waiter tablet: creates open unpaid table checks, no till/drawer semantics, optionally assigned to a floor section."
+    },
+    "assigned_section": {
+      "type": "string",
+      "default": "",
+      "description": "Waiter tablets only: the floor section/zone (Table.location) this tablet is designated for. Purely informational for the tablet UI \u2014 it does not restrict which tables the waiter may open."
+    },
+    "pin_hash": {
+      "type": "string",
+      "description": "SHA-256 hash:salt of the 4-digit PIN"
+    },
+    "is_activated": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the PIN has been set"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the terminal is active"
+    },
+    "last_login_date": {
+      "type": "string",
+      "description": "ISO timestamp of last PIN login"
+    },
+    "device_info": {
+      "type": "string",
+      "description": "Optional device/browser info"
+    },
+    "menu_filter_mode": {
+      "type": "string",
+      "enum": [
+        "all",
+        "selected"
+      ],
+      "default": "all",
+      "description": "Whether this terminal shows all menu items or only designated ones"
+    },
+    "assigned_menu_item_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "IDs of menu items designated for this terminal (used when menu_filter_mode is 'selected')"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "terminal_token",
+    "is_activated"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

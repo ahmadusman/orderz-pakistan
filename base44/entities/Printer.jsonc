@@ -1,0 +1,209 @@
+{
+  "name": "Printer",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "Owning vendor"
+    },
+    "name": {
+      "type": "string",
+      "description": "Display label e.g. Kitchen, Counter, Bar"
+    },
+    "connection": {
+      "type": "string",
+      "enum": [
+        "network",
+        "browser",
+        "bluetooth",
+        "usb"
+      ],
+      "default": "browser",
+      "description": "network = LAN IP via local bridge; browser = OS print dialog fallback; bluetooth = paired BLE thermal printer (browser bridge); usb = paired USB thermal printer (browser bridge)"
+    },
+    "device_id": {
+      "type": "string",
+      "description": "Browser-bridge pairing key: Web Bluetooth device id, or WebUSB serial/vendor-product key. Stored once at pairing; the browser remembers the device grant across page reloads and device restarts."
+    },
+    "device_name": {
+      "type": "string",
+      "description": "Display name of the paired device from the browser chooser"
+    },
+    "ip": {
+      "type": "string",
+      "description": "IP address on the restaurant LAN (network printers only)"
+    },
+    "port": {
+      "type": "number",
+      "default": 9100,
+      "description": "ESC/POS port, 9100 by default"
+    },
+    "paper_width": {
+      "type": "string",
+      "enum": [
+        "80mm",
+        "58mm"
+      ],
+      "default": "80mm"
+    },
+    "char_mode": {
+      "type": "string",
+      "enum": [
+        "text",
+        "image"
+      ],
+      "default": "text",
+      "description": "text = fast code-page mode; image = raster bitmap (any script incl. Urdu). Required when the menu has non-Latin names."
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "kitchen",
+          "receipt",
+          "rider"
+        ]
+      },
+      "default": [],
+      "description": "Which receipt types this printer handles"
+    },
+    "copies": {
+      "type": "number",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 3
+    },
+    "cash_drawer": {
+      "type": "boolean",
+      "default": false,
+      "description": "A cash drawer is physically connected to this printer (RJ11). Browser-fallback (OS dialog) printers cannot drive a drawer; network, bluetooth and usb printers can \u2014 the kick rides the printer's data stream."
+    },
+    "drawer_pin": {
+      "type": "string",
+      "enum": [
+        "pin2",
+        "pin5"
+      ],
+      "default": "pin2",
+      "description": "ESC/POS drawer-kick connector pin. pin2 = m 0, pin5 = m 1. Varies by drawer hardware."
+    },
+    "drawer_pulse_on": {
+      "type": "number",
+      "default": 25,
+      "description": "ESC/POS pulse ON time (t1), default 25"
+    },
+    "drawer_pulse_off": {
+      "type": "number",
+      "default": 250,
+      "description": "ESC/POS pulse OFF time (t2), default 250"
+    },
+    "cash_drawer_on_cash_only": {
+      "type": "boolean",
+      "default": true,
+      "description": "Deprecated \u2014 superseded by PrintSettings drawer trigger config. Kept for backward compatibility."
+    },
+    "station_routes": {
+      "type": "array",
+      "description": "Route items to this printer by category (grill printer, bar printer, etc.)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "category_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "kitchen",
+              "receipt",
+              "rider"
+            ]
+          }
+        }
+      },
+      "default": []
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "connected",
+        "offline",
+        "unknown",
+        "error"
+      ],
+      "default": "unknown"
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name",
+    "connection"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

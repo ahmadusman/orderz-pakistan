@@ -1,0 +1,155 @@
+{
+  "name": "LoyaltyProgram",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who owns this loyalty program"
+    },
+    "program_name": {
+      "type": "string",
+      "default": "Loyalty Rewards",
+      "description": "Name of the loyalty program"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the loyalty program is currently active"
+    },
+    "points_per_currency": {
+      "type": "number",
+      "default": 1,
+      "description": "Points earned per currency unit spent (e.g., 1 point per PKR)"
+    },
+    "points_expiry_days": {
+      "type": "number",
+      "default": 365,
+      "description": "Number of days before points expire (0 = never)"
+    },
+    "minimum_order_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Minimum order amount to earn points"
+    },
+    "welcome_bonus_points": {
+      "type": "number",
+      "default": 0,
+      "description": "Bonus points for first-time customers"
+    },
+    "birthday_bonus_points": {
+      "type": "number",
+      "default": 0,
+      "description": "Bonus points on customer's birthday"
+    },
+    "referral_bonus_points": {
+      "type": "number",
+      "default": 0,
+      "description": "Bonus points for referring a friend"
+    },
+    "tier_system_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable tier-based rewards (Bronze, Silver, Gold)"
+    },
+    "tiers": {
+      "type": "array",
+      "description": "Tier definitions",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "min_points": {
+            "type": "number"
+          },
+          "points_multiplier": {
+            "type": "number",
+            "default": 1
+          },
+          "benefits": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [
+        {
+          "name": "Bronze",
+          "min_points": 0,
+          "points_multiplier": 1,
+          "benefits": "Standard rewards"
+        },
+        {
+          "name": "Silver",
+          "min_points": 500,
+          "points_multiplier": 1.5,
+          "benefits": "1.5x points + exclusive offers"
+        },
+        {
+          "name": "Gold",
+          "min_points": 1000,
+          "points_multiplier": 2,
+          "benefits": "2x points + VIP access"
+        }
+      ]
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "name": "MenuSharePermission",
+  "type": "object",
+  "properties": {
+    "source_vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor whose menu is being shared"
+    },
+    "source_vendor_name": {
+      "type": "string",
+      "description": "Store name of source vendor (for reference)"
+    },
+    "requesting_vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor requesting to import the menu"
+    },
+    "requesting_vendor_name": {
+      "type": "string",
+      "description": "Store name of requesting vendor (for reference)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "default": "pending",
+      "description": "Permission request status"
+    },
+    "request_message": {
+      "type": "string",
+      "description": "Optional message from the requesting vendor"
+    },
+    "responded_date": {
+      "type": "string",
+      "description": "ISO timestamp when the request was approved or rejected"
+    },
+    "imported": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the menu has been imported by the requesting vendor"
+    },
+    "imported_date": {
+      "type": "string",
+      "description": "ISO timestamp of when the menu was imported"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "source_vendor_id",
+    "requesting_vendor_id",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.requesting_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.source_vendor_id": "{{user.id}}"
+        },
+        {
+          "data.requesting_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.source_vendor_id": "{{user.id}}"
+        },
+        {
+          "data.requesting_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.source_vendor_id": "{{user.id}}"
+        },
+        {
+          "data.requesting_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

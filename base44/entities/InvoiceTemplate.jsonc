@@ -1,0 +1,101 @@
+{
+  "name": "InvoiceTemplate",
+  "type": "object",
+  "properties": {
+    "template_name": {
+      "type": "string",
+      "default": "Default Template"
+    },
+    "company_name": {
+      "type": "string",
+      "description": "Your company name on invoice"
+    },
+    "company_logo_url": {
+      "type": "string",
+      "description": "Logo URL for invoice header"
+    },
+    "company_address": {
+      "type": "string"
+    },
+    "company_email": {
+      "type": "string"
+    },
+    "company_phone": {
+      "type": "string"
+    },
+    "company_website": {
+      "type": "string"
+    },
+    "tax_id": {
+      "type": "string",
+      "description": "Tax registration number"
+    },
+    "primary_color": {
+      "type": "string",
+      "default": "#3B82F6"
+    },
+    "secondary_color": {
+      "type": "string",
+      "default": "#1E40AF"
+    },
+    "footer_text": {
+      "type": "string",
+      "description": "Custom footer message on invoice"
+    },
+    "payment_terms": {
+      "type": "string",
+      "description": "Payment terms and conditions"
+    },
+    "bank_details": {
+      "type": "object",
+      "properties": {
+        "bank_name": {
+          "type": "string"
+        },
+        "account_title": {
+          "type": "string"
+        },
+        "account_number": {
+          "type": "string"
+        },
+        "iban": {
+          "type": "string"
+        }
+      }
+    },
+    "is_default": {
+      "type": "boolean",
+      "default": true
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "company_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

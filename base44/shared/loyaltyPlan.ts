@@ -1,0 +1,50 @@
+// LOYALTY IS A PAID MODULE — enforced on the SERVER, not just by the route.
+//
+// src/App.jsx gates the LoyaltyManagement page with ModuleGate (moduleId
+// 'loyalty', Standard and above), but a route guard only stops someone clicking
+// through the UI: a downgraded vendor's orders keep earning points and their
+// customers keep redeeming them, because the functions that move points never
+// looked at the plan. This module is that check.
+//
+// The entitlement comes from the SAME ladder the rest of the app uses
+// (planGating.ts → MODULE_MIN_PLAN.loyalty), including the claimed-listing cap,
+// so the server can never disagree with the sidebar.
+//
+// FAIL-OPEN ON A MISSING RECORD, never on a real plan: a vendor whose User row
+// cannot be read is not evidence of a downgrade, and blocking a sale's points
+// because a lookup raced would be worse than granting them. A record that IS
+// found is judged strictly.
+
+import { isEntitledCapped } from './planGating.ts';
+
+function rowsOf(res: any): any[] {
+  return Array.isArray(res) ? res : (res?.items || []);
+}
+
+export const LOYALTY_PLAN_ERROR =
+  'Your plan does not include the loyalty program. Upgrade to Standard to earn and redeem points.';
+
+export type LoyaltyPlanCheck = { ok: boolean; vendor: any | null; package: string | null };
+
+/**
+ * Is this vendor entitled to the loyalty module right now?
+ *
+ * `ok: false` means points must NOT accrue and rewards must NOT be redeemable.
+ * `ok: true` also covers the missing-record case (see the fail-open note above).
+ */
+export async function loyaltyEntitled(base44: any, vendor_id: string): Promise<LoyaltyPlanCheck> {
+  if (!vendor_id) return { ok: false, vendor: null, package: null };
+
+  const vendor = rowsOf(
+    await base44.asServiceRole.entities.User.filter({ id: vendor_id })
+  )[0] || null;
+
+  if (!vendor) return { ok: true, vendor: null, package: null };
+
+  const pkg = vendor.subscription_package || null;
+  return {
+    ok: isEntitledCapped(pkg, 'loyalty', vendor.is_claimed_listing),
+    vendor,
+    package: pkg,
+  };
+}

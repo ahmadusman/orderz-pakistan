@@ -1,0 +1,158 @@
+{
+  "name": "AdminCampaign",
+  "type": "object",
+  "properties": {
+    "campaign_name": {
+      "type": "string",
+      "description": "Name of the campaign"
+    },
+    "campaign_type": {
+      "type": "string",
+      "enum": [
+        "email",
+        "sms",
+        "whatsapp",
+        "mixed"
+      ],
+      "default": "email",
+      "description": "Type of campaign"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Email subject line"
+    },
+    "message_body": {
+      "type": "string",
+      "description": "Campaign message/email body"
+    },
+    "target_segment": {
+      "type": "string",
+      "enum": [
+        "all_vendors",
+        "active_vendors",
+        "inactive_vendors",
+        "by_package",
+        "custom"
+      ],
+      "default": "all_vendors",
+      "description": "Which vendors to target"
+    },
+    "package_filter": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Filter by packages (standard, standard_plus, prime, prime_plus)"
+    },
+    "custom_filters": {
+      "type": "object",
+      "properties": {
+        "min_orders": {
+          "type": "number"
+        },
+        "max_orders": {
+          "type": "number"
+        },
+        "min_revenue": {
+          "type": "number"
+        },
+        "inactive_days": {
+          "type": "number"
+        },
+        "has_menu_items": {
+          "type": "boolean"
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "scheduled",
+        "sending",
+        "sent",
+        "cancelled"
+      ],
+      "default": "draft"
+    },
+    "scheduled_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When to send the campaign"
+    },
+    "send_immediately": {
+      "type": "boolean",
+      "default": false
+    },
+    "recipients_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Total targeted recipients"
+    },
+    "sent_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Successfully sent"
+    },
+    "failed_count": {
+      "type": "number",
+      "default": 0
+    },
+    "opened_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Email opens (if trackable)"
+    },
+    "clicked_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Link clicks"
+    },
+    "sent_at": {
+      "type": "string",
+      "description": "When campaign was actually sent"
+    },
+    "include_cta": {
+      "type": "boolean",
+      "default": false
+    },
+    "cta_text": {
+      "type": "string",
+      "description": "Call to action button text"
+    },
+    "cta_link": {
+      "type": "string",
+      "description": "CTA destination URL"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "campaign_name",
+    "campaign_type",
+    "message_body"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

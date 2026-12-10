@@ -1,0 +1,145 @@
+{
+  "name": "TemplateSchedule",
+  "type": "object",
+  "properties": {
+    "group_id": {
+      "type": "string",
+      "description": "The scope this schedule applies to \u2014 always the WHOLE group, never a single store. Same convention as VendorTemplate.group_id: the admin-assigned 'grp_\u2026' id, or the store's own vendor id when standalone."
+    },
+    "template_id": {
+      "type": "string",
+      "description": "VendorTemplate.id to make live at apply_at."
+    },
+    "apply_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the template goes live across the group."
+    },
+    "revert_template_id": {
+      "type": "string",
+      "description": "Optional VendorTemplate.id to switch back to."
+    },
+    "revert_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the revert template takes over again."
+    },
+    "recurrence": {
+      "type": "string",
+      "enum": [
+        "none",
+        "yearly"
+      ],
+      "default": "none",
+      "enumColors": [
+        "gray",
+        "blue"
+      ],
+      "description": "none = one-off; yearly = the same month/day repeats every year."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "applied",
+        "reverted",
+        "cancelled"
+      ],
+      "default": "pending",
+      "enumColors": [
+        "blue",
+        "green",
+        "gray",
+        "red"
+      ],
+      "description": "pending = waiting for apply_at; applied = template is live; reverted = switched back; cancelled = will never run."
+    },
+    "last_run_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time this schedule actually ran (applied or reverted)."
+    }
+  },
+  "required": [
+    "group_id",
+    "template_id",
+    "apply_at",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.group_id": "{{user.data.group_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "data.group_id": "{{user.id}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.group_id": "{{user.data.group_id}}"
+            },
+            {
+              "created_by_id": "{{user.id}}"
+            }
+          ]
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.group_id": "{{user.data.group_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.group_id": "{{user.data.group_id}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

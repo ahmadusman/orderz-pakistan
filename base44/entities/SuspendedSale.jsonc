@@ -1,0 +1,180 @@
+{
+  "name": "SuspendedSale",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "Vendor whose till parked this sale"
+    },
+    "terminal_id": {
+      "type": "string",
+      "description": "POS terminal the sale was suspended on"
+    },
+    "terminal_name": {
+      "type": "string",
+      "description": "Terminal name snapshot, so another till knows where it was parked"
+    },
+    "order_type": {
+      "type": "string",
+      "enum": [
+        "dine_in",
+        "counter",
+        "pickup",
+        "delivery",
+        "kiosk"
+      ],
+      "default": "counter",
+      "description": "Fulfilment context captured at suspend time (dine_in covers both a table and 'No Table Order')"
+    },
+    "table_id": {
+      "type": "string"
+    },
+    "table_number": {
+      "type": "string"
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "description": "The exact cart lines being held (menu_item_id, name, quantity, price, subtotal, variations/addons/customizations).",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "default": []
+    },
+    "subtotal": {
+      "type": "number",
+      "default": 0,
+      "description": "Cart subtotal at suspend time. Display only \u2014 the order path prices every line authoritatively when the sale is finally rung up."
+    },
+    "discount": {
+      "type": "object",
+      "description": "The manual discount applied to the cart when it was held, restored on resume.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "percentage",
+            "fixed"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "loyalty_customer": {
+      "type": "object",
+      "description": "Snapshot of the attached loyalty member. Points are NOT earned or held here: the pending figure is recomputed from the resumed cart and credited by the order path only once the sale is paid in full.",
+      "properties": {
+        "phone": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "member_code": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "available_points": {
+          "type": "number"
+        },
+        "effective_rate": {
+          "type": "number"
+        },
+        "minimum_order_amount": {
+          "type": "number"
+        }
+      }
+    },
+    "note": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "suspended",
+        "resumed"
+      ],
+      "default": "suspended",
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "description": "suspended = held and resumable; resumed = claimed by a till (the row is removed once handed back)"
+    },
+    "suspended_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

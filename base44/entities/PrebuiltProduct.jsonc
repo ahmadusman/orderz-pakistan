@@ -1,0 +1,58 @@
+{
+  "name": "PrebuiltProduct",
+  "type": "object",
+  "properties": {
+    "product_name": {
+      "type": "string",
+      "description": "Name of the product"
+    },
+    "category": {
+      "type": "string",
+      "description": "Category or country/cuisine type"
+    },
+    "price": {
+      "type": "number",
+      "description": "Base price"
+    },
+    "description": {
+      "type": "string",
+      "description": "Product description"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Product image URL"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "import_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this was imported"
+    }
+  },
+  "required": [
+    "product_name",
+    "category",
+    "price"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

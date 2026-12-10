@@ -1,0 +1,58 @@
+# Allow all AI crawlers — GPTBot (OpenAI/ChatGPT training)
+User-agent: GPTBot
+Allow: /
+
+# OAI-SearchBot (ChatGPT Search)
+User-agent: OAI-SearchBot
+Allow: /
+
+# ChatGPT-User (ChatGPT user-fetch)
+User-agent: ChatGPT-User
+Allow: /
+
+# ClaudeBot (Anthropic training)
+User-agent: ClaudeBot
+Allow: /
+
+# Claude-SearchBot (Anthropic search)
+User-agent: Claude-SearchBot
+Allow: /
+
+# Claude-Web (Anthropic web fetch)
+User-agent: Claude-Web
+Allow: /
+
+# PerplexityBot (Perplexity AI search)
+User-agent: PerplexityBot
+Allow: /
+
+# PerplexityBot-User (Perplexity user fetch)
+User-agent: PerplexityBot-User
+Allow: /
+
+# Google-Extended (Google AI / Gemini training)
+User-agent: Google-Extended
+Allow: /
+
+# GoogleOther (Google AI crawlers)
+User-agent: GoogleOther
+Allow: /
+
+# Amazonbot (Amazon AI)
+User-agent: Amazonbot
+Allow: /
+
+# Bytespider (ByteDance / TikTok AI)
+User-agent: Bytespider
+Allow: /
+
+# Applebot (Apple Intelligence)
+User-agent: Applebot
+Allow: /
+
+# Default — allow everything to all bots
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://orderz.online/sitemap.xml

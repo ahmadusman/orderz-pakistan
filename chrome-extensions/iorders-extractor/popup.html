@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iOrders Extractor</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="hdr">
+    <div class="hdr-title">
+      <span class="dot"></span>
+      iOrders Restaurant Extractor
+    </div>
+    <div id="count" class="count">0 collected</div>
+  </header>
+
+  <div id="status" class="status" hidden></div>
+
+  <div class="actions">
+    <button id="rescan" class="btn btn-primary">Scan this page</button>
+    <button id="export" class="btn">Export CSV</button>
+    <button id="clear" class="btn btn-danger">Clear all</button>
+  </div>
+
+  <div id="list" class="list"></div>
+
+  <footer class="ftr">
+    Browses restaurant sites; detects the iOrders.ca ordering footprint and
+    saves the lead. Export to CSV for outreach.
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

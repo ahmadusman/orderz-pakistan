@@ -1,0 +1,113 @@
+{
+  "name": "InventoryTransaction",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "inventory_item_id": {
+      "type": "string",
+      "description": "ID of the inventory item"
+    },
+    "item_name": {
+      "type": "string",
+      "description": "Name of the item (for reference)"
+    },
+    "transaction_type": {
+      "type": "string",
+      "enum": [
+        "in",
+        "out",
+        "adjustment",
+        "waste"
+      ],
+      "description": "Type of transaction"
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Quantity added or removed (positive for in, negative for out)"
+    },
+    "unit": {
+      "type": "string",
+      "description": "Unit of measurement"
+    },
+    "cost_per_unit": {
+      "type": "number",
+      "default": 0
+    },
+    "total_cost": {
+      "type": "number",
+      "default": 0
+    },
+    "balance_after": {
+      "type": "number",
+      "description": "Stock balance after this transaction"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Reason for transaction (Purchase, Usage, Waste, etc.)"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "inventory_item_id",
+    "item_name",
+    "transaction_type",
+    "quantity",
+    "balance_after"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

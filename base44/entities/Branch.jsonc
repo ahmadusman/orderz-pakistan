@@ -1,0 +1,170 @@
+{
+  "name": "Branch",
+  "type": "object",
+  "properties": {
+    "parent_vendor_id": {
+      "type": "string",
+      "description": "ID of the parent/master vendor who owns this branch"
+    },
+    "parent_vendor_name": {
+      "type": "string",
+      "description": "Store name of the parent vendor (for reference)"
+    },
+    "branch_name": {
+      "type": "string",
+      "description": "Name of this branch (e.g., Downtown Branch)"
+    },
+    "branch_store_name": {
+      "type": "string",
+      "description": "Display store name for this branch (may differ from parent)"
+    },
+    "branch_slug": {
+      "type": "string",
+      "description": "URL-friendly slug for this branch"
+    },
+    "branch_logo_url": {
+      "type": "string",
+      "description": "Branch logo URL (inherits from parent if not set)"
+    },
+    "branch_location": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "address": {
+          "type": "string"
+        }
+      }
+    },
+    "branch_phone": {
+      "type": "string"
+    },
+    "branch_whatsapp": {
+      "type": "string"
+    },
+    "branch_email": {
+      "type": "string"
+    },
+    "branch_manager_name": {
+      "type": "string",
+      "description": "Name of the branch manager"
+    },
+    "branch_manager_phone": {
+      "type": "string"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the branch is active and accepting orders"
+    },
+    "orders_paused": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether orders are temporarily paused for this branch"
+    },
+    "branch_operating_hours": {
+      "type": "object",
+      "description": "Operating hours for this branch"
+    },
+    "branch_delivery_config": {
+      "type": "object",
+      "description": "Delivery configuration for this branch"
+    },
+    "branch_delivery_radius": {
+      "type": "number",
+      "default": 5,
+      "description": "Delivery radius in kilometers"
+    },
+    "branch_currency": {
+      "type": "string",
+      "default": "USD"
+    },
+    "branch_tax": {
+      "type": "object"
+    },
+    "branch_payment_methods": {
+      "type": "object"
+    },
+    "design_config": {
+      "type": "object",
+      "description": "Design configuration inherited from parent vendor"
+    },
+    "menu_synced_at": {
+      "type": "string",
+      "description": "ISO timestamp of when the parent menu was last synced to this branch"
+    },
+    "total_orders": {
+      "type": "number",
+      "default": 0,
+      "description": "Total orders received by this branch"
+    },
+    "total_revenue": {
+      "type": "number",
+      "default": 0,
+      "description": "Total revenue from this branch"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "parent_vendor_id",
+    "branch_name"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.parent_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.parent_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.parent_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.parent_vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

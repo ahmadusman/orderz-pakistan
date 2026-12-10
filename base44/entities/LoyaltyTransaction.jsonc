@@ -1,0 +1,105 @@
+{
+  "name": "LoyaltyTransaction",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "customer_phone": {
+      "type": "string",
+      "description": "Customer's phone number"
+    },
+    "transaction_type": {
+      "type": "string",
+      "enum": [
+        "earned",
+        "redeemed",
+        "expired",
+        "bonus",
+        "adjusted"
+      ],
+      "description": "Type of transaction"
+    },
+    "points_change": {
+      "type": "number",
+      "description": "Points added (positive) or removed (negative)"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "Related order ID if applicable"
+    },
+    "reward_id": {
+      "type": "string",
+      "description": "Related reward ID if redeemed"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Caller-supplied key for a redemption attempt. redeemLoyaltyPoints writes it on the 'redeemed' row and returns that same result on any retry with the same key, so a timeout retry or double invoke deducts points exactly once."
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of the transaction"
+    },
+    "balance_after": {
+      "type": "number",
+      "description": "Points balance after this transaction"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "customer_phone",
+    "transaction_type",
+    "points_change"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

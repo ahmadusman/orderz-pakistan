@@ -1,0 +1,151 @@
+{
+  "name": "CashMovement",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "session_id": {
+      "type": "string",
+      "description": "CashSession this movement posts to (null for rider-only movements)"
+    },
+    "till_id": {
+      "type": "string"
+    },
+    "till_name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "paid_in",
+        "payout",
+        "drop",
+        "rider_settlement",
+        "rider_shortfall",
+        "correction",
+        "drawer_kick",
+        "drawer_nosale"
+      ],
+      "description": "Kind of cash movement. drawer_kick = drawer opened alongside a sale/refund (amount 0, logged for audit; the underlying sale/refund is the cash change). drawer_nosale = manual drawer-open for change/correction (amount 0, loss-prevention signal)."
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "in",
+        "out"
+      ],
+      "description": "in increases till cash, out decreases it"
+    },
+    "amount": {
+      "type": "number",
+      "default": 0
+    },
+    "order_id": {
+      "type": "string",
+      "description": "Related order, if any"
+    },
+    "rider_id": {
+      "type": "string",
+      "description": "Related delivery rider, if any"
+    },
+    "rider_name": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "description": "For payouts: supplier / staff advance / petty / other"
+    },
+    "note": {
+      "type": "string"
+    },
+    "witness": {
+      "type": "string",
+      "description": "Optional witness name for drops"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "User who performed the movement"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "business_day_start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Business day (rollover-aware) this movement belongs to"
+    },
+    "reversal_of": {
+      "type": "string",
+      "description": "ID of the original movement this correction reverses"
+    },
+    "reversal_reason": {
+      "type": "string",
+      "description": "Required reason for a correction"
+    },
+    "drawer_trigger": {
+      "type": "string",
+      "enum": [
+        "cash_sale",
+        "card_sale",
+        "cash_refund",
+        "nosale",
+        "day_end",
+        "manual",
+        "test"
+      ],
+      "description": "For drawer_kick / drawer_nosale movements: what caused the drawer to open."
+    },
+    "printer_id": {
+      "type": "string",
+      "description": "For drawer movements: the printer whose drawer was kicked."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "type",
+    "direction",
+    "amount"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

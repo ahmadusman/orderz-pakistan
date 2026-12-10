@@ -1,0 +1,175 @@
+{
+  "name": "CustomerLoyalty",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "customer_phone": {
+      "type": "string",
+      "description": "Customer's phone number as it was entered. NOT the uniqueness key on its own: at most ONE wallet exists per (vendor_id, person), matched by customer_user_id or phone_normalized \u2014 see phone_normalized and base44/shared/loyaltyWallet.ts."
+    },
+    "phone_normalized": {
+      "type": "string",
+      "description": "customer_phone reduced to its digits \u2014 the key the single-wallet invariant matches on, so '+1 (555) 010-2030' and '15550102030' resolve to ONE wallet. Written whenever a wallet is created by resolveWallet, and backfilled across existing rows by the loyaltyWalletMigration function."
+    },
+    "merged_into": {
+      "type": "string",
+      "description": "Set on a duplicate row by mergeWallets to CLAIM it: one guarded updateMany ($exists false -> survivor id), so two concurrent merges can never sum the same balance twice and an interrupted merge never double-counts. The row is retargeted and deleted in that same merge."
+    },
+    "customer_user_id": {
+      "type": "string",
+      "description": "Platform user id this loyalty record belongs to, stamped by creditOrderPoints when the order carried a customer_user_id, or bound on the customer's first card view. This \u2014 not the phone \u2014 is what authorizes the customer's own access to the record via getCustomerLoyaltyView, and the other half of the single-wallet match. Older records may be blank until their next order or card open stamps it."
+    },
+    "member_code": {
+      "type": "string",
+      "description": "Stable ~12-digit numeric member code printed under the Code128 barcode on the customer's digital loyalty card. Generated once server-side (getCustomerLoyaltyView) when a logged-in customer first opens their card, then never changes. This \u2014 not the phone number \u2014 is the scannable value, so no PII sits on the barcode. A merge keeps whichever code exists."
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Customer's name"
+    },
+    "customer_email": {
+      "type": "string",
+      "description": "Customer's email"
+    },
+    "total_points": {
+      "type": "number",
+      "default": 0,
+      "description": "Current total points balance"
+    },
+    "lifetime_points": {
+      "type": "number",
+      "default": 0,
+      "description": "Total points earned over lifetime"
+    },
+    "points_redeemed": {
+      "type": "number",
+      "default": 0,
+      "description": "Total points redeemed"
+    },
+    "reserved_points": {
+      "type": "number",
+      "default": 0,
+      "description": "Points currently HELD for checkouts that have not been placed yet (base44/shared/loyaltyReservation.ts). Applying a reward raises ONLY this counter \u2014 total_points is untouched until createOrder commits the hold at Place Order. Spendable balance is total_points - reserved_points. Always moved by a guarded updateMany, so a hold can never be taken twice, spent twice, or drive the counter below zero."
+    },
+    "current_tier": {
+      "type": "string",
+      "default": "Bronze",
+      "description": "Current loyalty tier"
+    },
+    "total_orders": {
+      "type": "number",
+      "default": 0,
+      "description": "Total number of orders placed"
+    },
+    "total_spent": {
+      "type": "number",
+      "default": 0,
+      "description": "Total amount spent"
+    },
+    "welcome_bonus_granted": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once this wallet has received the program's welcome bonus. Claimed atomically (a conditional updateMany on this flag) so the bonus is granted exactly once per wallet, whether the customer's card was opened before or after their first order. getCustomerLoyaltyView sets it when it grants the bonus at sign-up; creditOrderPoints sets it when it grants it on a first order. A merge sets it true if ANY merged row had it."
+    },
+    "reversed_order_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Order ids whose loyalty points have already been clawed back (cancelled or refunded). Appended by ONE guarded updateMany ($ne \u2192 $push) in clawbackOrderPoints, so a cancel and a refund webhook firing for the same order cannot both reverse it. A merge unions this list ($addToSet) so the claim survives consolidation."
+    },
+    "last_order_date": {
+      "type": "string",
+      "description": "Date of last order"
+    },
+    "birthday": {
+      "type": "string",
+      "format": "date",
+      "description": "Customer's birthday (YYYY-MM-DD). The birthday bonus is credited on this month/day each year by accrueBirthdayBonuses (base44/shared/loyaltyBonuses.ts), using the vendor's own timezone; a Feb 29 birthday is celebrated on Feb 28 in non-leap years."
+    },
+    "birthday_bonus_year": {
+      "type": "number",
+      "description": "The calendar year the birthday bonus was last credited. Claimed atomically ($ne \u2192 set) before crediting, so the bonus is granted exactly once per wallet per year however many runs see the date. A failed credit clears it back to null so a later run can pay it."
+    },
+    "referral_code": {
+      "type": "string",
+      "description": "Unique referral code for this customer"
+    },
+    "pending_referral_code": {
+      "type": "string",
+      "description": "A friend's referral code the customer entered (acceptReferral), held until their FIRST qualifying order pays it. It is not the settled referral: referred_by is written only when the bonus is actually paid. Claimed with one guarded updateMany, so a second code can never be added (and a settled referral cannot be re-linked)."
+    },
+    "referred_by": {
+      "type": "string",
+      "description": "Referral code of the person who referred this customer. WRITTEN at settlement \u2014 when the referral bonus is actually paid on the customer's first qualifying order (settleReferralBonus) \u2014 never at acceptance."
+    },
+    "referral_bonus_paid": {
+      "type": "boolean",
+      "default": false,
+      "description": "The once-only gate on the referral reward. Claimed by ONE guarded updateMany ($ne \u2192 set) at first qualifying order; only the caller that wins that write credits both wallets, so a retried order, a second capture path or a later order can never pay the pair twice. Released again if either credit fails, so a retry starts clean."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "customer_phone"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "name": "AdminRevenue",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Vendor store name"
+    },
+    "revenue_type": {
+      "type": "string",
+      "enum": [
+        "subscription",
+        "commission",
+        "setup_fee",
+        "addon",
+        "other"
+      ],
+      "default": "subscription",
+      "description": "Type of revenue"
+    },
+    "package": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "standard_plus",
+        "prime",
+        "prime_plus"
+      ],
+      "description": "Subscription package if applicable"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Revenue amount"
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "CAD",
+        "AUD",
+        "NZD",
+        "CHF",
+        "JPY",
+        "CNY",
+        "KRW",
+        "HKD",
+        "SGD",
+        "TWD",
+        "INR",
+        "PKR",
+        "BDT",
+        "LKR",
+        "NPR",
+        "AED",
+        "SAR",
+        "QAR",
+        "KWD",
+        "BHD",
+        "OMR",
+        "MYR",
+        "THB",
+        "IDR",
+        "PHP",
+        "VND",
+        "TRY",
+        "ZAR",
+        "EGP",
+        "NGN",
+        "KES",
+        "BRL",
+        "MXN",
+        "ARS",
+        "CLP",
+        "COP",
+        "SEK",
+        "NOK",
+        "DKK",
+        "PLN",
+        "CZK",
+        "HUF",
+        "RON",
+        "RUB",
+        "UAH",
+        "ILS"
+      ],
+      "default": "PKR"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "bank_transfer",
+        "sadapay",
+        "nayapay",
+        "cash",
+        "stripe",
+        "paypal",
+        "other"
+      ],
+      "default": "bank_transfer"
+    },
+    "payment_reference": {
+      "type": "string",
+      "description": "Transaction ID or reference"
+    },
+    "payment_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date payment received"
+    },
+    "subscription_period_start": {
+      "type": "string",
+      "format": "date"
+    },
+    "subscription_period_end": {
+      "type": "string",
+      "format": "date"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "revenue_type",
+    "amount",
+    "payment_date"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "write": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

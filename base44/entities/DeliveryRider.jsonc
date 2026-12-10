@@ -1,0 +1,146 @@
+{
+  "name": "DeliveryRider",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "vehicle_type": {
+      "type": "string",
+      "enum": [
+        "bike",
+        "car",
+        "scooter",
+        "bicycle"
+      ]
+    },
+    "vehicle_number": {
+      "type": "string"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "current_status": {
+      "type": "string",
+      "enum": [
+        "available",
+        "on_delivery",
+        "offline"
+      ],
+      "default": "available",
+      "description": "Current availability status of the rider"
+    },
+    "current_location": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        }
+      }
+    },
+    "total_deliveries": {
+      "type": "number",
+      "default": 0
+    },
+    "rating": {
+      "type": "number",
+      "default": 5
+    },
+    "cash_in_hand": {
+      "type": "number",
+      "default": 0,
+      "description": "Cash currently held by the rider (resets to 0 on deposit)"
+    },
+    "total_cash_collected": {
+      "type": "number",
+      "default": 0,
+      "description": "All-time cash collected from deliveries"
+    },
+    "total_cash_deposited": {
+      "type": "number",
+      "default": 0,
+      "description": "All-time cash deposited back to restaurant"
+    },
+    "last_deposit_date": {
+      "type": "string",
+      "description": "ISO timestamp of last cash deposit"
+    },
+    "last_collection_date": {
+      "type": "string",
+      "description": "ISO timestamp of last cash collection"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name",
+    "phone"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

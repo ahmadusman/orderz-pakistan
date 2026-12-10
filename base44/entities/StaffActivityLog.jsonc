@@ -1,0 +1,146 @@
+{
+  "name": "StaffActivityLog",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor/restaurant"
+    },
+    "staff_id": {
+      "type": "string",
+      "description": "ID of the staff member who performed the action"
+    },
+    "staff_name": {
+      "type": "string",
+      "description": "Name of the staff member"
+    },
+    "action_type": {
+      "type": "string",
+      "enum": [
+        "order_created",
+        "order_modified",
+        "order_cancelled",
+        "discount_applied",
+        "payment_processed",
+        "price_override",
+        "gift_card_code_revealed",
+        "login",
+        "logout",
+        "menu_modified",
+        "customer_viewed",
+        "report_accessed",
+        "settings_changed"
+      ],
+      "description": "Type of action performed"
+    },
+    "action_description": {
+      "type": "string",
+      "description": "Detailed description of the action"
+    },
+    "related_entity_type": {
+      "type": "string",
+      "description": "Type of entity affected (Order, Customer, MenuItem, etc.)"
+    },
+    "related_entity_id": {
+      "type": "string",
+      "description": "ID of the affected entity"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional context (amounts, changes, etc.)",
+      "properties": {
+        "order_number": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "discount_amount": {
+          "type": "number"
+        },
+        "expected_price": {
+          "type": "number",
+          "description": "For price_override: the server-recomputed expected subtotal"
+        },
+        "supplied_price": {
+          "type": "number",
+          "description": "For price_override: the subtotal staff rung up"
+        },
+        "terminal_id": {
+          "type": "string"
+        },
+        "terminal_name": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "old_value": {
+          "type": "string"
+        },
+        "new_value": {
+          "type": "string"
+        },
+        "gift_card_code": {
+          "type": "string",
+          "description": "For gift_card_code_revealed: the full code that was revealed"
+        }
+      }
+    },
+    "ip_address": {
+      "type": "string",
+      "description": "IP address of the staff member"
+    },
+    "device_info": {
+      "type": "string",
+      "description": "Device information"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "staff_id",
+    "staff_name",
+    "action_type"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "name": "TrialAccountState",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "The trial vendor this state record tracks (one per vendor)"
+    },
+    "vendor_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "not_interested",
+        "converted"
+      ],
+      "default": "active",
+      "description": "active = still in the call list; not_interested = removed from list with reason; converted = paid"
+    },
+    "not_interested_reason": {
+      "type": "string"
+    },
+    "last_contacted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_contact_outcome": {
+      "type": "string"
+    },
+    "next_follow_up_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Next planned follow-up; due-today records surface at the top of the call list"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Running operator notes (most recent appended)"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

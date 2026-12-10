@@ -1,0 +1,44 @@
+{
+  "name": "Send Customer Order Status Notification",
+  "description": "Fires when an order's status changes and the customer has an FCM token. Sends a push notification to the customer about the new status.",
+  "trigger": {
+    "condition": "${ ((.trigger.changed_fields | index(\"status\") != null) and (.trigger.data.customer_fcm_token != null)) }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "Order"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "send_customer_order_status_notification",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_status_update": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sendOrderStatusUpdate",
+            "args": {
+              "order_id": "${ .trigger.entity_id }",
+              "old_status": "${ .trigger.old_data.status }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Send customer status push",
+            "description": "Notifies the customer of the new order status"
+          }
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "sendCustomerStatusNotification"
+  }
+}

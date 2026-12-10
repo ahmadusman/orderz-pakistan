@@ -1,0 +1,128 @@
+{
+  "name": "DayEndRecord",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who closed this day"
+    },
+    "business_date": {
+      "type": "string",
+      "format": "date",
+      "description": "The calendar date the business day started (UTC ISO of the business-day start). Used for uniqueness + history sorting."
+    },
+    "business_day_start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC ISO timestamp marking the start of the business day (per vendor rollover time)"
+    },
+    "business_day_end": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC ISO timestamp marking the end of the business day (next rollover)"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "tips_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Total customer tips the staff KEEP this business day (tip_amount \u2212 tip_refunded). Excluded from revenue; mirrored top-level from summary.deductions.tips so the saved record exposes the tip total directly."
+    },
+    "summary": {
+      "type": "object",
+      "description": "Frozen, immutable snapshot of every computed figure for the day (headline, channels, fulfilment, status, payments, deductions, top items, peak hours, staff, unavailable items, comparison)",
+      "properties": {}
+    },
+    "cash_reconciliation": {
+      "type": "object",
+      "description": "Frozen cash reconciliation: expected, opening float, counted, variance, tolerance, riders, closing float, notes",
+      "properties": {}
+    },
+    "closed_by_id": {
+      "type": "string",
+      "description": "User ID of whoever closed the day"
+    },
+    "closed_by_name": {
+      "type": "string"
+    },
+    "closed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "closed",
+        "adjustment"
+      ],
+      "default": "closed",
+      "description": "closed = a day-end record; adjustment = a correction entry that references an original record (never edited in place)"
+    },
+    "adjustment_for": {
+      "type": "string",
+      "description": "ID of the original DayEndRecord this adjustment corrects (only for status=adjustment)"
+    },
+    "adjustment_note": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-text notes captured at close (e.g. variance explanation)"
+    },
+    "settings_snapshot": {
+      "type": "object",
+      "description": "The day-end settings in effect when the day was closed (rollover time, tolerances, aggregator rate)",
+      "properties": {}
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "business_day_start",
+    "business_day_end",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

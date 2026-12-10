@@ -1,0 +1,157 @@
+{
+  "name": "MarketingWorkflow",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who owns this workflow"
+    },
+    "name": {
+      "type": "string",
+      "description": "Workflow name"
+    },
+    "description": {
+      "type": "string",
+      "description": "Workflow description"
+    },
+    "trigger_type": {
+      "type": "string",
+      "enum": [
+        "birthday",
+        "inactive_days",
+        "order_milestone",
+        "first_order",
+        "signup"
+      ],
+      "description": "What triggers this workflow"
+    },
+    "trigger_config": {
+      "type": "object",
+      "properties": {
+        "inactive_days": {
+          "type": "number",
+          "description": "Days of inactivity before trigger (for inactive_days type)"
+        },
+        "order_count": {
+          "type": "number",
+          "description": "Order milestone number (for order_milestone type)"
+        },
+        "days_before_birthday": {
+          "type": "number",
+          "default": 0,
+          "description": "Days before birthday to send message"
+        }
+      }
+    },
+    "action_type": {
+      "type": "string",
+      "enum": [
+        "whatsapp",
+        "email",
+        "sms",
+        "coupon"
+      ],
+      "description": "Action to perform"
+    },
+    "action_config": {
+      "type": "object",
+      "properties": {
+        "message_template": {
+          "type": "string",
+          "description": "Message template with placeholders like {customer_name}, {store_name}, {coupon_code}"
+        },
+        "create_coupon": {
+          "type": "boolean",
+          "default": false
+        },
+        "coupon_discount_type": {
+          "type": "string",
+          "enum": [
+            "percentage",
+            "fixed"
+          ]
+        },
+        "coupon_discount_value": {
+          "type": "number"
+        },
+        "coupon_validity_days": {
+          "type": "number",
+          "default": 7
+        },
+        "coupon_minimum_order": {
+          "type": "number",
+          "default": 0
+        }
+      }
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "executions_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of times this workflow has been executed"
+    },
+    "last_executed": {
+      "type": "string",
+      "description": "Last execution timestamp"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name",
+    "trigger_type",
+    "action_type"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

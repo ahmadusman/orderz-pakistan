@@ -1,0 +1,25 @@
+{
+  "id": "orderflow-pos-standalone",
+  "name": "OrderFlow POS",
+  "short_name": "POS",
+  "description": "Point-of-sale till for your restaurant",
+  "start_url": "/StandardPOS?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#151C27",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "https://media.base44.com/images/public/694db571cf9dcb239e37fc90/e331e7e06_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://media.base44.com/images/public/694db571cf9dcb239e37fc90/e331e7e06_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

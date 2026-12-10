@@ -1,0 +1,107 @@
+{
+  "name": "OrderIssue",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "Order the issue is reported against"
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "missing_item",
+        "late",
+        "wrong_item",
+        "quality_complaint",
+        "customer_complaint",
+        "delivery_problem"
+      ],
+      "description": "Kind of problem recorded"
+    },
+    "note": {
+      "type": "string",
+      "description": "Required detail about the issue"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "User who reported the issue"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "is_resolved": {
+      "type": "boolean",
+      "default": false
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolution_note": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "order_id",
+    "type",
+    "note"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

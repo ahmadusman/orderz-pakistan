@@ -1,0 +1,645 @@
+{
+  "name": "Order",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string"
+    },
+    "customer_user_id": {
+      "type": "string",
+      "description": "ID of the customer user account (if logged in)"
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "order_token": {
+      "type": "string",
+      "description": "Token number for POS/Kiosk orders (e.g., P001, K015, T042)"
+    },
+    "client_order_id": {
+      "type": "string",
+      "description": "Client-generated idempotency key for POS counter checkout and waiter check creation. A retried request with the same key returns the existing order instead of creating a duplicate. createOrder also honours it for customer web-menu orders: one key per cart, minted by the checkout."
+    },
+    "order_source": {
+      "type": "string",
+      "enum": [
+        "online",
+        "counter",
+        "kiosk",
+        "table"
+      ],
+      "default": "online",
+      "description": "Coarse legacy source. Kept for backward compatibility; the authoritative channel is `source`."
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "mobile_app",
+        "web_menu",
+        "whatsapp",
+        "qr_table",
+        "qr_general",
+        "kiosk",
+        "table_ordering",
+        "pos",
+        "phone",
+        "aggregator",
+        "unknown"
+      ],
+      "default": "unknown",
+      "description": "Structured, immutable order-creation channel."
+    },
+    "aggregator_platform": {
+      "type": "string",
+      "enum": [
+        "ubereats",
+        "doordash",
+        "skiptheddishes",
+        "foodpanda",
+        "other"
+      ],
+      "description": "When source = aggregator, the specific marketplace platform. Null for direct channels."
+    },
+    "referring_channel": {
+      "type": "string"
+    },
+    "table_id": {
+      "type": "string"
+    },
+    "table_number": {
+      "type": "string"
+    },
+    "staff_id": {
+      "type": "string",
+      "description": "The human accountable for this order (waiter/server who created or appended to it)."
+    },
+    "staff_name": {
+      "type": "string",
+      "description": "Name of the staff member (human) associated with this order."
+    },
+    "terminal_id": {
+      "type": "string",
+      "description": "Device provenance for terminal-created orders (POS till or waiter tablet). The accountable human is staff_id/staff_name."
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "customer_address": {
+      "type": "string"
+    },
+    "customer_fcm_token": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "menu_item_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "price": {
+            "type": "number"
+          },
+          "variation": {
+            "type": "string"
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "customizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string"
+                },
+                "option": {
+                  "type": "string"
+                },
+                "price_adjustment": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "override": {
+            "type": "boolean",
+            "default": false,
+            "description": "True when staff manually priced this line away from the stored menu price (POS). Set by the server-side override audit; never client-supplied."
+          },
+          "expected_price": {
+            "type": "number",
+            "description": "Server-recomputed expected line subtotal from stored menu data. Populated on POS lines that carry a menu_item_id."
+          },
+          "price_delta": {
+            "type": "number",
+            "description": "supplied subtotal - expected subtotal (signed). Positive = priced up, negative = priced down. Summed in the Day End overrides line."
+          },
+          "line_id": {
+            "type": "string",
+            "description": "Server-generated unique id for this line \u2014 the target for voids and later per-line actions."
+          },
+          "client_line_id": {
+            "type": "string",
+            "description": "Client-generated id for this line. Idempotent replay of waiter rounds: lines the check already carries (matched by client_line_id) are skipped instead of double-sent."
+          },
+          "fired_at": {
+            "type": "string",
+            "description": "When this line was sent to the kitchen. Waiter checks group lines into rounds by this timestamp. Null while the check holds a guest's first order for staff confirmation \u2014 the kitchen sees nothing until confirm_check stamps it."
+          },
+          "created_by": {
+            "type": "string",
+            "enum": [
+              "waiter",
+              "pos",
+              "qr_tableside"
+            ],
+            "description": "Who placed this line: the waiter tablet, the POS till, or the guest's table-QR session. Rounds group by fired_at; this is the per-round source for attribution (kitchen 'QR' marker, POS check chips)."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "For qr_tableside lines: the guest session that added the line. Server-enforced ownership \u2014 a guest session may only amend lines carrying its own session id."
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "kitchen",
+              "bar",
+              "grill",
+              "pastry",
+              "general"
+            ],
+            "default": "kitchen"
+          },
+          "item_status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "preparing",
+              "ready",
+              "served"
+            ],
+            "default": "pending"
+          }
+        }
+      }
+    },
+    "subtotal": {
+      "type": "number"
+    },
+    "delivery_fee": {
+      "type": "number",
+      "default": 0
+    },
+    "tax_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "packaging_fee": {
+      "type": "number",
+      "default": 0
+    },
+    "other_fees": {
+      "type": "number",
+      "default": 0
+    },
+    "discount_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "coupon_code": {
+      "type": "string"
+    },
+    "total_amount": {
+      "type": "number"
+    },
+    "tip_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Voluntary customer tip, already INCLUDED in total_amount. Not taxable (never added to tax_amount) and EXCLUDED from revenue/net sales \u2014 money collected on behalf of staff. Server-computed from tip_percent/tip_basis; never trusted from the client."
+    },
+    "tip_percent": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "The preset percentage the customer chose (for reporting). Null for fixed/custom tips or no tip."
+    },
+    "tip_type": {
+      "type": "string",
+      "enum": [
+        "percent",
+        "fixed",
+        "none"
+      ],
+      "default": "none"
+    },
+    "tip_refunded": {
+      "type": "number",
+      "default": 0,
+      "description": "Portion of tip_amount that has been refunded. A full refund sets it to tip_amount; a partial refund leaves it untouched unless staff explicitly ticked 'also refund the tip'."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "awaiting_payment",
+        "pending",
+        "confirmed",
+        "preparing",
+        "ready",
+        "out_for_delivery",
+        "delivered",
+        "cancelled"
+      ],
+      "default": "pending",
+      "description": "'awaiting_payment' = created through an online gateway checkout (Stripe/PayPal) whose payment has not completed yet. Invisible to the vendor's active board, silent to the alert path, excluded from revenue. Promoted to 'pending' (or 'scheduled') by the payment capture. Cash/COD orders are never in this state."
+    },
+    "order_type": {
+      "type": "string",
+      "enum": [
+        "pickup",
+        "delivery",
+        "dine_in",
+        "counter",
+        "kiosk"
+      ],
+      "default": "dine_in"
+    },
+    "delivery_type": {
+      "type": "string",
+      "enum": [
+        "pickup",
+        "delivery",
+        "dine_in"
+      ]
+    },
+    "scheduled_for": {
+      "type": "string"
+    },
+    "pickup_time": {
+      "type": "string"
+    },
+    "is_scheduled": {
+      "type": "boolean",
+      "default": false
+    },
+    "payment_method": {
+      "type": "string",
+      "default": "cash"
+    },
+    "payment_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "awaiting_verification",
+        "failed",
+        "partial",
+        "paid",
+        "refunded"
+      ],
+      "default": "pending",
+      "description": "DERIVED from amount_paid \u2014 never set from a boolean flag. 0 \u2192 pending, 0 < amount_paid < total \u2192 partial, \u2265 total \u2192 paid. 'refunded' = the collected money was fully returned. Legacy orders without amount_paid read as paid when payment_status was already 'paid'. 'failed' = an online card charge was DECLINED (Square checkout writes it at charge time); it is set explicitly by the gateway, never derived, and cleared only by a successful retry (\u2192 paid) or a deliberate staff acknowledgement in Order Management (\u2192 pending). A failed order never reaches the kitchen automatically. 'awaiting_verification' = a MANUAL pay-by-transfer order (bank transfer / Raast / JazzCash / EasyPaisa): the customer says they sent the money, the vendor must confirm it against their own bank or wallet. It is never paid, never workable and never kitchen-visible until verifyManualPayment marks it paid."
+    },
+    "amount_paid": {
+      "type": "number",
+      "default": 0,
+      "description": "Money actually collected on this order \u2014 cash at delivery, gateway capture, or panel-recorded payment. The honest figure behind payment_status, cash revenue and the refund cap. A short COD collection writes the real amount here, never a rounded-up 'paid'."
+    },
+    "payment_reference": {
+      "type": "string",
+      "description": "Stripe PaymentIntent id / PayPal capture id for paid orders"
+    },
+    "payment_failure_reason": {
+      "type": "string",
+      "description": "Why an online card payment did not complete. Written by squareCheckout's charge handler on an evaluated decline ('card payment declined (attempt N)') and by the stale card-pending sweep ('checkout abandoned' when Square has no payment for the order, 'card declined (Square)' when Square reports the charge failed). The attempt number is what squareCheckout reads to mint a FRESH Square idempotency key on a retried charge. Cleared (null) when a later attempt succeeds. For a manual transfer it carries the vendor's rejection reason (verifyManualPayment 'reject')."
+    },
+    "payment_submitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the customer pressed \"I've sent the payment\" on a manual pay-by-transfer order (submitManualPaymentProof). Set even when no screenshot was attached \u2014 it is the customer's claim that the transfer was made, which is what puts the order in the vendor's Pending Payments queue."
+    },
+    "payment_proof": {
+      "type": "object",
+      "description": "The customer's optional payment proof for a manual transfer. The file lives in PRIVATE storage: file_uri is stored here and a signed URL is minted on demand, so a receipt is never world-readable. Declared here because the DB drops undeclared keys on write.",
+      "properties": {
+        "file_uri": {
+          "type": "string"
+        },
+        "file_name": {
+          "type": "string"
+        },
+        "uploaded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note the customer typed alongside the proof (e.g. the transaction id from their bank)."
+        }
+      }
+    },
+    "payment_verification": {
+      "type": "object",
+      "description": "Frozen record of the vendor's LAST decision on a manual transfer: who verified or rejected it, when, and why. Written only by verifyManualPayment.",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "rejected"
+          ]
+        },
+        "by_id": {
+          "type": "string"
+        },
+        "by_name": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "payment_audit": {
+      "type": "array",
+      "default": [],
+      "description": "Append-only audit log of the manual-transfer lifecycle: the customer submitting proof, the vendor verifying it, the vendor rejecting it (and any later re-verification). Never edited, only appended \u2014 the trail the vendor can point at when a transfer is disputed. Declared here because the DB drops undeclared keys on write.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "submitted | verified | rejected"
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "actor_name": {
+            "type": "string"
+          },
+          "actor_role": {
+            "type": "string",
+            "description": "customer | vendor | admin"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "paypal_order_id": {
+      "type": "string",
+      "description": "PayPal checkout-order id (written at create_paypal time). The reconciliation key: the webhook resolves events to the order and the sweep asks PayPal for its real status before cancelling."
+    },
+    "paypal_capture_id": {
+      "type": "string",
+      "description": "PayPal capture id (PAYMENT.CAPTURE.COMPLETED) \u2014 proof of the money movement regardless of which path confirmed payment (browser, webhook, or sweep)."
+    },
+    "notes": {
+      "type": "string"
+    },
+    "delivery_rider_id": {
+      "type": "string"
+    },
+    "delivery_rider_name": {
+      "type": "string"
+    },
+    "delivery_rider_phone": {
+      "type": "string"
+    },
+    "delivery_location": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        }
+      }
+    },
+    "cancellation": {
+      "type": "object",
+      "description": "Frozen cancellation record. Set once when the order is cancelled; never edited.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "initiator": {
+          "type": "string",
+          "enum": [
+            "vendor",
+            "customer",
+            "admin",
+            "system"
+          ]
+        },
+        "cancelled_by_id": {
+          "type": "string"
+        },
+        "cancelled_by_name": {
+          "type": "string"
+        },
+        "cancelled_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "share_reason_with_customer": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "refund_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Sum of all succeeded refunds on this order. Mirrors the Refund records so reporting surfaces can deduct without re-summing. Includes tip refunds when the tip was refunded."
+    },
+    "refund_status": {
+      "type": "string",
+      "enum": [
+        "none",
+        "partial",
+        "full"
+      ],
+      "default": "none"
+    },
+    "cod_shortfall": {
+      "type": "object",
+      "description": "Crystallized when a cash-on-delivery collection came in SHORT of the order total. The gap is the CUSTOMER's \u2014 recorded on the order, never against the rider's float: the rider owes only what they collected. Requires a reason; surfaces on the order and in the Money audit log. A zero collection (customer refused) does NOT create a shortfall \u2014 the order simply stays unpaid and visible as such.",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "description": "total_amount \u2212 amount_paid at delivery (what the customer still owes)"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Required \u2014 why the customer handed over less than the total"
+        },
+        "note": {
+          "type": "string"
+        },
+        "recorded_by_id": {
+          "type": "string"
+        },
+        "recorded_by_name": {
+          "type": "string"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "has_issues": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once any OrderIssue is recorded against this order \u2014 drives list filtering and alerts."
+    },
+    "loyalty_credited": {
+      "type": "boolean",
+      "default": false,
+      "description": "Claimed atomically by creditOrderPoints when this order's loyalty points are granted: ONE conditional updateMany flips it false \u2192 true and only that caller credits. Webhook, sweepCardPending and the browser capture all reach the same claim, so an order can never earn twice \u2014 and it is released (set back to false) if crediting fails, so a retry starts clean."
+    },
+    "awaiting_confirmation": {
+      "type": "boolean",
+      "default": false,
+      "description": "True while a guest-opened table-QR check holds its first order for staff confirmation: the lines stay unfired (fired_at null) and the kitchen never sees the check until staff confirm it at the table (managePOSTerminal confirm_check, terminal-token auth). A guest session can never clear it itself, so an order placed from a saved QR link away from the restaurant is never silently confirmed."
+    },
+    "voided_lines": {
+      "type": "array",
+      "default": [],
+      "description": "Append-only void records for fired lines. The line stays in items (the kitchen must see what was pulled) but is excluded from totals; UIs match by line_id. Totals are decremented atomically at void time, so a void never races a concurrent append into a lost item.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "line_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "voided_by_id": {
+            "type": "string"
+          },
+          "voided_by_name": {
+            "type": "string"
+          },
+          "voided_at": {
+            "type": "string",
+            "description": "ISO timestamp"
+          }
+        }
+      }
+    },
+    "whatsapp_updates": {
+      "type": "array",
+      "default": [],
+      "description": "Append-only records of WhatsApp status updates the vendor OPENED (wa.me click-to-chat from the Orders prompt). 'Opened' is the honest label \u2014 the platform cannot see whether the message was actually sent in WhatsApp. Appended atomically by the recordWhatsAppUpdate function; one record per status retires the prompt for that status so the same update isn't offered twice, and each shows in the order's activity history.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The order status the update was opened for (confirmed, preparing, ready, out_for_delivery, delivered, cancelled)"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "opened_by_id": {
+            "type": "string"
+          },
+          "opened_by_name": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "vendor_id",
+    "order_number",
+    "customer_name",
+    "items",
+    "total_amount"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "name": "TipSettings",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor these tip settings belong to. One record per vendor (upserted by Store Settings)."
+    },
+    "tips_enabled_online": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the online checkout (web menu / app) offers the customer a tip. Available on Standard plan and above. Does NOT affect POS, KDS or queue surfaces."
+    },
+    "tip_presets": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "default": [
+        10,
+        15,
+        18,
+        20
+      ],
+      "description": "Tip percentages offered for delivery and dine-in orders"
+    },
+    "tip_presets_pickup": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "default": [
+        0,
+        5,
+        10
+      ],
+      "description": "Tip percentages offered for pickup orders"
+    },
+    "tip_default": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "default": null,
+      "description": "Preselected tip percentage. Null = nothing preselected (never default to a tip)."
+    },
+    "tip_basis": {
+      "type": "string",
+      "enum": [
+        "pre_tax",
+        "post_tax"
+      ],
+      "default": "pre_tax",
+      "description": "pre_tax: tip % of (subtotal - discount). post_tax: of (subtotal - discount + tax). Never on delivery, packaging or other fees."
+    },
+    "allow_custom_tip": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether customers may type their own tip amount"
+    }
+  },
+  "required": [
+    "vendor_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

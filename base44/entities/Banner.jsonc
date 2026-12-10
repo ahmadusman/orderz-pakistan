@@ -1,0 +1,104 @@
+{
+  "name": "Banner",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor whose Classic Design 1 menu shows this banner"
+    },
+    "media_type": {
+      "type": "string",
+      "enum": [
+        "image",
+        "video"
+      ],
+      "default": "image",
+      "enumColors": [
+        "gray",
+        "purple"
+      ],
+      "description": "'image' = the classic uploaded banner; 'video' = a clip from the AI promo video generator (rendered by Base44's video model). A video banner plays muted, looping and inline in the band, showing poster_url until the clip is ready."
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Banner image (public storage \u2014 the customer menu renders this URL). Required. For a video banner this is the poster frame, so existing consumers and any image-only surface keep working."
+    },
+    "video_url": {
+      "type": "string",
+      "description": "MP4 clip for a media_type 'video' banner (generated 16:9 for the horizontal carousel, 9:16 for the vertical row). Empty for image banners."
+    },
+    "poster_url": {
+      "type": "string",
+      "description": "Poster frame shown until the video loads, and the fallback if playback fails. Empty = image_url is used."
+    },
+    "greeting": {
+      "type": "string",
+      "description": "AI promo video banners only: the short festive wish set over the clip as real text (e.g. 'Happy Diwali'). Never drawn inside the video itself."
+    },
+    "headline": {
+      "type": "string",
+      "description": "AI promo video banners only: the headline set over the clip as real text. Empty = the clip plays without an overlay."
+    },
+    "text_color": {
+      "type": "string",
+      "description": "AI promo video banners only: hex colour for the overlay greeting and headline, taken from the approved palette's light ink colour."
+    },
+    "product_id": {
+      "type": "string",
+      "description": "Optional link to a menu item (MenuItem.id). Tapping the banner opens that item's sheet. Empty = the banner is display-only."
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the menu shows this banner. Hidden banners are kept, not deleted."
+    },
+    "sort_order": {
+      "type": "number",
+      "default": 0,
+      "description": "Display order in the banner band (lower appears first)"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "image_url"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

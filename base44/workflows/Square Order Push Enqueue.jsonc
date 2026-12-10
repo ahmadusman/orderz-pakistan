@@ -1,0 +1,42 @@
+{
+  "name": "Square Order Push Enqueue",
+  "description": "When an order becomes paid, queue a Square sync job so the sale is mirrored into the vendor's Square reporting as a COMPLETED record. Only vendors with a Square integration configured get a job; the enqueue itself never blocks or fails the order.",
+  "trigger": {
+    "condition": "${ .trigger.data.payment_status == \"paid\" and .trigger.data.status != \"cancelled\" }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create",
+        "update"
+      ],
+      "entity_name": "Order"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "square_order_push_enqueue",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "enqueue_square_push": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "squareOrderSync",
+            "args": {
+              "action": "enqueue",
+              "order_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Queue Square push",
+            "description": "Only if paid and Square configured"
+          }
+        }
+      }
+    ]
+  }
+}

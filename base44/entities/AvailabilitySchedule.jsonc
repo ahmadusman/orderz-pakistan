@@ -1,0 +1,143 @@
+{
+  "name": "AvailabilitySchedule",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who owns this schedule"
+    },
+    "name": {
+      "type": "string",
+      "description": "Reusable label, e.g. 'Breakfast hours', 'Lunch', 'Late Night'"
+    },
+    "windows": {
+      "type": "array",
+      "description": "One or more recurring time windows. A window whose end <= start crosses midnight (e.g. 22:00-03:00 is a single window).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "description": "Days of week this window applies to (0=Sun .. 6=Sat)",
+            "items": {
+              "type": "number"
+            }
+          },
+          "start": {
+            "type": "string",
+            "description": "Start time HH:MM (24h, vendor timezone)"
+          },
+          "end": {
+            "type": "string",
+            "description": "End time HH:MM (24h, vendor timezone). end <= start means the window crosses midnight."
+          }
+        }
+      },
+      "default": []
+    },
+    "date_range": {
+      "type": "object",
+      "description": "Optional seasonal availability window",
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "YYYY-MM-DD inclusive"
+        },
+        "end": {
+          "type": "string",
+          "description": "YYYY-MM-DD inclusive"
+        }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "description": "One-off dates that override the recurring pattern (e.g. public holidays)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "true = forced available that day; false = forced unavailable"
+          }
+        }
+      },
+      "default": []
+    },
+    "out_of_schedule_behavior": {
+      "type": "string",
+      "enum": [
+        "hide",
+        "show_unavailable",
+        "preorder"
+      ],
+      "default": "show_unavailable",
+      "description": "What happens outside the windows: hide completely, show greyed ('Available from X'), or allow pre-order for a later time inside the window."
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "vendor_id",
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

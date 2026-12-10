@@ -1,0 +1,92 @@
+{
+  "name": "OccasionImageryReport",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who reported the generated occasion imagery"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Store name at report time"
+    },
+    "occasion_id": {
+      "type": "string",
+      "description": "Occasion catalog id (e.g. ramadan, eid_fitr, canada_day)"
+    },
+    "occasion_label": {
+      "type": "string",
+      "description": "Occasion display label at report time"
+    },
+    "media_type": {
+      "type": "string",
+      "enum": [
+        "image",
+        "video"
+      ],
+      "description": "Kind of generated asset being reported"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "The exact fixed prompt that produced the asset \u2014 frozen at generation time so a misfiring prompt can be audited and corrected in the catalog"
+    },
+    "asset_url": {
+      "type": "string",
+      "description": "URL of the generated asset"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "reviewed",
+        "resolved"
+      ],
+      "default": "new",
+      "description": "Admin review status"
+    },
+    "admin_notes": {
+      "type": "string",
+      "description": "Admin review notes \u2014 what was wrong and what to fix in the prompt"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "occasion_id",
+    "media_type",
+    "asset_url"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

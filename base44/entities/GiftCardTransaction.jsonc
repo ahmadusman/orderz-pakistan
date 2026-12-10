@@ -1,0 +1,121 @@
+{
+  "name": "GiftCardTransaction",
+  "type": "object",
+  "properties": {
+    "gift_card_id": {
+      "type": "string",
+      "description": "ID of the gift card"
+    },
+    "gift_card_code": {
+      "type": "string",
+      "description": "Code of the gift card (for reference)"
+    },
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor processing the transaction"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Store name for reference"
+    },
+    "order_id": {
+      "type": "string",
+      "description": "ID of the linked order (if redeemed against an order)"
+    },
+    "order_number": {
+      "type": "string",
+      "description": "Order number for reference"
+    },
+    "transaction_type": {
+      "type": "string",
+      "enum": [
+        "issuance",
+        "redemption",
+        "topup",
+        "refund",
+        "adjustment"
+      ],
+      "default": "redemption",
+      "description": "Type of transaction"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Amount involved (positive for redemption/topup, negative for refund)"
+    },
+    "balance_after": {
+      "type": "number",
+      "description": "Gift card balance after this transaction"
+    },
+    "branch_id": {
+      "type": "string",
+      "description": "Branch that processed this transaction (optional)"
+    },
+    "processed_by": {
+      "type": "string",
+      "description": "Name or ID of the staff member who processed"
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Customer name at time of transaction"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "gift_card_id",
+    "vendor_id",
+    "transaction_type",
+    "amount"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

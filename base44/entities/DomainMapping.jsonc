@@ -1,0 +1,98 @@
+{
+  "name": "DomainMapping",
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "description": "Custom domain (e.g., order.pizzapalace.com)"
+    },
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor this domain points to"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Vendor store name for reference"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "is_verified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether DNS is properly configured"
+    },
+    "ssl_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "failed"
+      ],
+      "default": "pending"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "domain",
+    "vendor_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
