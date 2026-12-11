@@ -24,19 +24,19 @@ const SPREADS = [
 ];
 
 const CARDS = [
-  { icon: Smartphone, color: '#B95735', title: 'Branded Website & App', description: 'Your own branded ordering website plus an installable mobile app (PWA) — works offline, feels native, carries your brand.' },
-  { icon: Palette, color: '#68765B', title: 'Design Studio', description: 'Colors, fonts, layouts, and templates you control — design your mobile app yourself and update it in seconds. Make the menu yours without touching a line of code.' },
-  { icon: MessageCircle, color: '#B95735', title: 'WhatsApp Ordering', description: 'Customers browse your menu, place their order, and check out entirely over WhatsApp — no app download needed.' },
-  { icon: DollarSign, color: '#68765B', title: 'Zero Commission', description: '0% commission on every order — payments go straight to your own Square account.' },
+  { icon: Smartphone, color: '#0E7A46', title: 'Branded Website & App', description: 'Your own branded ordering website plus an installable mobile app (PWA) — works offline, feels native, carries your brand.' },
+  { icon: Palette, color: '#2C6B4F', title: 'Design Studio', description: 'Colors, fonts, layouts, and templates you control — design your mobile app yourself and update it in seconds. Make the menu yours without touching a line of code.' },
+  { icon: MessageCircle, color: '#0E7A46', title: 'WhatsApp Ordering', description: 'Customers browse your menu, place their order, and check out entirely over WhatsApp — no app download needed.' },
+  { icon: DollarSign, color: '#2C6B4F', title: 'Zero Commission', description: '0% commission on every order — payments go straight to your own Square account.' },
 ];
 
 const BIG_BLOCKS = [
-  { icon: Smartphone, color: '#2E6BE6', title: 'Mobile App (PWA)', description: 'A branded app customers install from your ordering link — works offline, feels native, and carries your brand everywhere they go.' },
+  { icon: Smartphone, color: '#046A38', title: 'Mobile App (PWA)', description: 'A branded app customers install from your ordering link — works offline, feels native, and carries your brand everywhere they go.' },
   { icon: TabletSmartphone, color: '#16A36A', title: 'iOS/Android App', description: 'Publish real native apps to the Apple App Store and Google Play under your restaurant name, with your logo and your colors.' },
-  { icon: QrCode, color: '#B95735', title: 'TableSide Ordering', description: 'A QR code on every table — guests browse, order, and pay from their phone without waiting for a server.' },
+  { icon: QrCode, color: '#0E7A46', title: 'TableSide Ordering', description: 'A QR code on every table — guests browse, order, and pay from their phone without waiting for a server.' },
 ];
 
-const DOT_COLORS = { starter: '#9ca3af', standard: '#2E6BE6', all_in_one: '#16A36A' };
+const DOT_COLORS = { starter: '#9ca3af', standard: '#046A38', all_in_one: '#16A36A' };
 
 function PlanTag({ title }) {
   const plan = planForGridFeature(title);
@@ -44,7 +44,7 @@ function PlanTag({ title }) {
   const label = plan ? PLAN_BADGE_META[plan.id].label : 'See plans';
   return (
     <a href={href} className="tier" aria-label={`Included from the ${plan ? plan.name : 'pricing'} plan`}>
-      <i style={{ background: plan ? (DOT_COLORS[plan.id] || '#2E6BE6') : '#cbd2de' }} />
+      <i style={{ background: plan ? (DOT_COLORS[plan.id] || '#046A38') : '#CBD8D0' }} />
       {label}
     </a>
   );
@@ -64,7 +64,7 @@ export default function FeatureHighlights({ platformSettings }) {
       <div className="legend">
         <span style={{ fontWeight: 700 }}>Lowest plan that includes each feature:</span>
         <span className="i"><i style={{ background: '#9ca3af' }} />Starter</span>
-        <span className="i"><i style={{ background: '#2E6BE6' }} />Standard</span>
+        <span className="i"><i style={{ background: '#046A38' }} />Standard</span>
         <span className="i"><i style={{ background: '#16A36A' }} />All-in-One</span>
       </div>
 

@@ -60,7 +60,7 @@ export default function LandingHeader({ user, onDashboard, onSignIn, onGetStarte
   const close = () => { setMoreOpen(false); setMobileOpen(false); };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#1B2430] shadow-[0_2px_12px_rgba(27,36,48,0.25)]">
+    <header className="sticky top-0 z-50 bg-[#01411C] shadow-[0_2px_12px_rgba(1,65,28,0.3)]">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-3 lg:px-8">
         <Link to="/" onClick={close} className="shrink-0">
           <img src={LOGO} alt="OrderFlow logo — restaurant ordering platform" className="h-9 w-auto" />
@@ -94,7 +94,7 @@ export default function LandingHeader({ user, onDashboard, onSignIn, onGetStarte
                             key={l.to}
                             to={l.to}
                             onClick={close}
-                            className="text-sm font-medium text-[#1B2430] hover:text-[#2E6BE6]"
+                            className="text-sm font-medium text-[#0E1F16] hover:text-[#046A38]"
                           >
                             {l.label}
                           </Link>
@@ -110,13 +110,13 @@ export default function LandingHeader({ user, onDashboard, onSignIn, onGetStarte
 
         <div className="hidden items-center gap-3 lg:flex">
           {user ? (
-            <button type="button" onClick={onDashboard} className="rounded-full bg-[#2E6BE6] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#2E6BE6]/30 hover:bg-[#2455BC]">
+            <button type="button" onClick={onDashboard} className="rounded-full bg-[#046A38] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#046A38]/30 hover:bg-[#01411C]">
               Dashboard
             </button>
           ) : (
             <>
               <button type="button" onClick={onSignIn} className={linkCls}>Sign in</button>
-              <button type="button" onClick={onGetStarted} className="rounded-full bg-[#2E6BE6] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#2E6BE6]/30 hover:bg-[#2455BC]">
+              <button type="button" onClick={onGetStarted} className="rounded-full bg-[#046A38] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#046A38]/30 hover:bg-[#01411C]">
                 Get started
               </button>
             </>
@@ -136,7 +136,7 @@ export default function LandingHeader({ user, onDashboard, onSignIn, onGetStarte
 
       {/* Mobile panel — the same complete link set */}
       {mobileOpen && (
-        <div className="max-h-[80vh] overflow-y-auto border-t border-white/10 bg-[#1B2430] px-5 pb-8 pt-4 lg:hidden">
+        <div className="max-h-[80vh] overflow-y-auto border-t border-white/10 bg-[#01411C] px-5 pb-8 pt-4 lg:hidden">
           <div className="flex flex-col gap-3">
             {MAIN_LINKS.map((l) => (
               <Link key={l.to} to={l.to} onClick={close} className="text-base font-semibold text-white">
@@ -158,7 +158,7 @@ export default function LandingHeader({ user, onDashboard, onSignIn, onGetStarte
           ))}
           <div className="mt-7 flex flex-col gap-3">
             {user ? (
-              <button type="button" onClick={onDashboard} className="rounded-full bg-[#2E6BE6] px-5 py-3 text-sm font-semibold text-white">
+              <button type="button" onClick={onDashboard} className="rounded-full bg-[#046A38] px-5 py-3 text-sm font-semibold text-white">
                 Dashboard
               </button>
             ) : (
@@ -166,7 +166,7 @@ export default function LandingHeader({ user, onDashboard, onSignIn, onGetStarte
                 <button type="button" onClick={onSignIn} className="rounded-full border border-white/25 px-5 py-3 text-sm font-semibold text-white">
                   Sign in
                 </button>
-                <button type="button" onClick={onGetStarted} className="rounded-full bg-[#2E6BE6] px-5 py-3 text-sm font-semibold text-white">
+                <button type="button" onClick={onGetStarted} className="rounded-full bg-[#046A38] px-5 py-3 text-sm font-semibold text-white">
                   Get started
                 </button>
               </>

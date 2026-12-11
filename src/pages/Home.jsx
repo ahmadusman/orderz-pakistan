@@ -52,7 +52,7 @@ const ABOUT_CARDS = [
 { icon: Package, span: 2, title: 'Everything You Need to Grow', desc: "Add what you need as you grow — loyalty, gift cards, inventory, staff and delivery tools switch on when you're ready. No add-ons, no extra licences." }];
 
 
-const ALT_LINK = { color: '#2E6BE6', textDecoration: 'underline' };
+const ALT_LINK = { color: '#046A38', textDecoration: 'underline' };
 
 export default function Home() {
   const [user, setUser] = useState(null);
@@ -124,7 +124,7 @@ export default function Home() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#2E6BE6]"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#046A38]"></div>
       </div>);
   }
 
@@ -159,7 +159,7 @@ export default function Home() {
       {/* No Setup Fee & Free Migration Banner */}
       <div className="band" style={{ paddingTop: 56 }}>
         <div className="nofee">
-          <CheckCircle className="w-6 h-6 text-[#16A36A] flex-shrink-0" />
+          <CheckCircle className="w-6 h-6 text-[#046A38] flex-shrink-0" />
           <b>NO Setup or Deployment Fee</b>
           <span>We will help you migrate your whole data to OrderFlow without any fee.</span>
         </div>
@@ -257,18 +257,18 @@ export default function Home() {
           <div className="spread" style={{ alignItems: 'start' }}>
             <div className="txt">
               {platformSettings.whatsapp_features.map((feature, i) =>
-            <div key={i} style={{ display: 'flex', gap: 14, padding: '14px 0', borderBottom: '1px solid #E6E9F0' }}>
-                  <CheckCircle className="w-5 h-5 text-[#16A36A] flex-shrink-0 mt-1" />
+            <div key={i} style={{ display: 'flex', gap: 14, padding: '14px 0', borderBottom: '1px solid #E1EAE3' }}>
+                  <CheckCircle className="w-5 h-5 text-[#046A38] flex-shrink-0 mt-1" />
                   <div>
                     <h5 style={{ fontSize: 18, fontWeight: 700 }}>{feature.title}</h5>
-                    <p style={{ fontSize: 14, color: '#5B6675', marginTop: 2 }}>{feature.description}</p>
+                    <p style={{ fontSize: 14, color: '#55655C', marginTop: 2 }}>{feature.description}</p>
                   </div>
                 </div>
             )}
             </div>
             {platformSettings.whatsapp_section_video &&
           <div>
-                <video src={platformSettings.whatsapp_section_video} className="w-full" style={{ borderRadius: 22, border: '1px solid #E6E9F0', boxShadow: '0 24px 50px -24px rgba(27,36,48,.25)' }} autoPlay loop muted playsInline controls />
+                <video src={platformSettings.whatsapp_section_video} className="w-full" style={{ borderRadius: 22, border: '1px solid #E1EAE3', boxShadow: '0 24px 50px -24px rgba(27,36,48,.25)' }} autoPlay loop muted playsInline controls />
               </div>
           }
           </div>
@@ -313,7 +313,7 @@ export default function Home() {
             return (
               <div className="card" key={i} style={{ alignItems: 'center', textAlign: 'center' }}>
                   <CardIcon strokeWidth={1.6} />
-                  <h5 style={{ fontSize: 30, color: '#2E6BE6', fontWeight: 800 }}>{card.value}</h5>
+                  <h5 style={{ fontSize: 30, color: '#046A38', fontWeight: 800 }}>{card.value}</h5>
                   <h5>{card.title}</h5>
                   <p>{card.description}</p>
                 </div>);
@@ -380,13 +380,13 @@ export default function Home() {
             </div>
             <div className="steps" style={{ gridTemplateColumns: '1fr 1fr' }}>
               <div>
-                <p style={{ fontWeight: 700, color: '#1B2430', marginBottom: 6 }}>Integrations</p>
+                <p style={{ fontWeight: 700, color: '#0E1F16', marginBottom: 6 }}>Integrations</p>
                 <p>
                   Live today: <strong>Stripe</strong>, <strong>PayPal</strong>, <strong>WhatsApp Business API</strong> and <strong>Google Maps</strong>.
                 </p>
               </div>
               <div>
-                <p style={{ fontWeight: 700, color: '#1B2430', marginBottom: 6 }}>Alternatives</p>
+                <p style={{ fontWeight: 700, color: '#0E1F16', marginBottom: 6 }}>Alternatives</p>
                 <p>
                   A modern alternative to <Link to="/gloriafood-alternative" style={ALT_LINK}>GloriaFood</Link> (shutting down April 2027), <Link to="/compare/orderflow-vs-ordrz-pk" style={ALT_LINK}>Ordrz.pk</Link>, <Link to="/compare/orderflow-vs-onlineorder-pk" style={ALT_LINK}>onlineorder.pk</Link>, <Link to="/compare/orderflow-vs-olo" style={ALT_LINK}>Olo</Link>, <Link to="/compare/orderflow-vs-menufly" style={ALT_LINK}>Menufly</Link>, <Link to="/compare/orderflow-vs-sociavore" style={ALT_LINK}>Sociavore</Link>, <Link to="/compare/orderflow-vs-eatapp" style={ALT_LINK}>Eatapp</Link> and <Link to="/compare/orderflow-vs-better-resto" style={ALT_LINK}>Better Resto</Link> — try OrderFlow with a 30-day free trial.
                 </p>
