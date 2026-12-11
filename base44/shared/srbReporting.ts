@@ -138,14 +138,26 @@ async function buildProvisionalRef(base44: any, order: any, creds: any): Promise
   return `SRB-${creds.srb_ntn || 'NTN'}-${creds.srb_pos_id || 'POS'}-${day}-${String(counter).padStart(6, '0')}`;
 }
 
-// The invoice body SRB's service expects. SRB validates its own arithmetic, so
-// the amounts are derived the way its guide states:
+// SRB's rate for a sale: the reduced 8% applies to digital payments at an
+// SRB-integrated outlet, cash pays the standard 15%. A vendor SRB has given
+// written permission to charge 15% on digital sets srb_rate_override =
+// "standard_15", which forces 15% for every method. Mirrors resolveTaxRate in
+// base44/shared/taxAuthority.ts (kept local so the two modules never import each
+// other in a cycle).
+export function srbRate(paymentMethod?: string | null, creds?: any): number {
+  if (String(creds?.srb_rate_override || '').trim() === 'standard_15') return 15;
+  return CASH_METHODS.has(String(paymentMethod || '').trim().toLowerCase()) ? 15 : 8;
+}
+
+// The invoice body SRB's service expects. Every field is always present, every
+// amount is a non-negative plain number (no currency symbols), and the totals
+// follow SRB's own arithmetic, which it validates:
 //   taxAmount = (saleValue + serviceCharges + extraCharges) x rateValue/100
 //   netAmount = saleValue + serviceCharges + extraCharges + taxAmount - discountAmount
-// The taxable base is what the customer was charged tax on (subtotal after the
-// discount), and the rate is the rate that sale was actually charged at — so a
-// sale always adds up on SRB's side. Non-taxable extras (delivery, packaging,
-// tip) are named in extraInf instead of being folded into a taxed field.
+// The taxable base is the subtotal after the discount; rateValue is SRB's rate
+// for this payment method (see srbRate). Non-taxable extras (delivery,
+// packaging, tip) are named in extraInf instead of being folded into a taxed
+// field. `items` carries the same sale line by line for the vendor's records.
 export function buildSrbPayload(order: any, creds: any, profile: any, opts?: { transType?: 'Test' | 'Live'; invoiceId?: string }) {
   const voided = new Set((order.voided_lines || []).map((v: any) => v.line_id));
   const lines = (order.items || []).filter((line: any) => !voided.has(line.line_id));
@@ -156,11 +168,22 @@ export function buildSrbPayload(order: any, creds: any, profile: any, opts?: { t
   ));
   const discount = money(order.discount_amount);
   const base = Math.max(0, money(subtotal - discount));
-  const chargedTax = money(order.tax_amount);
-  const fallbackRate = Number(profile?.vendor_tax?.percentage) || 0;
-  const rate = base > 0 ? Math.round((chargedTax / base) * 1000000) / 10000 : fallbackRate;
-  const taxAmount = base > 0 ? money(base * (rate / 100)) : chargedTax;
-  const netAmount = money(base + taxAmount);
+  const rate = srbRate(order.payment_method, creds);
+  const taxAmount = Math.max(0, money(base * (rate / 100)));
+  const netAmount = Math.max(0, money(base + taxAmount));
+
+  const items = lines.map((line: any) => {
+    const quantity = Math.max(0, Number(line.quantity) || 0);
+    const value = Math.max(0, money(Number(line.subtotal ?? (Number(line.price) || 0) * quantity)));
+    const lineTax = Math.max(0, money(value * (rate / 100)));
+    return {
+      description: [line.name, line.variation].filter(Boolean).join(' — ').slice(0, 200) || 'Item',
+      quantity,
+      value,
+      taxAmount: lineTax,
+      total: Math.max(0, money(value + lineTax)),
+    };
+  });
 
   const extras = [
     Number(order.delivery_fee) ? `Delivery ${money(order.delivery_fee)}` : '',
@@ -192,9 +215,12 @@ export function buildSrbPayload(order: any, creds: any, profile: any, opts?: { t
     cpcCode: 'N/A',
     extraInf: extras || 'N/A',
     modeOfPay: modeOfPay(order.payment_method),
+    // SRB serves sandbox and production from the same URL: transType is what
+    // decides which side the invoice lands on ("Test" / "Live").
     transType: opts?.transType || (creds?.srb_mode === 'production' ? 'Live' : 'Test'),
     posUser: String(creds?.srb_pos_user || ''),
     posPass: String(creds?.srb_pos_pass || ''),
+    items,
   };
   return { payload, base, taxAmount, netAmount, rate, lineCount: lines.length };
 }
@@ -237,6 +263,8 @@ export async function reportOrderToSrb(base44: any, order: any): Promise<SrbResu
   const endpoint = SRB_ENDPOINTS[mode];
   const secrets = [String(creds.srb_pos_pass || ''), String(creds.srb_pos_user || '')].filter(Boolean);
   console.log(`[SRB] post ${mode} (posUser ${maskValue(creds.srb_pos_user)}, posId ${payload.posId}) invoice ${payload.invoiceId}`);
+  // The request as it goes out, with the POS password masked.
+  console.log('[SRB] request', redactText(JSON.stringify({ ...payload, posPass: '••••', items: `[${payload.items.length} lines]` }), secrets));
 
   let res: Response;
   try {
