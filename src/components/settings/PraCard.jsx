@@ -14,6 +14,10 @@ import PraConnectionTest from '@/components/settings/PraConnectionTest';
 // PublicVendorProfile.pra. The access token is a secret — it is never echoed back
 // (the field shows "•••• saved") and an empty input on the next save leaves the
 // stored token untouched.
+//
+// The credential fields are ALWAYS shown, not only once reporting is switched
+// on: a vendor has to be able to see and enter what PRA issued them before
+// deciding to enable e-IMS reporting.
 export default function PraCard({ pra = {}, updatePra, credMask = {}, targetVendorId }) {
   const mode = pra.mode || credMask.pra_mode || 'sandbox';
   const tokenSaved = !!credMask.pra_access_token_configured;
@@ -45,76 +49,72 @@ export default function PraCard({ pra = {}, updatePra, credMask = {}, targetVend
           rejected.
         </p>
 
-        {pra.enabled && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>POS ID *</Label>
-              <Input
-                value={pra.pos_id || ''}
-                onChange={(e) => updatePra('pos_id', e.target.value)}
-                placeholder="PRA-registered POS id"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>PNTN *</Label>
-              <Input
-                value={pra.pntn || ''}
-                onChange={(e) => updatePra('pntn', e.target.value)}
-                placeholder="Punjab National Tax Number"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Business Name *</Label>
-              <Input
-                value={pra.business_name || ''}
-                onChange={(e) => updatePra('business_name', e.target.value)}
-                placeholder="Name registered with PRA"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Mode</Label>
-              <Select value={mode} onValueChange={(value) => updatePra('mode', value)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sandbox">Sandbox (test invoices)</SelectItem>
-                  <SelectItem value="production">Production</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Address *</Label>
-              <Input
-                value={pra.address || ''}
-                onChange={(e) => updatePra('address', e.target.value)}
-                placeholder="Address registered with PRA"
-              />
-            </div>
-
-            <div className="space-y-2 sm:col-span-2">
-              <Label>
-                Access Token
-                {tokenSaved && <span className="text-green-600 font-normal"> •••• saved</span>}
-              </Label>
-              <Input
-                type="password"
-                autoComplete="new-password"
-                value={pra.access_token || ''}
-                onChange={(e) => updatePra('access_token', e.target.value)}
-                placeholder={tokenSaved ? '•••• saved — enter a new token to replace' : 'PRA e-IMS access token'}
-              />
-            </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label>POS ID *</Label>
+            <Input
+              value={pra.pos_id || ''}
+              onChange={(e) => updatePra('pos_id', e.target.value)}
+              placeholder="PRA-registered POS id"
+            />
           </div>
-        )}
 
-        {pra.enabled && (
-          <PraConnectionTest mode={mode} targetVendorId={targetVendorId} />
-        )}
+          <div className="space-y-2">
+            <Label>PNTN *</Label>
+            <Input
+              value={pra.pntn || ''}
+              onChange={(e) => updatePra('pntn', e.target.value)}
+              placeholder="Punjab National Tax Number"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Business Name *</Label>
+            <Input
+              value={pra.business_name || ''}
+              onChange={(e) => updatePra('business_name', e.target.value)}
+              placeholder="Name registered with PRA"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Mode</Label>
+            <Select value={mode} onValueChange={(value) => updatePra('mode', value)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sandbox">Sandbox (test invoices)</SelectItem>
+                <SelectItem value="production">Production</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label>Address *</Label>
+            <Input
+              value={pra.address || ''}
+              onChange={(e) => updatePra('address', e.target.value)}
+              placeholder="Address registered with PRA"
+            />
+          </div>
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label>
+              Access Token
+              {tokenSaved && <span className="text-green-600 font-normal"> •••• saved</span>}
+            </Label>
+            <Input
+              type="password"
+              autoComplete="new-password"
+              value={pra.access_token || ''}
+              onChange={(e) => updatePra('access_token', e.target.value)}
+              placeholder={tokenSaved ? '•••• saved — enter a new token to replace' : 'PRA e-IMS access token'}
+            />
+          </div>
+        </div>
+
+        <PraConnectionTest mode={mode} targetVendorId={targetVendorId} />
       </CardContent>
     </Card>
   );

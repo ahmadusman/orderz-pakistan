@@ -27,7 +27,7 @@ import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
 import { squareConnectionStatus } from '@/lib/squareConnectionStatus';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Store as StoreIcon, MapPin, Receipt, Clock, CreditCard, Crown, ArrowLeft, Bell } from 'lucide-react';
+import { Store as StoreIcon, MapPin, Receipt, Clock, CreditCard, Crown, ArrowLeft, Bell, Landmark } from 'lucide-react';
 
 export default function StoreSettings() {
   const [user, setUser] = useState(null);
@@ -951,6 +951,10 @@ export default function StoreSettings() {
               <CreditCard className="w-4 h-4 mr-2" />
               Payment Methods
             </TabsTrigger>
+            <TabsTrigger value="tax">
+              <Landmark className="w-4 h-4 mr-2" />
+              Tax & Compliance
+            </TabsTrigger>
             <TabsTrigger value="features">
               <Clock className="w-4 h-4 mr-2" />
               Features
@@ -982,10 +986,14 @@ export default function StoreSettings() {
           </TabsContent>
 
           <TabsContent value="payments">
+            <PaymentMethodsSection formData={formData} updatePaymentMethod={updatePaymentMethod} gatewayAvailable={gatewayAvailable} gatewayImplemented={gatewayImplemented} credMask={credMask} squareConn={squareConn} />
+          </TabsContent>
+
+          {/* TAX & COMPLIANCE — its own tab so the sales-tax authority and the
+              credentials each authority issued are findable on their own, not
+              buried under Payment Methods (they never affect how customers pay). */}
+          <TabsContent value="tax">
             <div className="space-y-6">
-              <PaymentMethodsSection formData={formData} updatePaymentMethod={updatePaymentMethod} gatewayAvailable={gatewayAvailable} gatewayImplemented={gatewayImplemented} credMask={credMask} squareConn={squareConn} />
-              {/* FBR Digital Invoicing — tax reporting, deliberately separate from
-                  the payment methods above (it never affects how customers pay). */}
               {/* Tax authority — which authority this store invoices under and the
                   rate checkout charges. FBR is one of them; its own registration
                   details stay on the FBR card below. */}

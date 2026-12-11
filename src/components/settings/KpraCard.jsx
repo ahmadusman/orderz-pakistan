@@ -14,6 +14,10 @@ import KpraConnectionTest from '@/components/settings/KpraConnectionTest';
 // PublicVendorProfile.kpra. The key is a secret — it is never echoed back (the
 // field shows "•••• saved") and an empty input on the next save leaves the
 // stored value untouched.
+//
+// The credential fields are ALWAYS shown, not only once reporting is switched
+// on: a vendor has to be able to see and enter what KPRA issued them before
+// deciding to enable RIMS reporting.
 export default function KpraCard({ kpra = {}, updateKpra, credMask = {}, targetVendorId }) {
   const keySaved = !!credMask.kpra_key_configured;
 
@@ -43,45 +47,41 @@ export default function KpraCard({ kpra = {}, updateKpra, credMask = {}, targetV
           does not publish a separate sandbox endpoint — confirm test vs live access with KPRA.
         </p>
 
-        {kpra.enabled && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>NTN</Label>
-              <Input
-                value={kpra.ntn || ''}
-                onChange={(e) => updateKpra('ntn', e.target.value)}
-                placeholder="NTN provided by KPRA"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>POS ID *</Label>
-              <Input
-                value={kpra.pos_id || ''}
-                onChange={(e) => updateKpra('pos_id', e.target.value)}
-                placeholder="POS ID from My Business"
-              />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Key *</Label>
-              <Input
-                type="password"
-                autoComplete="new-password"
-                value={kpra.key || ''}
-                onChange={(e) => updateKpra('key', e.target.value)}
-                placeholder={keySaved ? '•••• saved — type to replace' : 'Key issued by KPRA'}
-              />
-              <p className="text-xs text-gray-500">
-                {keySaved
-                  ? 'A key is saved. Leave this empty to keep it.'
-                  : 'The key is confidential and is never shown again after saving.'}
-              </p>
-            </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label>NTN</Label>
+            <Input
+              value={kpra.ntn || ''}
+              onChange={(e) => updateKpra('ntn', e.target.value)}
+              placeholder="NTN provided by KPRA"
+            />
           </div>
-        )}
+          <div className="space-y-2">
+            <Label>POS ID *</Label>
+            <Input
+              value={kpra.pos_id || ''}
+              onChange={(e) => updateKpra('pos_id', e.target.value)}
+              placeholder="POS ID from My Business"
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label>Key *</Label>
+            <Input
+              type="password"
+              autoComplete="new-password"
+              value={kpra.key || ''}
+              onChange={(e) => updateKpra('key', e.target.value)}
+              placeholder={keySaved ? '•••• saved — type to replace' : 'Key issued by KPRA'}
+            />
+            <p className="text-xs text-gray-500">
+              {keySaved
+                ? 'A key is saved. Leave this empty to keep it.'
+                : 'The key is confidential and is never shown again after saving.'}
+            </p>
+          </div>
+        </div>
 
-        {kpra.enabled && (
-          <KpraConnectionTest targetVendorId={targetVendorId} />
-        )}
+        <KpraConnectionTest targetVendorId={targetVendorId} />
       </CardContent>
     </Card>
   );
