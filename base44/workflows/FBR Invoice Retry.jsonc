@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/15 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Toronto",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "FBR Invoice Retry",
+  "description": "Every 15 minutes, re-reports sales whose FBR Digital Invoicing did not finish (queued while FBR was unreachable, or failed) so their receipt can swap the provisional reference for FBR's real invoice number.",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "fbr_invoice_retry",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "retry_fbr_reporting": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "retryFbrReporting",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Retry FBR reporting",
+            "description": "Queued and failed sales"
+          }
+        }
+      }
+    ]
+  }
+}

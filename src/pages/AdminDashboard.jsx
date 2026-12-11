@@ -29,6 +29,7 @@ import AdminCustomerManagement from '../components/admin/AdminCustomerManagement
 import AdminSalesPanel from '../components/admin/AdminSalesPanel';
 import GoogleDriveSettings from '../components/admin/GoogleDriveSettings';
 import AdminFinancials from '../components/admin/AdminFinancials';
+import AdminFbrInvoices from '../components/admin/AdminFbrInvoices';
 import AdminBulkProducts from '../components/admin/AdminBulkProducts';
 import CanadaWaitlistAdmin from '../components/admin/CanadaWaitlistAdmin';
 import WhatsAppBulkCampaign from '../components/admin/WhatsAppBulkCampaign';
@@ -64,6 +65,7 @@ const NAV_SECTIONS = [
     items: [
       { id: 'pending-payments', label: 'Pending Payments', icon: Bell, badge: true },
       { id: 'financials', label: 'Financials', icon: DollarSign },
+      { id: 'fbr-invoices', label: 'FBR Invoices', icon: FileText },
       { id: 'sales', label: 'Sales CRM', icon: Target },
     ]
   },
@@ -225,6 +227,7 @@ export default function AdminDashboard() {
       case 'customers': return <AdminCustomerManagement />;
       case 'pending-payments': return <PendingPaymentsTab pendingPayments={pendingPayments} processingPayment={processingPayment} handleApproveReject={handleApproveReject} />;
       case 'financials': return <AdminFinancials />;
+      case 'fbr-invoices': return <AdminFbrInvoices />;
       case 'sales': return <AdminSalesPanel />;
       case 'analytics': return <AdminAnalyticsPanel />;
       case 'features': return <FeatureControlPanel />;
