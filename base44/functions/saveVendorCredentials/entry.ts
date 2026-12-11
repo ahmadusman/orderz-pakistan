@@ -70,9 +70,19 @@ export default async function (req: Request) {
       else if (province) update.tax_authority = defaultAuthorityForProvince(province);
     }
 
+    // PRA (Punjab e-IMS) — POS id and registration details are private vendor data
+    // written whenever supplied (so clearing a field sticks); the access token is a
+    // secret written only when a new one is typed.
+    if (typeof body.pra_enabled === 'boolean') update.pra_enabled = body.pra_enabled;
+    if (body.pra_mode === 'sandbox' || body.pra_mode === 'production') update.pra_mode = body.pra_mode;
+    for (const key of ['pra_pos_id', 'pra_pntn', 'pra_business_name', 'pra_address']) {
+      if (body[key] !== undefined) update[key] = String(body[key] || '').trim();
+    }
+    if (body.pra_access_token) update.pra_access_token = String(body.pra_access_token).trim();
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
-        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production'].includes(f)) {
+        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production', 'pra_access_token'].includes(f)) {
           update[f] = '';
         }
       }
@@ -113,6 +123,13 @@ export default async function (req: Request) {
       fbr_passed_scenarios: Array.isArray(record?.fbr_passed_scenarios) ? record.fbr_passed_scenarios : [],
       fbr_token_sandbox_configured: !!record?.fbr_token_sandbox,
       fbr_token_production_configured: !!record?.fbr_token_production,
+      pra_enabled: !!record?.pra_enabled,
+      pra_mode: record?.pra_mode || 'sandbox',
+      pra_pos_id: record?.pra_pos_id || '',
+      pra_pntn: record?.pra_pntn || '',
+      pra_business_name: record?.pra_business_name || '',
+      pra_address: record?.pra_address || '',
+      pra_access_token_configured: !!record?.pra_access_token,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });

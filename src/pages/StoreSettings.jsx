@@ -17,6 +17,7 @@ import FeesTaxesSection from '@/components/settings/FeesTaxesSection';
 import PaymentMethodsSection from '@/components/settings/PaymentMethodsSection';
 import FbrCard from '@/components/settings/FbrCard';
 import TaxAuthorityCard from '@/components/settings/TaxAuthorityCard';
+import PraCard from '@/components/settings/PraCard';
 import FeaturesSection from '@/components/settings/FeaturesSection';
 import { DAYS } from '@/lib/storeSettingsConstants';
 import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
@@ -116,6 +117,17 @@ export default function StoreSettings() {
     tax: {
       province: '',
       authority: ''
+    },
+    // PRA (Punjab e-IMS) — credentials entity only; only `enabled` is mirrored
+    // to PublicVendorProfile.pra.
+    pra: {
+      enabled: false,
+      mode: '',
+      pos_id: '',
+      access_token: '',
+      pntn: '',
+      business_name: '',
+      address: ''
     }
   });
 
@@ -221,6 +233,24 @@ export default function StoreSettings() {
       tax: {
         province: prev.tax?.province || credMask.province || '',
         authority: prev.tax?.authority || credMask.tax_authority || ''
+      }
+    }));
+  }, [credMask, currentUser]);
+
+  // PRA registration details live in the private credentials entity. The token is
+  // never pre-filled — the card shows "•••• saved" instead.
+  useEffect(() => {
+    if (!credMask || credMask.pra_mode === undefined) return;
+    setFormData(prev => ({
+      ...prev,
+      pra: {
+        enabled: credMask.pra_enabled === true,
+        mode: prev.pra?.mode || credMask.pra_mode || 'sandbox',
+        pos_id: prev.pra?.pos_id || credMask.pra_pos_id || '',
+        access_token: '',
+        pntn: prev.pra?.pntn || credMask.pra_pntn || '',
+        business_name: prev.pra?.business_name || credMask.pra_business_name || '',
+        address: prev.pra?.address || credMask.pra_address || ''
       }
     }));
   }, [credMask, currentUser]);
@@ -388,6 +418,24 @@ export default function StoreSettings() {
       const taxTouched = taxProvince !== (credMask.province || '')
         || taxAuthority !== (credMask.tax_authority || '');
 
+      // PRA (Punjab e-IMS) — credentials entity only; only `enabled` is mirrored.
+      const pra = data.pra || {};
+      delete data.pra;
+      const praEnabled = pra.enabled === true;
+      const praMode = pra.mode || credMask.pra_mode || 'sandbox';
+      const praPayload = {
+        pra_enabled: praEnabled,
+        pra_mode: praMode,
+        pra_pos_id: pra.pos_id || '',
+        pra_pntn: pra.pntn || '',
+        pra_business_name: pra.business_name || '',
+        pra_address: pra.address || '',
+        pra_access_token: pra.access_token || ''
+      };
+      const praTouched = praEnabled !== (credMask.pra_enabled === true)
+        || praMode !== (credMask.pra_mode || 'sandbox')
+        || Object.values(praPayload).some(v => typeof v === 'string' && v.trim() !== '');
+
       const scenarioIds = (list) => (Array.isArray(list) ? list : []).map(s => String(s?.scenario_id || ''));
       const fbrTouched = fbrEnabled !== (credMask.fbr_enabled === true)
         || fbrMode !== (credMask.fbr_mode || 'sandbox')
@@ -411,7 +459,7 @@ export default function StoreSettings() {
 
       // Persist any newly-entered payment secrets to the restricted
       // credentials entity.
-      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched;
+      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched || praTouched;
       if (!isUnclaimedListing && hasCredentialUpdate) {
         try {
           const credRes = await base44.functions.invoke('saveVendorCredentials', {
@@ -426,6 +474,7 @@ export default function StoreSettings() {
             ...fbrPayload,
             province: taxProvince,
             tax_authority: taxAuthority,
+            ...praPayload,
           });
           if (credRes.data) setCredMask(credRes.data);
         } catch (e) { console.error('Credential save failed', e); }
@@ -478,6 +527,7 @@ export default function StoreSettings() {
           vendor_banners: currentUser.vendor_banners || [],
           vendor_payment_methods: sanitizePaymentMethods(data.vendor_payment_methods),
           fbr: { enabled: fbrEnabled },
+          pra: { enabled: praEnabled },
           design_config: currentUser.design_config || {},
           pwa_config: currentUser.pwa_config || {}
         };
@@ -659,6 +709,13 @@ export default function StoreSettings() {
     }));
   };
 
+  const updatePra = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      pra: { ...prev.pra, [field]: value }
+    }));
+  };
+
   const updatePaymentMethod = (method, field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -761,6 +818,8 @@ export default function StoreSettings() {
                   details stay on the FBR card below. */}
               <TaxAuthorityCard tax={formData.tax} updateTax={updateTax} credMask={credMask} />
               <FbrCard fbr={formData.fbr} updateFbr={updateFbr} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
+              {/* PRA (Punjab e-IMS) — tax reporting for Punjab, separate from FBR. */}
+              <PraCard pra={formData.pra} updatePra={updatePra} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
             </div>
           </TabsContent>
 

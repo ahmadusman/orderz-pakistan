@@ -50,6 +50,15 @@ export default async function (req: Request) {
       fbr_passed_scenarios: Array.isArray(c.fbr_passed_scenarios) ? c.fbr_passed_scenarios : [],
       fbr_token_sandbox_configured: !!c.fbr_token_sandbox,
       fbr_token_production_configured: !!c.fbr_token_production,
+      // PRA (Punjab e-IMS): registration details come back so the form can be
+      // pre-filled; the access token is never returned — only whether one is saved.
+      pra_enabled: !!c.pra_enabled,
+      pra_mode: c.pra_mode || 'sandbox',
+      pra_pos_id: c.pra_pos_id || '',
+      pra_pntn: c.pra_pntn || '',
+      pra_business_name: c.pra_business_name || '',
+      pra_address: c.pra_address || '',
+      pra_access_token_configured: !!c.pra_access_token,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });
