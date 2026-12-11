@@ -108,9 +108,19 @@ export default async function (req: Request) {
     }
     if (body.kpra_key) update.kpra_key = String(body.kpra_key).trim();
 
+    // BRA (Balochistan Revenue Authority) — the POS ID and registration details
+    // are private vendor data written whenever supplied (so clearing a field
+    // sticks); the access token is a secret written only when a new one is typed.
+    if (typeof body.bra_enabled === 'boolean') update.bra_enabled = body.bra_enabled;
+    if (body.bra_mode === 'sandbox' || body.bra_mode === 'production') update.bra_mode = body.bra_mode;
+    for (const key of ['bra_pos_id', 'bra_ntn', 'bra_business_name', 'bra_address']) {
+      if (body[key] !== undefined) update[key] = String(body[key] || '').trim();
+    }
+    if (body.bra_access_token) update.bra_access_token = String(body.bra_access_token).trim();
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
-        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production', 'pra_access_token', 'srb_pos_user', 'srb_pos_pass', 'kpra_key'].includes(f)) {
+        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production', 'pra_access_token', 'srb_pos_user', 'srb_pos_pass', 'kpra_key', 'bra_access_token'].includes(f)) {
           update[f] = '';
         }
       }
@@ -166,6 +176,17 @@ export default async function (req: Request) {
       srb_rate_override: record?.srb_rate_override || 'digital_8',
       srb_pos_user_configured: !!record?.srb_pos_user,
       srb_pos_pass_configured: !!record?.srb_pos_pass,
+      kpra_enabled: !!record?.kpra_enabled,
+      kpra_ntn: record?.kpra_ntn || '',
+      kpra_pos_id: record?.kpra_pos_id || '',
+      kpra_key_configured: !!record?.kpra_key,
+      bra_enabled: !!record?.bra_enabled,
+      bra_mode: record?.bra_mode || 'sandbox',
+      bra_pos_id: record?.bra_pos_id || '',
+      bra_ntn: record?.bra_ntn || '',
+      bra_business_name: record?.bra_business_name || '',
+      bra_address: record?.bra_address || '',
+      bra_access_token_configured: !!record?.bra_access_token,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });

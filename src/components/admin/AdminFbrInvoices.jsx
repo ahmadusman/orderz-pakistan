@@ -34,11 +34,12 @@ const AUTHORITY_OPTIONS = [
   { value: 'pra', label: 'PRA' },
   { value: 'srb', label: 'SRB' },
   { value: 'kpra', label: 'KPRA' },
+  { value: 'bra', label: 'BRA' },
 ];
 
 // Authorities whose record lives in the generic tax_* fields (everything except
 // FBR, which keeps its own fbr_* fields).
-const PROVINCIAL = new Set(['pra', 'srb', 'kpra']);
+const PROVINCIAL = new Set(['pra', 'srb', 'kpra', 'bra']);
 
 const STATUS_CLASS = {
   failed: 'bg-red-100 text-red-700 border-red-200',
@@ -52,9 +53,10 @@ const AUTHORITY_CLASS = {
   pra: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   srb: 'bg-sky-100 text-sky-800 border-sky-200',
   kpra: 'bg-violet-100 text-violet-800 border-violet-200',
+  bra: 'bg-teal-100 text-teal-800 border-teal-200',
 };
 
-const AUTHORITY_LABEL = { fbr: 'FBR', pra: 'PRA', srb: 'SRB', kpra: 'KPRA' };
+const AUTHORITY_LABEL = { fbr: 'FBR', pra: 'PRA', srb: 'SRB', kpra: 'KPRA', bra: 'BRA' };
 
 const statusLabel = (s) => ({ failed: 'Failed', queued: 'Queued', reported: 'Reported', not_sent: 'Not sent' }[s] || s || 'Not sent');
 
@@ -99,6 +101,7 @@ function buildQuery(status, authority) {
         { tax_authority_used: 'pra', tax_status: st },
         { tax_authority_used: 'srb', tax_status: st },
         { tax_authority_used: 'kpra', tax_status: st },
+        { tax_authority_used: 'bra', tax_status: st },
       ],
     }
     : {};

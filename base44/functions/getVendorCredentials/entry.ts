@@ -77,6 +77,16 @@ export default async function (req: Request) {
       kpra_ntn: c.kpra_ntn || '',
       kpra_pos_id: c.kpra_pos_id || '',
       kpra_key_configured: !!c.kpra_key,
+      // BRA (Balochistan Revenue Authority): the POS ID and registration details
+      // come back so the form can be pre-filled; the access token is never
+      // returned — only whether one is saved (the screen shows "•••• saved").
+      bra_enabled: !!c.bra_enabled,
+      bra_mode: c.bra_mode || 'sandbox',
+      bra_pos_id: c.bra_pos_id || '',
+      bra_ntn: c.bra_ntn || '',
+      bra_business_name: c.bra_business_name || '',
+      bra_address: c.bra_address || '',
+      bra_access_token_configured: !!c.bra_access_token,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });

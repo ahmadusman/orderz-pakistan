@@ -20,6 +20,7 @@ import TaxAuthorityCard from '@/components/settings/TaxAuthorityCard';
 import PraCard from '@/components/settings/PraCard';
 import SrbCard from '@/components/settings/SrbCard';
 import KpraCard from '@/components/settings/KpraCard';
+import BraCard from '@/components/settings/BraCard';
 import FeaturesSection from '@/components/settings/FeaturesSection';
 import { DAYS } from '@/lib/storeSettingsConstants';
 import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
@@ -152,6 +153,18 @@ export default function StoreSettings() {
       ntn: '',
       pos_id: '',
       key: ''
+    },
+    // BRA (Balochistan Revenue Authority) — credentials entity only; only
+    // `enabled` is mirrored to PublicVendorProfile.bra. The access token is a
+    // secret and is never pre-filled.
+    bra: {
+      enabled: false,
+      mode: '',
+      pos_id: '',
+      access_token: '',
+      ntn: '',
+      business_name: '',
+      address: ''
     }
   });
 
@@ -309,6 +322,24 @@ export default function StoreSettings() {
         ntn: prev.kpra?.ntn || credMask.kpra_ntn || '',
         pos_id: prev.kpra?.pos_id || credMask.kpra_pos_id || '',
         key: ''
+      }
+    }));
+  }, [credMask, currentUser]);
+
+  // BRA registration details live in the private credentials entity. The access
+  // token is never pre-filled — the card shows "•••• saved".
+  useEffect(() => {
+    if (!credMask || credMask.bra_mode === undefined) return;
+    setFormData(prev => ({
+      ...prev,
+      bra: {
+        enabled: credMask.bra_enabled === true,
+        mode: prev.bra?.mode || credMask.bra_mode || 'sandbox',
+        pos_id: prev.bra?.pos_id || credMask.bra_pos_id || '',
+        access_token: '',
+        ntn: prev.bra?.ntn || credMask.bra_ntn || '',
+        business_name: prev.bra?.business_name || credMask.bra_business_name || '',
+        address: prev.bra?.address || credMask.bra_address || ''
       }
     }));
   }, [credMask, currentUser]);
@@ -530,6 +561,25 @@ export default function StoreSettings() {
       const kpraTouched = kpraEnabled !== (credMask.kpra_enabled === true)
         || Object.values(kpraPayload).some(v => typeof v === 'string' && v.trim() !== '');
 
+      // BRA (Balochistan Revenue Authority) — credentials entity only; only
+      // `enabled` is mirrored.
+      const bra = data.bra || {};
+      delete data.bra;
+      const braEnabled = bra.enabled === true;
+      const braMode = bra.mode || credMask.bra_mode || 'sandbox';
+      const braPayload = {
+        bra_enabled: braEnabled,
+        bra_mode: braMode,
+        bra_pos_id: bra.pos_id || '',
+        bra_ntn: bra.ntn || '',
+        bra_business_name: bra.business_name || '',
+        bra_address: bra.address || '',
+        bra_access_token: bra.access_token || ''
+      };
+      const braTouched = braEnabled !== (credMask.bra_enabled === true)
+        || braMode !== (credMask.bra_mode || 'sandbox')
+        || Object.values(braPayload).some(v => typeof v === 'string' && v.trim() !== '');
+
       const scenarioIds = (list) => (Array.isArray(list) ? list : []).map(s => String(s?.scenario_id || ''));
       const fbrTouched = fbrEnabled !== (credMask.fbr_enabled === true)
         || fbrMode !== (credMask.fbr_mode || 'sandbox')
@@ -553,7 +603,7 @@ export default function StoreSettings() {
 
       // Persist any newly-entered payment secrets to the restricted
       // credentials entity.
-      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched || praTouched || srbTouched || kpraTouched;
+      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched || praTouched || srbTouched || kpraTouched || braTouched;
       if (!isUnclaimedListing && hasCredentialUpdate) {
         try {
           const credRes = await base44.functions.invoke('saveVendorCredentials', {
@@ -571,6 +621,7 @@ export default function StoreSettings() {
             ...praPayload,
             ...srbPayload,
             ...kpraPayload,
+            ...braPayload,
           });
           if (credRes.data) setCredMask(credRes.data);
         } catch (e) { console.error('Credential save failed', e); }
@@ -628,6 +679,7 @@ export default function StoreSettings() {
           // reads to show the same rate the order is charged at.
           srb: { enabled: srbEnabled, rate_override: srbRateOverride },
           kpra: { enabled: kpraEnabled },
+          bra: { enabled: braEnabled },
           design_config: currentUser.design_config || {},
           pwa_config: currentUser.pwa_config || {}
         };
@@ -830,6 +882,13 @@ export default function StoreSettings() {
     }));
   };
 
+  const updateBra = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      bra: { ...prev.bra, [field]: value }
+    }));
+  };
+
   const updatePaymentMethod = (method, field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -938,6 +997,9 @@ export default function StoreSettings() {
               {/* SRB (Sindh Revenue Board cloud POS) — tax reporting for Sindh, separate from FBR/PRA. */}
               <SrbCard srb={formData.srb} updateSrb={updateSrb} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
               <KpraCard kpra={formData.kpra} updateKpra={updateKpra} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
+
+              {/* BRA (Balochistan Revenue Authority) — tax reporting for Balochistan. */}
+              <BraCard bra={formData.bra} updateBra={updateBra} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
             </div>
           </TabsContent>
 

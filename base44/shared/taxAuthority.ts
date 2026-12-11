@@ -22,6 +22,7 @@ import { reportOrderToFbr } from './fbrReporting.ts';
 import { reportOrderToPra } from './praReporting.ts';
 import { reportOrderToSrb } from './srbReporting.ts';
 import { reportOrderToKpra } from './kpraReporting.ts';
+import { reportOrderToBra } from './braReporting.ts';
 
 export const PROVINCES = ['Punjab', 'Sindh', 'KP', 'Balochistan', 'ICT_Islamabad'] as const;
 export type Province = (typeof PROVINCES)[number];
@@ -158,6 +159,7 @@ export const TAX_DRIVERS: Record<string, { id: string; report: (base44: any, ord
   pra: { id: 'reportInvoiceToPRA', report: reportOrderToPra },
   srb: { id: 'reportInvoiceToSRB', report: reportOrderToSrb },
   kpra: { id: 'reportInvoiceToKPRA', report: reportOrderToKpra },
+  bra: { id: 'reportInvoiceToBRA', report: reportOrderToBra },
 };
 
 export const AUTHORITY_DRIVER_READY = Object.keys(TAX_DRIVERS);

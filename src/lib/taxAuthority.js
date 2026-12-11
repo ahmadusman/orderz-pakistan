@@ -29,7 +29,7 @@ export const TAX_AUTHORITIES = {
 export const AUTHORITY_OPTIONS = Object.values(TAX_AUTHORITIES);
 
 // Authorities whose invoicing driver exists today.
-export const AUTHORITY_DRIVER_READY = ['fbr', 'pra', 'srb', 'kpra'];
+export const AUTHORITY_DRIVER_READY = ['fbr', 'pra', 'srb', 'kpra', 'bra'];
 
 // Payment methods that count as CASH for tax purposes — everything else (card,
 // wallet, QR, Raast, PayFast, bank transfer) is digital. Mirrors the server.
@@ -64,6 +64,7 @@ export function vendorAuthority(profile) {
   if (profile?.pra?.enabled) return 'pra';
   if (profile?.srb?.enabled) return 'srb';
   if (profile?.kpra?.enabled) return 'kpra';
+  if (profile?.bra?.enabled) return 'bra';
   if (profile?.fbr?.enabled) return 'fbr';
   return 'none';
 }

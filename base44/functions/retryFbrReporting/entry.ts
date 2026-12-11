@@ -3,6 +3,7 @@ import { reportOrderToFbr } from '../../shared/fbrReporting.ts';
 import { reportOrderToPra } from '../../shared/praReporting.ts';
 import { reportOrderToSrb } from '../../shared/srbReporting.ts';
 import { reportOrderToKpra } from '../../shared/kpraReporting.ts';
+import { reportOrderToBra } from '../../shared/braReporting.ts';
 
 // FISCAL INVOICE RETRY — picks up sales whose reporting did not finish
 // ("queued" while the authority was unreachable, "failed" when it rejected the
@@ -88,6 +89,7 @@ export default async function (req: Request) {
       pra: reportOrderToPra,
       srb: reportOrderToSrb,
       kpra: reportOrderToKpra,
+      bra: reportOrderToBra,
     };
     const provincial: Record<string, any> = {};
 
