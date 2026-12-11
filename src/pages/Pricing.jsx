@@ -8,75 +8,10 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { CheckCircle, Star, ArrowRight } from 'lucide-react';
 import LandingLayout from '@/components/landing/LandingLayout';
+import { PUBLIC_PLANS, planPrice } from '@/lib/plans';
 
-const FALLBACK_PACKAGES = [
-  {
-    name: "Starter",
-    key: "starter",
-    price_monthly: 29.99,
-    price_yearly: 251.88,
-    description: "Perfect for getting started",
-    badge: "",
-    is_popular: false,
-    features: [
-      { text: "30 Days Free Trial", included: true },
-      { text: "Digital Menu with QR Code", included: true },
-      { text: "Unlimited Menu Items", included: true },
-      { text: "Unlimited Orders", included: true },
-      { text: "WhatsApp Integration", included: true },
-      { text: "Online Payments (Square)", included: true },
-      { text: "Guest Checkout", included: true },
-      { text: "Scheduled Ordering", included: true },
-      { text: "Free Menu Migration from GloriaFood to OrderFlow", included: true }
-    ]
-  },
-  {
-    name: "Standard",
-    key: "standard",
-    price_monthly: 59.99,
-    price_yearly: 479.88,
-    description: "For restaurants ready to accept online orders",
-    badge: "",
-    is_popular: false,
-    features: [
-      { text: "Everything in Starter", included: true },
-      { text: "Customer CRM", included: true },
-      { text: "Design Studio", included: true },
-      { text: "Branded Ordering Website", included: true },
-      { text: "* PWA Mobile App", included: true },
-      { text: "Order Management System", included: true },
-      { text: "Online Payments", included: true },
-      { text: "QR tableside ordering", included: true },
-      { text: "Table booking / reservations", included: true },
-      { text: "Delivery zone management", included: true },
-      { text: "Pause Ordering with countdown timer", included: true },
-      { text: "Coupons & Promo Codes", included: true },
-      { text: "Basic order analytics (daily orders, revenue, top items)", included: true },
-      { text: "Loyalty Program", included: true },
-      { text: "Digital Gift Cards", included: true }
-    ]
-  },
-  {
-    name: "All in One Package",
-    key: "all_in_one",
-    price_monthly: 99.99,
-    price_yearly: 959.88,
-    description: "For growing businesses",
-    badge: "",
-    is_popular: false,
-    features: [
-      { text: "Everything in Starter and Standard", included: true },
-      { text: "** Android/iOS App", included: true },
-      { text: "Square POS Integration", included: true },
-      { text: "Kitchen Display System", included: true },
-      { text: "Floor & Table Management", included: true },
-      { text: "Staff Management & Roles", included: true },
-      { text: "Sales Analytics & Insights", included: true },
-      { text: "Delivery Management", included: true },
-      { text: "Rider Cash Reconciliation", included: true }
-    ]
-  }
-];
+// Plans come from the shared PKR plan definition; only the CMS overrides them.
+const FALLBACK_PACKAGES = PUBLIC_PLANS;
 
 export default function Pricing() {
   const [user, setUser] = useState(null);
@@ -115,7 +50,7 @@ export default function Pricing() {
     }
   };
 
-  const packages = (platformSettings?.packages || FALLBACK_PACKAGES)
+  const packages = (platformSettings?.packages?.length ? platformSettings.packages : FALLBACK_PACKAGES)
     .filter(p => !(p.is_enterprise || p.name === 'Enterprise'))
     .map(p => ({
       ...p,
@@ -154,7 +89,7 @@ export default function Pricing() {
                     : 'bg-gray-100 text-gray-500 hover:text-gray-700'
                 }`}>
                 Yearly
-                <Badge className="bg-green-500 text-white text-xs px-2 py-0.5">Save 20%</Badge>
+                <Badge className="bg-green-500 text-white text-xs px-2 py-0.5">Best value</Badge>
               </button>
             </div>
             <div className="mt-6 inline-flex items-center gap-2 bg-gradient-to-r from-emerald-100 to-teal-100 border border-emerald-200 rounded-full px-5 py-2.5">
@@ -179,28 +114,18 @@ export default function Pricing() {
                   <h3 className="text-2xl font-bold mb-2 text-gray-800">{pkg.name}</h3>
                   <p className="mb-6 text-gray-500">{pkg.description}</p>
                   <div className="mb-6">
-                    {billingCycle === 'monthly' ? (
-                      <>
-                        <span className="text-5xl font-bold text-gray-800">
-                          {pkg.price_monthly === 0 ? 'Free' : `CAD$ ${pkg.price_monthly.toLocaleString()}`}
-                        </span>
-                        <span className="text-gray-500">{pkg.price_monthly > 0 ? '/month' : ' forever'}</span>
-                      </>
-                    ) : (
-                      <>
-                        <div>
-                          <span className="text-5xl font-bold text-gray-800">
-                            {pkg.price_yearly === 0 ? 'Free' : `CAD$ ${(pkg.price_yearly / 12) % 1 === 0 ? (pkg.price_yearly / 12) : (pkg.price_yearly / 12).toFixed(2)}`}
-                          </span>
-                          <span className="text-gray-700 font-bold block mt-2">
-                            {pkg.price_yearly > 0 ? 'per month when subscribe annually' : ' forever'}
-                          </span>
-                          {pkg.price_yearly > 0 && (
-                            <p className="text-gray-500 text-sm mt-1">CAD$ {pkg.price_yearly.toLocaleString()}/year</p>
+                    {(() => {
+                      const price = planPrice(pkg, billingCycle);
+                      return (
+                        <>
+                          <span className="text-5xl font-bold text-gray-800">{price.main}</span>
+                          <span className="text-gray-500">{price.period}</span>
+                          {price.note && (
+                            <p className="text-gray-700 font-bold text-sm mt-2">{price.note}</p>
                           )}
-                        </div>
-                      </>
-                    )}
+                        </>
+                      );
+                    })()}
                   </div>
                   <div className="mb-5 p-3 bg-green-50 border-2 border-green-500 rounded-lg flex items-center justify-center gap-2">
                     <CheckCircle className="w-5 h-5 text-green-600" />
@@ -230,7 +155,7 @@ export default function Pricing() {
                         ? 'bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-600 hover:to-blue-600 text-white shadow-md shadow-blue-200'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}>
-                    {pkg.price_monthly === 0 ? 'Get Started Free' : 'Start 30-Day Free Trial'}
+                    {pkg.is_custom ? 'Contact Sales' : 'Start 30-Day Free Trial'}
                   </Button>
                 </CardContent>
               </Card>

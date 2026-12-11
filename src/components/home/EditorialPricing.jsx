@@ -1,60 +1,11 @@
 import React from 'react';
 import { CheckCircle } from 'lucide-react';
-import { getPlans } from '@/lib/plans';
+import { getPlans, planPrice } from '@/lib/plans';
 
-const BASE_PACKAGES = [
-  {
-    name: 'Starter', key: 'standard', price_monthly: 29.99, price_yearly: 251.88,
-    description: 'Perfect for getting started', badge: '', is_popular: false,
-    features: [
-      { text: '30 Days Free Trial', included: true },
-      { text: 'Digital Menu with QR Code', included: true },
-      { text: 'Unlimited Menu Items', included: true },
-      { text: 'Unlimited Orders', included: true },
-      { text: 'WhatsApp Integration', included: true },
-      { text: 'Online Payments (Square)', included: true },
-      { text: 'Guest Checkout', included: true },
-      { text: 'Scheduled Ordering', included: true },
-      { text: 'Free Menu Migration from GloriaFood to OrderFlow', included: true }],
-  },
-  {
-    name: 'Standard', key: 'standard_paid', price_monthly: 59.99, price_yearly: 479.88,
-    description: 'For restaurants ready to accept online orders', badge: '', is_popular: false,
-    features: [
-      { text: 'Everything in Starter', included: true },
-      { text: 'Customer CRM', included: true },
-      { text: 'Design Studio', included: true },
-      { text: 'Branded Ordering Website', included: true },
-      { text: '* PWA Mobile App', included: true },
-      { text: 'Order Management System', included: true },
-      { text: 'Online Payments', included: true },
-      { text: 'QR tableside ordering', included: true },
-      { text: 'Table booking / reservations', included: true },
-      { text: 'Delivery zone management', included: true },
-      { text: 'Pause Ordering with countdown timer', included: true },
-      { text: 'Coupons & Promo Codes', included: true },
-      { text: 'Basic order analytics (daily orders, revenue, top items)', included: true },
-      { text: 'Loyalty Program', included: true },
-      { text: 'Digital Gift Cards', included: true }],
-  },
-  {
-    name: 'All in One Package', price_monthly: 99.99, price_yearly: 959.88,
-    description: 'For growing businesses', badge: 'POPULAR', is_popular: true,
-    features: [
-      { text: 'Everything in Starter and Standard', included: true },
-      { text: '** Android/iOS App', included: true },
-      { text: 'POS System (Counter Sales)', included: true },
-      { text: 'Kitchen Display System', included: true },
-      { text: 'Floor & Table Management', included: true },
-      { text: 'Staff Management & Roles', included: true },
-      { text: 'Sales Analytics & Insights', included: true },
-      { text: 'Delivery Management', included: true },
-      { text: 'Rider Cash Reconciliation', included: true }],
-  },
-];
+
 
 export default function EditorialPricing({ platformSettings, billingCycle, setBillingCycle, onSelect }) {
-  const packages = getPlans(platformSettings) || BASE_PACKAGES.filter((p) => !(p.is_enterprise || p.name === 'Enterprise'));
+  const packages = getPlans(platformSettings).filter((p) => !(p.is_enterprise || p.name === 'Enterprise'));
   const tone = (pkg, i) => (pkg.is_popular ? 'c' : pkg.key === 'standard_paid' ? 'b' : i === 1 ? 'b' : 'a');
 
   return (
@@ -65,7 +16,7 @@ export default function EditorialPricing({ platformSettings, billingCycle, setBi
       <div className="tg">
         <button type="button" className={`btn ${billingCycle === 'monthly' ? 'pri' : ''}`} onClick={() => setBillingCycle('monthly')}>Monthly</button>
         <button type="button" className={`btn ${billingCycle === 'yearly' ? 'pri' : ''}`} onClick={() => setBillingCycle('yearly')}>
-          Yearly <span className="save">Save 20%</span>
+          Yearly <span className="save">Best value</span>
         </button>
       </div>
 
@@ -81,22 +32,15 @@ export default function EditorialPricing({ platformSettings, billingCycle, setBi
             <h5>{pkg.name}</h5>
             <p className="pd">{pkg.description}</p>
             <div>
-              {billingCycle === 'monthly' ? (
-                <>
-                  <span className="pr">{pkg.price_monthly === 0 ? 'Free' : `CAD$ ${pkg.price_monthly.toLocaleString()}`}</span>
-                  <p className="pm">{pkg.price_monthly > 0 ? '/month' : 'forever'}</p>
-                </>
-              ) : (
-                <>
-                  <span className="pr">
-                    {pkg.price_yearly === 0 ? 'Free' : `CAD$ ${pkg.price_yearly / 12 % 1 === 0 ? pkg.price_yearly / 12 : (pkg.price_yearly / 12).toFixed(2)}`}
-                  </span>
-                  <p className="pm" style={{ fontWeight: 700, opacity: 0.95 }}>
-                    {pkg.price_yearly > 0 ? 'per month when subscribe annually' : 'forever'}
-                  </p>
-                  {pkg.price_yearly > 0 && <p className="pm">CAD$ {pkg.price_yearly.toLocaleString()}/year</p>}
-                </>
-              )}
+              {(() => {
+                const price = planPrice(pkg, billingCycle);
+                return (
+                  <>
+                    <span className="pr">{price.main}{price.period && <span style={{ fontSize: 16, fontWeight: 600 }}>{price.period}</span>}</span>
+                    {price.note && <p className="pm" style={{ fontWeight: 700, opacity: 0.95 }}>{price.note}</p>}
+                  </>
+                );
+              })()}
             </div>
             <ul>
               {pkg.features.filter((f) => f.included).map((f, i) => (
@@ -108,7 +52,7 @@ export default function EditorialPricing({ platformSettings, billingCycle, setBi
                   </span>
                 </li>
               ))}
-              {billingCycle === 'yearly' && pkg.price_yearly > 0 && pkg.name !== 'Starter' && (
+              {billingCycle === 'yearly' && pkg.price_yearly > 0 && pkg.id !== 'starter' && (
                 <li style={{ fontWeight: 700, borderTop: '1px solid #E6E9F0', paddingTop: 10 }}>
                   <CheckCircle />Free Custom Domain Name Included
                 </li>
@@ -117,8 +61,8 @@ export default function EditorialPricing({ platformSettings, billingCycle, setBi
             <button
               type="button"
               className="btn"
-              onClick={() => onSelect(pkg.key || pkg.name.toLowerCase().replace(/\s+/g, '_'), pkg.price_monthly === 0)}>
-              {pkg.price_monthly === 0 ? 'Get Started Free' : 'Start 30-Day Free Trial'}
+              onClick={() => onSelect(pkg.key || pkg.name.toLowerCase().replace(/\s+/g, '_'), pkg.is_custom)}>
+              {pkg.is_custom ? 'Contact Sales' : 'Start 30-Day Free Trial'}
             </button>
           </div>
         ))}

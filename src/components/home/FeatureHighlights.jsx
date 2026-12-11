@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Smartphone, TabletSmartphone, QrCode, Palette, MessageCircle, DollarSign, ArrowRight } from 'lucide-react';
-import { PLANS, planForGridFeature, PLAN_BADGE_META } from '@/lib/plans';
+import { PUBLIC_PLANS, planForGridFeature, PLAN_BADGE_META, formatPKR } from '@/lib/plans';
 import { FEATURES } from '@/lib/featuresCatalog';
 
 const IMG_ORDERING = 'https://media.base44.com/images/public/694db571cf9dcb239e37fc90/cdee0fed2_generated_e5403e70.jpg';
@@ -36,7 +36,7 @@ const BIG_BLOCKS = [
   { icon: QrCode, color: '#0E7A46', title: 'TableSide Ordering', description: 'A QR code on every table — guests browse, order, and pay from their phone without waiting for a server.' },
 ];
 
-const DOT_COLORS = { starter: '#9ca3af', standard: '#046A38', all_in_one: '#16A36A' };
+const DOT_COLORS = { starter: '#9ca3af', allinone: '#16A36A' };
 
 function PlanTag({ title }) {
   const plan = planForGridFeature(title);
@@ -52,19 +52,18 @@ function PlanTag({ title }) {
 
 export default function FeatureHighlights({ platformSettings }) {
   const featuresTitle = platformSettings?.features_section_title || 'Everything you need to run your restaurant';
-  const minPrice = PLANS[0].priceMonthlyAnnual;
+  const minPrice = PUBLIC_PLANS[0].annualTotal;
 
   return (
     <section id="features" className="feat">
       <h2 className="sech">{featuresTitle}</h2>
       <p className="sub-line">
-        Choose the plan that fits — from CAD${minPrice}/month, billed yearly.{' '}
+        Choose the plan that fits — from {formatPKR(minPrice)}/year.{' '}
         <a href="#pricing">Compare all plans →</a>
       </p>
       <div className="legend">
         <span style={{ fontWeight: 700 }}>Lowest plan that includes each feature:</span>
-        <span className="i"><i style={{ background: '#9ca3af' }} />Starter</span>
-        <span className="i"><i style={{ background: '#046A38' }} />Standard</span>
+        <span className="i"><i style={{ background: '#9ca3af' }} />Orderz Light</span>
         <span className="i"><i style={{ background: '#16A36A' }} />All-in-One</span>
       </div>
 

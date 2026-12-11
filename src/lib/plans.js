@@ -1,108 +1,113 @@
 // Single source of truth for OrderFlow pricing plans.
-// The pricing cards, the feature-grid plan badges, and the FAQ pricing answer
-// all read from this object so the three surfaces can never drift apart.
-// Editing a plan here updates every surface that references it.
+// The pricing cards, the feature-grid plan badges, the FAQ pricing answer and
+// the CMS package seed all read from this object so the surfaces can never
+// drift apart. Editing a plan here updates every surface that references it.
+//
+// CURRENCY: the platform sells in Pakistani Rupees only. Every price below is
+// PKR, whole rupees, and every surface formats it through formatPKR() so no
+// "$", "CAD" or "C$" can ever reach the screen again.
+
+export const PLATFORM_CURRENCY = 'PKR';
+
+// "Rs 36,000" — whole rupees with a thousands separator, never decimals.
+export function formatPKR(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 'Custom';
+  return `Rs ${Math.round(n).toLocaleString('en-US')}`;
+}
 
 export const PLANS = [
   {
     id: 'starter',
-    name: 'Starter',
-    key: 'standard',
-    priceMonthly: 29.99,
-    priceMonthlyAnnual: 20.99,
-    annualTotal: 251.88, // 20.99 × 12
-    description: 'Perfect for getting started',
+    name: 'Orderz Light',
+    key: 'starter',
+    // Yearly only — there is no monthly cadence for this plan.
+    priceMonthly: null,
+    annualTotal: 15000,
+    description: 'Front-end app, Design Studio & WhatsApp ordering',
     badge: '',
     isPopular: false,
     gradient: 'from-blue-600 to-cyan-500',
     features: [
-      { text: '30 Days Free Trial', included: true },
-      { text: 'Digital Menu with QR Code', included: true },
-      { text: 'Unlimited Menu Items', included: true },
-      { text: 'Unlimited Orders', included: true },
-      { text: 'WhatsApp Integration', included: true },
-      { text: 'Online Payments (Square)', included: true },
-      { text: 'Guest Checkout', included: true },
-      { text: 'Scheduled Ordering', included: true },
-      { text: 'Order Management System', included: true },
-      { text: 'Square POS Integration', included: true },
-      { text: 'Free Menu Migration from GloriaFood to OrderFlow', included: true },
-    ],
-  },
-  {
-    id: 'standard',
-    name: 'Standard',
-    key: 'standard_paid',
-    priceMonthly: 59.99,
-    priceMonthlyAnnual: 39.99,
-    annualTotal: 479.88, // 39.99 × 12
-    description: 'For restaurants ready to accept online orders',
-    badge: '',
-    isPopular: false,
-    gradient: 'from-purple-600 to-indigo-600',
-    features: [
-      { text: 'Everything in Starter', included: true },
-      { text: 'Customer CRM', included: true },
+      { text: 'Front-end app (PWA + Google Play Store)', included: true },
       { text: 'Design Studio', included: true },
-      { text: 'Branded Ordering Website', included: true },
-      { text: '* PWA Mobile App', included: true },
-      { text: 'Square POS Integration', included: true },
-      { text: 'Online Payments', included: true },
-      { text: 'QR tableside ordering', included: true },
-      { text: 'Table booking / reservations', included: true },
-      { text: 'Delivery zone management', included: true },
-      { text: 'Pause Ordering with countdown timer', included: true },
-      { text: 'Coupons & Promo Codes', included: true },
-      { text: 'Basic order analytics (daily orders, revenue, top items)', included: true },
-      { text: 'Loyalty Program', included: true },
-      { text: 'Sales Analytics & Insights', included: true },
-      { text: 'Delivery Management', included: true },
-      { text: 'Rider Cash Reconciliation', included: true },
-      { text: 'Digital Gift Cards', included: true },
-      { text: 'WhatsApp Marketing Campaigns', included: true },
-      { text: 'Customer Reviews & Ratings', included: true },
+      { text: 'WhatsApp ordering', included: true },
+      { text: 'Digital menu with QR code', included: true },
+      { text: '0% commission — you keep 100% of every order', included: true },
+      { text: 'No POS, order management, loyalty or gift cards', included: false },
     ],
   },
   {
     id: 'allinone',
     name: 'All-in-One',
     key: 'all_in_one_package',
-    priceMonthly: 99.99,
-    priceMonthlyAnnual: 79.99,
-    annualTotal: 959.88, // 79.99 × 12
-    description: 'For growing businesses',
-    badge: 'POPULAR',
+    priceMonthly: 5000,
+    annualTotal: 36000,
+    description: 'Everything for a single restaurant',
+    badge: 'BEST VALUE',
+    bestValue: true,
     isPopular: true,
     gradient: 'from-emerald-500 to-teal-600',
     features: [
-      { text: 'Everything in Starter and Standard', included: true },
-      { text: '** Android/iOS App', included: true },
-      { text: 'Square POS Integration', included: true },
+      { text: 'Everything in Orderz Light', included: true },
+      { text: 'POS & order management', included: true },
       { text: 'Kitchen Display System', included: true },
-      { text: 'Floor & Table Management', included: true },
-      { text: 'Staff Management & Roles', included: true },
-      { text: 'Token Management & Queue Display', included: true },
-      { text: 'Kiosk Self-Service Ordering', included: true },
-      { text: 'Inventory Management', included: true },
-      { text: 'Invoicing & Accounting', included: true },
+      { text: 'Floor & table management', included: true },
+      { text: 'Loyalty program & gift cards', included: true },
+      { text: 'Delivery management & rider cash', included: true },
+      { text: 'Staff management & roles', included: true },
+      { text: 'Inventory, invoicing & accounting', included: true },
+      { text: 'Sales analytics & reports', included: true },
+      { text: 'Native Android/iOS app', included: true },
     ],
+  },
+  {
+    id: 'multibranch',
+    name: 'Multi-Branch & Chains',
+    key: 'multi_branch',
+    isCustom: true,
+    priceMonthly: null,
+    annualTotal: null,
+    description: 'For groups running several outlets',
+    badge: '',
+    isPopular: false,
+    gradient: 'from-purple-600 to-indigo-600',
+    features: [
+      { text: 'Everything in All-in-One', included: true },
+      { text: 'Multiple branches & locations', included: true },
+      { text: 'Central menu & pricing control', included: true },
+      { text: 'Group loyalty across branches', included: true },
+      { text: 'Custom onboarding & priority support', included: true },
+      { text: 'Custom pricing', included: true },
+    ],
+  },
+  {
+    // No longer sold. Kept so an existing Standard subscriber's billing screen
+    // still resolves a name and a price (now the All-in-One price). Hidden from
+    // every pricing surface.
+    id: 'standard',
+    name: 'All-in-One',
+    key: 'standard_paid',
+    hidden: true,
+    priceMonthly: 5000,
+    annualTotal: 36000,
+    description: 'Legacy Standard plan',
+    badge: '',
+    isPopular: false,
+    gradient: 'from-purple-600 to-indigo-600',
+    features: [],
   },
 ].map((p) => ({
   ...p,
   // Cadence-explicit fields — the canonical names every surface should read.
-  //   monthlyBillingPrice            : month-to-month (billed monthly) rate
-  //   annualBillingMonthlyEquivalent  : per-month price when committed to a year
-  //   annualTotal                     : the yearly subscription charge
-  //                                     (= annualBillingMonthlyEquivalent × 12)
-  // NB: monthlyBillingPrice and annualTotal are DIFFERENT cadences.
-  // annualTotal is the discounted yearly commitment, NOT monthlyBillingPrice × 12.
-  // Never display them side by side as if they correspond — always label the
-  // cadence (e.g. "/mo billed monthly" vs "/yr billed yearly (≈ $X/mo)").
+  //   monthlyBillingPrice : month-to-month rate (null = yearly only / custom)
+  //   annualTotal         : the yearly subscription charge (null = custom)
+  // NB: the two are DIFFERENT cadences. Always label the cadence on screen —
+  // planPrice() below does exactly that.
   monthlyBillingPrice: p.priceMonthly,
-  annualBillingMonthlyEquivalent: p.priceMonthlyAnnual,
-  annualTotal: p.annualTotal,
-  // Legacy aliases so the existing pricing-card markup (which reads
-  // price_monthly / price_yearly / is_popular) keeps working unchanged.
+  annualBillingMonthlyEquivalent:
+    p.annualTotal != null ? Math.round((p.annualTotal / 12) * 100) / 100 : null,
+  // Legacy aliases so older markup keeps working.
   price_monthly: p.priceMonthly,
   price_yearly: p.annualTotal,
   is_popular: p.isPopular,
@@ -113,35 +118,58 @@ export const PLANS_BY_ID = PLANS.reduce((acc, p) => {
   return acc;
 }, {});
 
+// The plans actually offered for sale, in display order.
+export const PUBLIC_PLANS = PLANS.filter((p) => !p.hidden);
+
+// Headline price, cadence and note for one plan at a billing cycle. Covers the
+// three shapes the lineup has: yearly-only (Orderz Light), monthly or yearly
+// (All-in-One) and custom (Multi-Branch & Chains).
+export function planPrice(plan, cycle = 'yearly') {
+  if (!plan) return { main: '—', period: '', note: '' };
+  if (plan.isCustom) return { main: 'Custom', period: '', note: 'Contact us for a quote' };
+
+  const monthly = plan.monthlyBillingPrice;
+  const annual = plan.annualTotal;
+
+  if (cycle === 'monthly') {
+    if (monthly != null) return { main: formatPKR(monthly), period: '/month', note: '' };
+    return { main: formatPKR(annual), period: '/year', note: 'Yearly billing only' };
+  }
+  if (annual != null) {
+    return { main: formatPKR(annual), period: '/year', note: plan.bestValue ? 'Best value' : '' };
+  }
+  return { main: formatPKR(monthly), period: '/month', note: '' };
+}
+
 // Maps each feature-grid tile title to the LOWEST plan whose feature list
-// includes it. Derived from PLANS above. `null` means the feature is not
-// priced in any plan — those tiles show a neutral "See plans" badge and are
-// exported in UNMATCHED_GRID_FEATURES for review.
+// includes it. With Standard retired, anything that used to require Standard
+// now requires All-in-One (which includes all of it), while the two features
+// Orderz Light actually carries stay on Light.
 export const GRID_PLAN_MAP = {
-  'Square POS Integration': 'starter',
+  'Square POS Integration': 'allinone',
   'Kitchen Display': 'allinone',
   'Kiosk Ordering': 'allinone',
-  'TableSide Ordering': 'standard',
-  'Gift Cards': 'standard',
-  'Mobile App (PWA)': 'standard',
-  'Design Studio': 'standard',
+  'TableSide Ordering': 'allinone',
+  'Gift Cards': 'allinone',
+  'Mobile App (PWA)': 'starter',
+  'Design Studio': 'starter',
   'iOS/Android App': 'allinone',
   'Token Management': 'allinone',
   'Digital Menu & QR': 'starter',
   'Online Ordering': 'starter',
-  'Branded Website & App': 'standard',
+  'Branded Website & App': 'allinone',
   'WhatsApp Ordering': 'starter',
   'Zero Commission': 'starter',
-  'Delivery Management': 'standard',
-  'Delivery Zone': 'standard',
+  'Delivery Management': 'allinone',
+  'Delivery Zone': 'allinone',
   'Integrations': 'starter',
-  'Rider Cash': 'standard',
-  'Customer CRM': 'standard',
-  'Loyalty Program': 'standard',
-  'Marketing': 'standard',
-  'Coupons & Promo': 'standard',
-  'Customer Reviews': 'standard',
-  'Analytics & Reports': 'standard',
+  'Rider Cash': 'allinone',
+  'Customer CRM': 'allinone',
+  'Loyalty Program': 'allinone',
+  'Marketing': 'allinone',
+  'Coupons & Promo': 'allinone',
+  'Customer Reviews': 'allinone',
+  'Analytics & Reports': 'allinone',
   'Staff Management': 'allinone',
   'Inventory': 'allinone',
   'Invoicing': 'allinone',
@@ -153,9 +181,9 @@ export const UNMATCHED_GRID_FEATURES = Object.entries(GRID_PLAN_MAP)
   .map(([k]) => k);
 
 export const PLAN_BADGE_META = {
-  starter: { label: 'STARTER', dot: 'bg-gray-400', text: 'text-gray-700' },
-  standard: { label: 'STANDARD', dot: 'bg-blue-500', text: 'text-blue-700' },
+  starter: { label: 'ORDERZ LIGHT', dot: 'bg-gray-400', text: 'text-gray-700' },
   allinone: { label: 'ALL-IN-ONE', dot: 'bg-emerald-500', text: 'text-emerald-700' },
+  multibranch: { label: 'MULTI-BRANCH', dot: 'bg-purple-500', text: 'text-purple-700' },
 };
 
 export function planForGridFeature(title) {
@@ -164,11 +192,11 @@ export function planForGridFeature(title) {
 }
 
 // Returns the effective plans list: CMS-managed packages (normalized) when
-// present, otherwise the canonical PLANS above. Both shapes expose the same
-// fields plus legacy aliases for the existing card markup.
+// present, otherwise the canonical public plans above. Both shapes expose the
+// same fields plus legacy aliases for the existing card markup.
 export function getPlans(platformSettings) {
   const cms = platformSettings?.packages;
-  if (!Array.isArray(cms) || cms.length === 0) return PLANS;
+  if (!Array.isArray(cms) || cms.length === 0) return PUBLIC_PLANS;
   return cms
     .filter((p) => !(p.is_enterprise || p.name === 'Enterprise'))
     .map((p) => {
@@ -179,12 +207,7 @@ export function getPlans(platformSettings) {
           : p.key === 'all_in_one_package' || p.is_popular
             ? 'allinone'
             : 'starter');
-      const annualTotal =
-        p.price_yearly != null
-          ? p.price_yearly
-          : p.priceMonthlyAnnual != null
-            ? Math.round(p.priceMonthlyAnnual * 12 * 100) / 100
-            : undefined;
+      const annualTotal = p.price_yearly != null ? p.price_yearly : undefined;
       const priceMonthlyAnnual =
         p.priceMonthlyAnnual != null
           ? p.priceMonthlyAnnual
@@ -199,13 +222,14 @@ export function getPlans(platformSettings) {
         name: p.name,
         key: p.key || (p.name ? p.name.toLowerCase().replace(/\s+/g, '_') : id),
         // Cadence-explicit fields (see PLANS above for definitions).
-        monthlyBillingPrice: p.price_monthly,
+        monthlyBillingPrice: p.price_monthly ?? null,
         annualBillingMonthlyEquivalent: priceMonthlyAnnual,
         annualTotal,
-        priceMonthly: p.price_monthly,
+        priceMonthly: p.price_monthly ?? null,
         priceMonthlyAnnual,
         description: p.description,
         badge: p.badge || '',
+        isCustom: p.is_custom === true,
         isPopular: !!p.is_popular,
         gradient: p.is_popular
           ? 'from-emerald-500 to-teal-600'
@@ -214,7 +238,7 @@ export function getPlans(platformSettings) {
             : 'from-blue-600 to-cyan-500',
         features,
         // legacy aliases
-        price_monthly: p.price_monthly,
+        price_monthly: p.price_monthly ?? null,
         price_yearly: p.price_yearly != null ? p.price_yearly : annualTotal,
         is_popular: !!p.is_popular,
       };
@@ -224,13 +248,18 @@ export function getPlans(platformSettings) {
 // Generates the FAQ "What pricing plans does OrderFlow offer?" answer from
 // PLANS so the FAQ can never contradict the pricing cards.
 export function pricingFaqAnswer() {
-  const parts = PLANS.map((p) => {
+  const parts = PUBLIC_PLANS.map((p) => {
     const feats = p.features
       .filter((f) => f.included && !/^Everything in/.test(f.text))
       .map((f) => f.text.replace(/^\*+\s*/, ''))
       .slice(0, 5)
       .join(', ');
-    return `${p.name} at CAD$${p.priceMonthlyAnnual}/month billed yearly (CAD$${p.annualTotal}/year) with ${feats}`;
+    const price = p.isCustom
+      ? 'Custom pricing (contact us)'
+      : p.monthlyBillingPrice != null
+        ? `${formatPKR(p.monthlyBillingPrice)}/month or ${formatPKR(p.annualTotal)}/year`
+        : `${formatPKR(p.annualTotal)}/year`;
+    return `${p.name} at ${price} with ${feats}`;
   });
-  return `OrderFlow offers three plans: ${parts.join('; ')}. All plans include 0% commission and no hidden fees — you keep 100% of every order, paid directly to your own Square account. Yearly subscriptions also include a free custom domain name.`;
+  return `OrderFlow offers ${PUBLIC_PLANS.length} plans: ${parts.join('; ')}. All plans include 0% commission and no hidden fees — you keep 100% of every order. Yearly billing is the best value.`;
 }

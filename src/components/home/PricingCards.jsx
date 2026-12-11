@@ -3,7 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CheckCircle, Star, ArrowRight } from 'lucide-react';
-import { getPlans } from '@/lib/plans';
+import { getPlans, planPrice } from '@/lib/plans';
 
 // Reusable pricing cards. Reads the three plans from the shared plan object
 // (src/lib/plans.js) so pricing data is never duplicated. Reuses the existing
@@ -37,28 +37,18 @@ export default function PricingCards({ platformSettings, billingCycle = 'yearly'
               <h3 className="text-2xl font-bold mb-2 text-white">{pkg.name}</h3>
               <p className="mb-6 text-white/80">{pkg.description}</p>
               <div className="mb-6">
-                {billingCycle === 'monthly' ? (
-                  <>
-                    <span className="text-5xl font-bold text-white">
-                      {pkg.price_monthly === 0 ? 'Free' : `CAD$ ${pkg.price_monthly.toLocaleString()}`}
-                    </span>
-                    <span className="text-white/70">{pkg.price_monthly > 0 ? '/month' : ' forever'}</span>
-                  </>
-                ) : (
-                  <div>
-                    <span className="text-5xl font-bold text-white">
-                      {pkg.price_yearly === 0
-                        ? 'Free'
-                        : `CAD$ ${pkg.price_yearly / 12 % 1 === 0 ? pkg.price_yearly / 12 : (pkg.price_yearly / 12).toFixed(2)}`}
-                    </span>
-                    <span className="text-white/90 font-bold block mt-2">
-                      {pkg.price_yearly > 0 ? 'per month when subscribe annually' : ' forever'}
-                    </span>
-                    {pkg.price_yearly > 0 && (
-                      <p className="text-white/60 text-sm mt-1">CAD$ {pkg.price_yearly.toLocaleString()}/year</p>
-                    )}
-                  </div>
-                )}
+                {(() => {
+                  const price = planPrice(pkg, billingCycle);
+                  return (
+                    <>
+                      <span className="text-5xl font-bold text-white">{price.main}</span>
+                      <span className="text-white/70">{price.period}</span>
+                      {price.note && (
+                        <p className="text-white/90 font-bold block mt-2">{price.note}</p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
               <div className="space-y-3 mb-8">
                 {pkg.features.filter((f) => f.included).map((feature, i) => (

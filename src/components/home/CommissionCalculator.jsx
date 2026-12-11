@@ -8,45 +8,20 @@ import { PLANS_BY_ID } from '@/lib/plans';
 const RATES = [15, 20, 25, 28, 30];
 const DEFAULT_RATE = 28;
 
-// Market config. Detection is unchanged: 'of_market' localStorage → browser
-// language → default Canada. The vendor can also switch manually above.
-// The Standard plan's annual total is read from the shared plan definition
-// object (src/lib/plans) — never hardcoded — so a price change updates this
-// calculator, the pricing cards and the FAQ together. The plan object is
-// CAD-only; Pakistan's own Standard price (PKR 1,000/mo → 12,000/yr, carried
-// from the previous version of this calculator) lives here as market config.
-const MARKETS = {
-  CA: {
-    code: 'CA',
-    name: 'Canada',
-    symbol: 'CAD$',
-    orderflowAnnual: PLANS_BY_ID.standard.annualTotal,
-    platformsLabel: 'Uber Eats, DoorDash or SkipTheDishes',
-  },
-  PK: {
-    code: 'PK',
-    name: 'Pakistan',
-    symbol: 'PKR ',
-    orderflowAnnual: 12000, // PKR — Pakistan's own Standard price
-    platformsLabel: 'Foodpanda',
-  },
+// Single market: this instance sells in Pakistani Rupees. The calculator
+// compares the vendor's aggregator commission against the All-in-One annual
+// price, read from the shared plan definition (src/lib/plans) so a price change
+// updates this calculator, the pricing cards and the FAQ together.
+const MARKET = {
+  code: 'PK',
+  name: 'Pakistan',
+  symbol: 'Rs ',
+  orderflowAnnual: PLANS_BY_ID.allinone.annualTotal,
+  platformsLabel: 'Foodpanda',
 };
 
 const ORDERS_TICKS = [5, 25, 50, 100, 150, 200];
 const AVG_TICKS = [10, 30, 50, 70, 90, 120];
-
-function detectMarket() {
-  try {
-    const stored = localStorage.getItem('of_market');
-    if (stored === 'CA' || stored === 'PK') return stored;
-  } catch {}
-  try {
-    const lang = (navigator.language || (navigator.languages && navigator.languages[0]) || '').toUpperCase();
-    if (lang.includes('PK') || lang.includes('UR')) return 'PK';
-    if (lang.includes('CA')) return 'CA';
-  } catch {}
-  return 'CA';
-}
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -84,10 +59,9 @@ function useAnimatedNumber(target, reduced, duration = 200) {
 }
 
 // Whole units, market thousands separator, market currency prefix.
-function formatMoney(value, market) {
-  const m = MARKETS[market];
+function formatMoney(value) {
   const grouped = new Intl.NumberFormat('en-US').format(Math.max(0, Math.round(value)));
-  return `${m.symbol}${grouped}`;
+  return `${MARKET.symbol}${grouped}`;
 }
 
 // Labelled range slider with tick marks. Native <input type="range"> is
@@ -129,8 +103,7 @@ function SliderControl({ id, label, min, max, step, value, onChange, ticks, form
 }
 
 export default function CommissionCalculator({ onGetStarted }) {
-  const [market, setMarket] = useState(detectMarket);
-  const m = MARKETS[market];
+  const m = MARKET;
   const [ordersPerDay, setOrdersPerDay] = useState(20);
   const [averageOrder, setAverageOrder] = useState(28);
   const [ratePct, setRatePct] = useState(DEFAULT_RATE);
@@ -152,22 +125,17 @@ export default function CommissionCalculator({ onGetStarted }) {
     try {
       base44.analytics.track({
         eventName: 'commission_calculator_change',
-        properties: { market, orders_per_day: ordersPerDay, average_order: averageOrder, commission_rate: ratePct },
+        properties: { market: m.code, orders_per_day: ordersPerDay, average_order: averageOrder, commission_rate: ratePct },
       });
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ordersPerDay, averageOrder, ratePct, market]);
-
-  const handleMarketChange = (mk) => {
-    setMarket(mk);
-    try { localStorage.setItem('of_market', mk); } catch {}
-  };
+  }, [ordersPerDay, averageOrder, ratePct]);
 
   const handleTrial = () => {
     try {
       base44.analytics.track({
         eventName: 'commission_calculator_trial_signup',
-        properties: { market, orders_per_day: ordersPerDay, average_order: averageOrder, commission_rate: ratePct, annual_commission: annualCommission, annual_keep: kept },
+        properties: { market: m.code, orders_per_day: ordersPerDay, average_order: averageOrder, commission_rate: ratePct, annual_commission: annualCommission, annual_keep: kept },
       });
     } catch {}
     onGetStarted?.();
@@ -176,18 +144,6 @@ export default function CommissionCalculator({ onGetStarted }) {
   return (
     <div className="calc-card">
       <h3 className="ctitle">How much are aggregators taking from you?</h3>
-
-      <div role="group" aria-label="Select your market" className="seg">
-        {Object.values(MARKETS).map((mk) => (
-          <button
-            key={mk.code}
-            type="button"
-            onClick={() => handleMarketChange(mk.code)}
-            aria-pressed={market === mk.code}>
-            {mk.name} ({mk.symbol.trim()})
-          </button>
-        ))}
-      </div>
 
       <div className="grid md:grid-cols-2 gap-6 mb-6">
         <SliderControl
@@ -230,17 +186,17 @@ export default function CommissionCalculator({ onGetStarted }) {
       <div aria-live="polite" className="res">
         <div className="loss">
           <div className="rlab"><TrendingDown className="w-4 h-4" aria-hidden="true" />Delivery apps take</div>
-          <p className="fig">{formatMoney(animCommission, market)}</p>
+          <p className="fig">{formatMoney(animCommission)}</p>
           <p className="note"><b>a year.</b> Charged on every order, forever. It rises as you grow.</p>
         </div>
         <div className="keep">
           <div className="rlab"><ShieldCheck className="w-4 h-4" aria-hidden="true" />OrderFlow costs</div>
-          <p className="fig">{formatMoney(m.orderflowAnnual, market)}</p>
+          <p className="fig">{formatMoney(m.orderflowAnnual)}</p>
           <p className="note"><b>a year, Standard plan.</b> No commission, no per-order fee, no order cap. Payments go to your own account.</p>
         </div>
       </div>
 
-      <p className="sum">You&rsquo;d keep <b>{formatMoney(animKept, market)}</b> a year</p>
+      <p className="sum">You&rsquo;d keep <b>{formatMoney(animKept)}</b> a year</p>
 
       <p className="fine">
         Based on the commission rate you selected and 365 trading days. Your actual rate depends on your agreement with each platform.
