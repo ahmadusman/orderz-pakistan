@@ -5,6 +5,7 @@ import {
 } from '../../shared/orderIssues.ts';
 import { getAccessToken, squareApi } from '../../shared/squareClient.ts';
 import { clawbackOrderPoints } from '../../shared/loyaltyClawback.ts';
+import { reportCreditNoteToKpra } from '../../shared/kpraReporting.ts';
 import {
   squareCheckoutAvailability, buildSquareRefundRequest,
 } from '../../shared/squareCheckoutCore.ts';
@@ -295,10 +296,18 @@ async function doRefund(base44: any, user: any, body: any) {
     }
   }
 
+  // KPRA (Khyber Pakhtunkhwa): refunding a sale KPRA already invoiced needs a
+  // credit note at KPRA. Best-effort — a credit-note failure never blocks the
+  // refund, and its number is derived from the refund id so it is never doubled.
+  const kpraCreditNote = (order.tax_authority_used === 'kpra' && order.tax_invoice_number)
+    ? await reportCreditNoteToKpra(base44, order, refund).catch(() => null)
+    : null;
+
   return Response.json({
     ok: true,
     action: 'refund',
     refund,
+    kpra_credit_note: kpraCreditNote,
     new_refund_total: newRefundTotal,
     refund_status: refundStatus,
     mode: baseRefund.mode,

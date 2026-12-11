@@ -100,6 +100,7 @@ export default async function (req: Request) {
 
       const dueList = picked.filter((o: any) => {
         if (!o || o.tax_invoice_number) return false;                // already invoiced
+        if (o.tax_response?.no_retry) return false;                  // accepted by KPRA, never resend
         if (!isSale(o)) return false;
         const touched = new Date(o.updated_date || o.created_date || 0).getTime();
         if (!touched || touched > cutoff) return false;

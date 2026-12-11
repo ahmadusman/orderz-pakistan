@@ -38,8 +38,43 @@ export type KpraResult = {
   response?: any;
 };
 
-// KPRA's live RIMS endpoint. There is no separate sandbox host.
+// KPRA's live RIMS endpoints (HTTPS only). There is no separate sandbox host.
 export const KPRA_ENDPOINT = 'https://kpra.gov.pk/api/rims-integration';
+export const KPRA_CREDIT_NOTE_ENDPOINT = 'https://kpra.gov.pk/api/kpra-credit-note';
+
+// A transient failure (network or 5xx) is retried once, this long after the
+// first attempt, before the sale is left queued for the retry job.
+const KPRA_RETRY_DELAY_MS = 6000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The QR a customer scans to verify an invoice with KPRA.
+export function kpraQrUrl(posId: string, invoiceNo: string): string {
+  return `https://kpra.gov.pk/api/?pos_id=${encodeURIComponent(posId)}&invoice_no=${encodeURIComponent(invoiceNo)}`;
+}
+
+// One POST to KPRA. A network failure never throws: it comes back as
+// network_error so the caller can decide between a retry and "queued".
+async function postKpra(url: string, payload: any, secrets: string[]) {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (err: any) {
+    const message = String(err?.message || err);
+    console.error(`[KPRA] network failure (${url}):`, message);
+    return { status: 0, data: null as any, network_error: message };
+  }
+  const raw = await res.text();
+  let data: any = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = { raw }; }
+  console.log(`[KPRA] response ${res.status} (${url}):`, redactText(raw.slice(0, 1000), secrets));
+  return { status: res.status, data, network_error: null as string | null };
+}
 
 // KPRA's rates for a RIMS-integrated restaurant: the reduced 5% applies to
 // digital payments (card, wallet, QR, Raast, PayFast), cash pays the standard
@@ -124,7 +159,9 @@ export function buildKpraPayload(order: any, creds: any, opts?: { invoiceNo?: st
     ...(ntn ? { ntn } : {}),
     pos_id: String(creds?.kpra_pos_id || '').trim(),
     key: String(creds?.kpra_key || ''),
-    invoice_no: String(opts?.invoiceNo || order.order_number || order.id),
+    // KPRA wants OUR invoice number: the order id, unique per pos_id and well
+    // under its 50-character limit. It is also the idempotency key.
+    invoice_no: String(opts?.invoiceNo || order.id),
     amount,
     tax_rate: rate,
     tax_amount: taxAmount,
@@ -210,19 +247,71 @@ export async function reportOrderToKpra(base44: any, order: any): Promise<KpraRe
   console.log(`[KPRA] post (pos_id ${payload.pos_id}, key ${maskValue(creds.kpra_key)}) invoice ${payload.invoice_no}`);
   console.log('[KPRA] request', redactText(JSON.stringify({ ...payload, key: '••••' }), secrets));
 
-  let res: Response;
-  try {
-    res = await fetch(KPRA_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(20000),
+  // Network errors and 5xx are transient: KPRA is idempotent on invoice_no, so
+  // the same body goes once more after a short wait before the sale is queued.
+  let attempt = await postKpra(KPRA_ENDPOINT, payload, secrets);
+  if (attempt.network_error || attempt.status >= 500) {
+    console.log(`[KPRA] transient failure — retrying once in ${KPRA_RETRY_DELAY_MS}ms`);
+    await sleep(KPRA_RETRY_DELAY_MS);
+    attempt = await postKpra(KPRA_ENDPOINT, payload, secrets);
+  }
+  const httpStatus = attempt.status;
+  const data = attempt.data;
+
+  // Success is exactly HTTP 201 carrying a transaction_id — nothing else. From
+  // here the sale is invoiced and is never sent again.
+  const transactionId = String(data?.transaction_id ?? '').trim();
+  if (httpStatus === 201 && transactionId) {
+    const invoiceNo = payload.invoice_no;
+    const qr = kpraQrUrl(payload.pos_id, invoiceNo);
+    await base44.asServiceRole.entities.Order.update(order.id, {
+      tax_authority_used: 'kpra',
+      tax_status: 'reported',
+      // KPRA's transaction id is the fiscal number for this sale.
+      tax_invoice_number: transactionId,
+      tax_qr_payload: qr,
+      tax_response: {
+        authority: 'kpra',
+        driver: 'reportInvoiceToKPRA',
+        status: 'reported',
+        invoice_no: invoiceNo,
+        transaction_id: transactionId,
+        pos_id: String(payload.pos_id),
+        response: redactDeep(data, secrets),
+        at: new Date().toISOString(),
+      },
     });
-  } catch (err: any) {
-    // Network failure / timeout: the sale stays printable with a local reference
-    // and is retried later (the retry job picks up tax_status = 'queued').
+    return { status: 'reported', invoice_number: transactionId, qr_payload: qr };
+  }
+
+  const errors = kpraErrors(data, httpStatus, secrets);
+  const safeResponse = redactDeep(data, secrets);
+
+  // A 201 without a transaction_id was still accepted, so it must never be
+  // retried — it is flagged no_retry and left for a person to check.
+  if (httpStatus === 201) {
+    await base44.asServiceRole.entities.Order.update(order.id, {
+      tax_authority_used: 'kpra',
+      tax_status: 'failed',
+      tax_response: {
+        authority: 'kpra',
+        driver: 'reportInvoiceToKPRA',
+        status: 'failed',
+        stage: 'post',
+        http_status: httpStatus,
+        no_retry: true,
+        errors: ['KPRA answered 201 without a transaction_id'],
+        response: safeResponse,
+        at: new Date().toISOString(),
+      },
+    });
+    return { status: 'failed', stage: 'post', http_status: httpStatus, errors: ['KPRA answered 201 without a transaction_id'], response: safeResponse };
+  }
+
+  // 500 / network: the sale prints with a local reference and is sent again by
+  // the retry job (tax_status = 'queued').
+  if (attempt.network_error || httpStatus >= 500) {
     const provisional = await buildProvisionalRef(base44, order, creds);
-    console.error('[KPRA] network failure:', err?.message || err);
     await base44.asServiceRole.entities.Order.update(order.id, {
       tax_authority_used: 'kpra',
       tax_status: 'queued',
@@ -231,49 +320,19 @@ export async function reportOrderToKpra(base44: any, order: any): Promise<KpraRe
         driver: 'reportInvoiceToKPRA',
         status: 'queued',
         stage: 'post',
-        error: String(err?.message || err),
+        http_status: httpStatus,
+        error: attempt.network_error || undefined,
+        errors,
         provisional_ref: provisional,
+        response: safeResponse,
         at: new Date().toISOString(),
       },
     });
-    return { status: 'queued', stage: 'post', provisional_ref: provisional };
+    return { status: 'queued', stage: 'post', http_status: httpStatus, provisional_ref: provisional, errors };
   }
 
-  const raw = await res.text();
-  let data: any = null;
-  try { data = raw ? JSON.parse(raw) : null; } catch { data = { raw }; }
-  console.log(`[KPRA] response ${res.status}:`, redactText(raw.slice(0, 1000), secrets));
-
-  if (res.ok) {
-    // KPRA answers 201 with a transaction_id; the invoice number it expects on
-    // the QR is our own invoice_no, so that is the fiscal number stored.
-    const transactionId = String(data?.transaction_id ?? data?.transactionId ?? '').trim();
-    const invoiceNumber = String(data?.invoice_no ?? payload.invoice_no).trim();
-    // KPRA's QR encodes pos_id + invoice_no (its guide, "Generate QR Code").
-    const qr = `${payload.pos_id}${invoiceNumber}`;
-    await base44.asServiceRole.entities.Order.update(order.id, {
-      tax_authority_used: 'kpra',
-      tax_status: 'reported',
-      tax_invoice_number: invoiceNumber,
-      tax_qr_payload: qr,
-      tax_response: {
-        authority: 'kpra',
-        driver: 'reportInvoiceToKPRA',
-        status: 'reported',
-        invoice_number: invoiceNumber,
-        transaction_id: transactionId,
-        pos_id: String(payload.pos_id),
-        response: redactDeep(data, secrets),
-        at: new Date().toISOString(),
-      },
-    });
-    return { status: 'reported', invoice_number: invoiceNumber, qr_payload: qr };
-  }
-
-  // KPRA rejected the invoice: record it, never block the order. The stored
-  // answer carries no key — KPRA can echo the request back in its error text.
-  const errors = kpraErrors(data, res.status, secrets);
-  const safeResponse = redactDeep(data, secrets);
+  // 400 / 401 / 403 — KPRA refused the invoice. Record its message, never block
+  // the order. The stored answer carries no key (KPRA can echo the request).
   await base44.asServiceRole.entities.Order.update(order.id, {
     tax_authority_used: 'kpra',
     tax_status: 'failed',
@@ -282,13 +341,66 @@ export async function reportOrderToKpra(base44: any, order: any): Promise<KpraRe
       driver: 'reportInvoiceToKPRA',
       status: 'failed',
       stage: 'post',
-      http_status: res.status,
+      http_status: httpStatus,
       errors,
       response: safeResponse,
       at: new Date().toISOString(),
     },
   });
-  return { status: 'failed', stage: 'post', http_status: res.status, errors, response: safeResponse };
+  return { status: 'failed', stage: 'post', http_status: httpStatus, errors, response: safeResponse };
+}
+
+// ── CREDIT NOTES (refunds) ──────────────────────────────────────────────────
+// A refund against an invoice KPRA already accepted needs its own credit note.
+// `credit_note_no` is required and must be unique per POS: it is derived from
+// the Refund record's id, so a retried credit note for the same refund reuses
+// the same number instead of creating a second one.
+//
+// Never throws and never blocks the refund: the outcome is logged (key masked)
+// and returned for the caller to surface.
+export async function reportCreditNoteToKpra(base44: any, order: any, refund: any) {
+  const invoiceNo = String(order?.id || '').trim();
+  const creditNoteNo = `CN-${String(refund?.id || '').trim()}`;
+  if (!invoiceNo || !refund?.id) return { ok: false, reason: 'missing_refund' };
+
+  const creds = (await base44.asServiceRole.entities.VendorPaymentCredentials.filter({ vendor_id: order.vendor_id }))[0];
+  if (!creds?.kpra_enabled) return { ok: false, reason: 'kpra_disabled' };
+  if (!creds?.kpra_pos_id || !creds?.kpra_key) return { ok: false, reason: 'missing_credentials' };
+
+  const rate = kpraRate(order.payment_method);
+  const tip = money(refund.tip_refund);
+  const total = Math.max(0, money(money(refund.amount) - tip));
+  const taxAmount = Math.min(total, Math.max(0, money(refund.tax_refund ?? money(total * (rate / (100 + rate))))));
+  const amount = Math.max(0, money(total - taxAmount));
+
+  const ntn = String(creds.kpra_ntn || '').trim();
+  const payload: Record<string, any> = {
+    ...(ntn ? { ntn } : {}),
+    pos_id: String(creds.kpra_pos_id).trim(),
+    key: String(creds.kpra_key),
+    invoice_no: invoiceNo,
+    credit_note_no: creditNoteNo,
+    note_type: 'refund',
+    reason: String(refund.reason || 'refund'),
+    amount,
+    tax_rate: rate,
+    tax_amount: taxAmount,
+    total_amount: total,
+    note_date: pkDateTime(new Date()),
+  };
+
+  const secrets = [String(creds.kpra_key || '')].filter(Boolean);
+  console.log(`[KPRA] credit note ${creditNoteNo} for invoice ${invoiceNo} (pos_id ${payload.pos_id}, key ${maskValue(creds.kpra_key)})`);
+  console.log('[KPRA] credit note request', redactText(JSON.stringify({ ...payload, key: '••••' }), secrets));
+
+  const attempt = await postKpra(KPRA_CREDIT_NOTE_ENDPOINT, payload, secrets);
+  const ok = (attempt.status >= 200 && attempt.status < 300) || attempt.status === 201;
+  if (!ok) {
+    const errors = kpraErrors(attempt.data, attempt.status, secrets);
+    console.error('[KPRA] credit note failed:', JSON.stringify({ status: attempt.status, errors }));
+    return { ok: false, credit_note_no: creditNoteNo, http_status: attempt.status, errors };
+  }
+  return { ok: true, credit_note_no: creditNoteNo, http_status: attempt.status, response: redactDeep(attempt.data, secrets) };
 }
 
 // ── CONNECTION TEST ─────────────────────────────────────────────────────────
