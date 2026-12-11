@@ -30,9 +30,20 @@ export default async function (req: Request) {
     if (body.payfast_secured_key) update.payfast_secured_key = String(body.payfast_secured_key).trim();
     if (body.payfast_merchant_name) update.payfast_merchant_name = String(body.payfast_merchant_name).trim();
 
+    // FBR Digital Invoicing — tax reporting credentials. The two bearer tokens are
+    // secrets (written only when a new one is typed); the registration details are
+    // private vendor data written whenever supplied, so clearing a field sticks.
+    if (typeof body.fbr_enabled === 'boolean') update.fbr_enabled = body.fbr_enabled;
+    if (body.fbr_mode === 'sandbox' || body.fbr_mode === 'production') update.fbr_mode = body.fbr_mode;
+    for (const key of ['fbr_seller_ntncnic', 'fbr_seller_strn', 'fbr_seller_business_name', 'fbr_seller_province', 'fbr_seller_address', 'fbr_pos_id', 'fbr_default_scenario_id']) {
+      if (body[key] !== undefined) update[key] = String(body[key] || '').trim();
+    }
+    if (body.fbr_token_sandbox) update.fbr_token_sandbox = String(body.fbr_token_sandbox).trim();
+    if (body.fbr_token_production) update.fbr_token_production = String(body.fbr_token_production).trim();
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
-        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key'].includes(f)) {
+        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production'].includes(f)) {
           update[f] = '';
         }
       }
@@ -59,6 +70,17 @@ export default async function (req: Request) {
       payfast_merchant_id_masked: mask(record?.payfast_merchant_id),
       payfast_secured_key_configured: !!record?.payfast_secured_key,
       payfast_merchant_name: record?.payfast_merchant_name || '',
+      fbr_enabled: !!record?.fbr_enabled,
+      fbr_mode: record?.fbr_mode || 'sandbox',
+      fbr_seller_ntncnic: record?.fbr_seller_ntncnic || '',
+      fbr_seller_strn: record?.fbr_seller_strn || '',
+      fbr_seller_business_name: record?.fbr_seller_business_name || '',
+      fbr_seller_province: record?.fbr_seller_province || '',
+      fbr_seller_address: record?.fbr_seller_address || '',
+      fbr_pos_id: record?.fbr_pos_id || '',
+      fbr_default_scenario_id: record?.fbr_default_scenario_id || '',
+      fbr_token_sandbox_configured: !!record?.fbr_token_sandbox,
+      fbr_token_production_configured: !!record?.fbr_token_production,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });

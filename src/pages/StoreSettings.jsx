@@ -15,6 +15,7 @@ import OperatingHoursSection from '@/components/settings/OperatingHoursSection';
 import LocationDeliverySection from '@/components/settings/LocationDeliverySection';
 import FeesTaxesSection from '@/components/settings/FeesTaxesSection';
 import PaymentMethodsSection from '@/components/settings/PaymentMethodsSection';
+import FbrCard from '@/components/settings/FbrCard';
 import FeaturesSection from '@/components/settings/FeaturesSection';
 import { DAYS } from '@/lib/storeSettingsConstants';
 import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
@@ -92,6 +93,21 @@ export default function StoreSettings() {
         merchant_id: '',
         pickup_address: ''
       }
+    },
+    // FBR Digital Invoicing (tax reporting) — saved to the private credentials
+    // entity; only `enabled` is mirrored to PublicVendorProfile.fbr.
+    fbr: {
+      enabled: false,
+      mode: '',
+      seller_ntncnic: '',
+      seller_strn: '',
+      seller_business_name: '',
+      seller_province: '',
+      seller_address: '',
+      pos_id: '',
+      default_scenario_id: '',
+      token_sandbox: '',
+      token_production: ''
     }
   });
 
@@ -167,6 +183,25 @@ export default function StoreSettings() {
       .then(r => { if (r.data) setCredMask(r.data); })
       .catch(() => {});
   }, [currentUser, isUnclaimedListing]);
+
+  // FBR registration details live in the private credentials entity: fill the form
+  // once they load. Tokens are never pre-filled — the card shows "•••• saved".
+  useEffect(() => {
+    if (!credMask?.fbr_mode) return;
+    setFormData(prev => ({
+      ...prev,
+      fbr: {
+        ...prev.fbr,
+        seller_ntncnic: prev.fbr?.seller_ntncnic || credMask.fbr_seller_ntncnic || '',
+        seller_strn: prev.fbr?.seller_strn || credMask.fbr_seller_strn || '',
+        seller_business_name: prev.fbr?.seller_business_name || credMask.fbr_seller_business_name || '',
+        seller_province: prev.fbr?.seller_province || credMask.fbr_seller_province || '',
+        seller_address: prev.fbr?.seller_address || credMask.fbr_seller_address || '',
+        pos_id: prev.fbr?.pos_id || credMask.fbr_pos_id || '',
+        default_scenario_id: prev.fbr?.default_scenario_id || credMask.fbr_default_scenario_id || ''
+      }
+    }));
+  }, [credMask, currentUser]);
 
   useEffect(() => {
     if (isLoadingUser) return;
@@ -255,6 +290,19 @@ export default function StoreSettings() {
           merchant_id: '',
           pickup_address: ''
         }
+      },
+      fbr: {
+        enabled: currentUser.fbr?.enabled === true,
+        mode: '',
+        seller_ntncnic: '',
+        seller_strn: '',
+        seller_business_name: '',
+        seller_province: '',
+        seller_address: '',
+        pos_id: '',
+        default_scenario_id: '',
+        token_sandbox: '',
+        token_production: ''
       }
     });
   }, [currentUser, isLoadingUser]);
@@ -283,6 +331,30 @@ export default function StoreSettings() {
         data.vendor_payment_methods.payfast = { enabled: pfEnabled };
       }
 
+      // FBR Digital Invoicing is TAX REPORTING, not a payment method: the
+      // registration details and bearer tokens go only to VendorPaymentCredentials,
+      // and only the enable flag is mirrored to PublicVendorProfile.fbr.
+      const fbr = data.fbr || {};
+      delete data.fbr; // never written to the User record
+      const fbrEnabled = fbr.enabled === true;
+      const fbrMode = fbr.mode || credMask.fbr_mode || 'sandbox';
+      const fbrPayload = {
+        fbr_enabled: fbrEnabled,
+        fbr_mode: fbrMode,
+        fbr_seller_ntncnic: fbr.seller_ntncnic || '',
+        fbr_seller_strn: fbr.seller_strn || '',
+        fbr_seller_business_name: fbr.seller_business_name || '',
+        fbr_seller_province: fbr.seller_province || '',
+        fbr_seller_address: fbr.seller_address || '',
+        fbr_pos_id: fbr.pos_id || '',
+        fbr_default_scenario_id: fbr.default_scenario_id || '',
+        fbr_token_sandbox: fbr.token_sandbox || '',
+        fbr_token_production: fbr.token_production || ''
+      };
+      const fbrTouched = fbrEnabled !== (credMask.fbr_enabled === true)
+        || fbrMode !== (credMask.fbr_mode || 'sandbox')
+        || Object.values(fbrPayload).some(v => typeof v === 'string' && v.trim() !== '');
+
       // Save to User entity — only when editing your own account.
       // When an admin is viewing another vendor (claimed or unclaimed listing),
       // we must NOT call updateMe (that would overwrite the admin's own account).
@@ -300,7 +372,7 @@ export default function StoreSettings() {
 
       // Persist any newly-entered payment secrets to the restricted
       // credentials entity.
-      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode);
+      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched);
       if (!isUnclaimedListing && hasCredentialUpdate) {
         try {
           const credRes = await base44.functions.invoke('saveVendorCredentials', {
@@ -312,6 +384,7 @@ export default function StoreSettings() {
             payfast_merchant_id: pfMerchantId,
             payfast_secured_key: pfSecuredKey,
             payfast_merchant_name: pfMerchantName,
+            ...fbrPayload,
           });
           if (credRes.data) setCredMask(credRes.data);
         } catch (e) { console.error('Credential save failed', e); }
@@ -363,6 +436,7 @@ export default function StoreSettings() {
           vendor_other_fees: data.vendor_other_fees,
           vendor_banners: currentUser.vendor_banners || [],
           vendor_payment_methods: sanitizePaymentMethods(data.vendor_payment_methods),
+          fbr: { enabled: fbrEnabled },
           design_config: currentUser.design_config || {},
           pwa_config: currentUser.pwa_config || {}
         };
@@ -530,6 +604,13 @@ export default function StoreSettings() {
     return () => clearTimeout(handle);
   }, [formData.vendor_location?.address]);
 
+  const updateFbr = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      fbr: { ...prev.fbr, [field]: value }
+    }));
+  };
+
   const updatePaymentMethod = (method, field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -623,7 +704,12 @@ export default function StoreSettings() {
           </TabsContent>
 
           <TabsContent value="payments">
-            <PaymentMethodsSection formData={formData} updatePaymentMethod={updatePaymentMethod} gatewayAvailable={gatewayAvailable} gatewayImplemented={gatewayImplemented} credMask={credMask} squareConn={squareConn} />
+            <div className="space-y-6">
+              <PaymentMethodsSection formData={formData} updatePaymentMethod={updatePaymentMethod} gatewayAvailable={gatewayAvailable} gatewayImplemented={gatewayImplemented} credMask={credMask} squareConn={squareConn} />
+              {/* FBR Digital Invoicing — tax reporting, deliberately separate from
+                  the payment methods above (it never affects how customers pay). */}
+              <FbrCard fbr={formData.fbr} updateFbr={updateFbr} credMask={credMask} />
+            </div>
           </TabsContent>
 
           <TabsContent value="features">

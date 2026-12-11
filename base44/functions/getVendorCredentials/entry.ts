@@ -31,6 +31,20 @@ export default async function (req: Request) {
       payfast_merchant_id_masked: mask(c.payfast_merchant_id),
       payfast_secured_key_configured: !!c.payfast_secured_key,
       payfast_merchant_name: c.payfast_merchant_name || '',
+      // FBR Digital Invoicing: the registration details come back so the settings
+      // form can be pre-filled; the bearer tokens are never returned — only
+      // whether one is saved (the screen shows "•••• saved").
+      fbr_enabled: !!c.fbr_enabled,
+      fbr_mode: c.fbr_mode || 'sandbox',
+      fbr_seller_ntncnic: c.fbr_seller_ntncnic || '',
+      fbr_seller_strn: c.fbr_seller_strn || '',
+      fbr_seller_business_name: c.fbr_seller_business_name || '',
+      fbr_seller_province: c.fbr_seller_province || '',
+      fbr_seller_address: c.fbr_seller_address || '',
+      fbr_pos_id: c.fbr_pos_id || '',
+      fbr_default_scenario_id: c.fbr_default_scenario_id || '',
+      fbr_token_sandbox_configured: !!c.fbr_token_sandbox,
+      fbr_token_production_configured: !!c.fbr_token_production,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });
