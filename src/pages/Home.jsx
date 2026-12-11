@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createPageUrl } from '@/utils';
 import {
   Store, Users, Shield, CheckCircle, ArrowRight,
-  Zap, Clock, Package, Headphones, TrendingUp, Phone, MapPin,
+  Zap, Clock, Package, Headphones, TrendingUp,
   Layout, Boxes, Megaphone, Wallet, Settings, BookOpen, HelpCircle, Mail,
   MessageCircle, Star, DollarSign } from
 'lucide-react';
@@ -13,7 +13,8 @@ import CountdownTimer from '../components/home/CountdownTimer';
 import IntegrationMarquee from '@/components/landing/IntegrationMarquee';
 import FeatureHighlights from '@/components/home/FeatureHighlights';
 import CommissionCalculator from '@/components/home/CommissionCalculator';
-import EditorialNav from '@/components/home/EditorialNav';
+import LandingHeader from '@/components/home/LandingHeader';
+import LandingFooter from '@/components/home/LandingFooter';
 import EditorialHero from '@/components/home/EditorialHero';
 import EditorialPricing from '@/components/home/EditorialPricing';
 import FaqAccordion from '@/components/home/FaqAccordion';
@@ -56,7 +57,6 @@ const ALT_LINK = { color: '#2E6BE6', textDecoration: 'underline' };
 export default function Home() {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [billingCycle, setBillingCycle] = useState('yearly');
 
   const navigate = useNavigate();
@@ -130,10 +130,8 @@ export default function Home() {
 
   return (
     <div className="ed">
-      <EditorialNav
+      <LandingHeader
         user={user}
-        open={mobileMenuOpen}
-        onToggle={() => setMobileMenuOpen(!mobileMenuOpen)}
         onDashboard={() => navigate(createPageUrl('VendorDashboard'))}
         onSignIn={() => base44.auth.redirectToLogin()}
         onGetStarted={handleGetStarted} />
@@ -452,91 +450,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="ftr">
-        <div className="cols">
-          <div>
-            <Link to={createPageUrl('Home')}>
-              <div className="logo">
-                <img
-                  src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png"
-                  alt="OrderFlow logo — restaurant ordering platform" />
-              </div>
-            </Link>
-            <p style={{ fontSize: 11, color: '#5B6675', marginBottom: 6 }}>OrderFlow is at orderz.online</p>
-            <p className="desc">{platformSettings?.footer_description || 'Empowering restaurants with powerful digital ordering solutions.'}</p>
-            {platformSettings?.footer_address &&
-            <p className="desc" style={{ marginTop: 10, display: 'flex', gap: 6 }}>
-                <MapPin className="w-4 h-4 mt-0.5" />
-                {platformSettings.footer_address}
-              </p>
-            }
-          </div>
-          <div>
-            <h4>Quick Links</h4>
-            <div className="lk">
-              <Link to="/Features">Features</Link>
-              <Link to="/About">About</Link>
-              <Link to="/Pricing">Pricing</Link>
-              <Link to="/FAQ">FAQ</Link>
-              <Link to={createPageUrl('SupportCenter')}>Support Center</Link>
-            </div>
-          </div>
-          <div>
-            <h4>Case Studies</h4>
-            <div className="lk">
-              <Link to={createPageUrl('CaseStudyRestaurant')}>Restaurant</Link>
-              <Link to={createPageUrl('CaseStudyCafe')}>Cafe</Link>
-              <Link to={createPageUrl('CaseStudyHomeChef')}>Home Chef</Link>
-              <Link to={createPageUrl('CaseStudyFoodTruck')}>Food Truck</Link>
-            </div>
-          </div>
-          <div>
-            <h4>Comparisons</h4>
-            <div className="lk">
-              <Link to="/compare/orderflow-vs-better-resto">OrderFlow vs Better Resto</Link>
-              <Link to="/compare/orderflow-vs-eatapp">OrderFlow vs Eatapp</Link>
-              <Link to="/compare/orderflow-vs-sociavore">OrderFlow vs Sociavore</Link>
-              <Link to="/compare/orderflow-vs-ordrz-pk">OrderFlow vs Ordrz.pk</Link>
-              <Link to="/compare/orderflow-vs-onlineorder-pk">OrderFlow vs onlineorder.pk</Link>
-              <Link to="/compare/orderflow-vs-restolab">OrderFlow vs Restolab</Link>
-              <Link to="/compare/orderflow-vs-owner">OrderFlow vs Owner</Link>
-              <Link to="/compare/orderflow-vs-olo">OrderFlow vs Olo.com</Link>
-              <Link to="/compare/orderflow-vs-menufly">OrderFlow vs Menufly</Link>
-              <Link to="/compare/orderflow-vs-square">OrderFlow vs Square</Link>
-            </div>
-          </div>
-          <div>
-            <h4>Legal</h4>
-            <div className="lk">
-              <Link to={createPageUrl('TermsAndConditions')}>Terms &amp; Conditions</Link>
-              <Link to={createPageUrl('PrivacyPolicy')}>Privacy Policy</Link>
-              <Link to={createPageUrl('AccountDeletion')}>Account Deletion</Link>
-              <Link to={createPageUrl('PCICompliance')}>PCI Compliance</Link>
-            </div>
-          </div>
-          <div>
-            <h4>{platformSettings?.contact_title || 'Contact'}</h4>
-            <div className="lk">
-              {platformSettings?.footer_phone &&
-              <a href={`tel:${platformSettings.footer_phone}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Phone className="w-4 h-4" />
-                  {platformSettings.footer_phone}
-                </a>
-              }
-              {platformSettings?.whatsapp_support_number &&
-              <a href={`https://wa.me/${platformSettings.whatsapp_support_number}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <MessageCircle className="w-4 h-4" />
-                  WhatsApp
-                </a>
-              }
-            </div>
-          </div>
-        </div>
-        <div className="copy">
-          <p>© 2025 OrderFlow. All rights reserved.</p>
-        </div>
-      </footer>
+      <LandingFooter platformSettings={platformSettings} />
 
       {/* Floating Support Assistant Button */}
       <Link to="/SupportAssistant" className="fab">
