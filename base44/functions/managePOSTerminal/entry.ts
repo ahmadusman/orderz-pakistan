@@ -6,6 +6,7 @@ import { claimPosRedemption } from '../../shared/posLoyalty.ts';
 import { taxAmountFor } from '../../shared/taxCalc.ts';
 import { generateToken } from '../../shared/orderToken.ts';
 import { clearNeedsBillOnPayment } from '../../shared/clearNeedsBillOnPayment.ts';
+import { occupyTableForOrder, releaseTableWhenOrderDone, isOrderDoneStatus } from '../../shared/tableOccupancy.ts';
 import { creditOrderPoints } from '../../shared/loyaltyEngine.ts';
 import { validateGiftCardForSale, redeemGiftCardForSale } from '../../shared/posGiftCard.ts';
 import {
@@ -832,6 +833,11 @@ Deno.serve(async (req) => {
       if (failedGate) return Response.json({ error: failedGate.error }, { status: 409 });
 
       await base44.asServiceRole.entities.Order.update(order_id, { status });
+      // Completing a dine-in order frees its table (done → available), unless
+      // another party is still on it.
+      if (isOrderDoneStatus(status) && order.table_id) {
+        await releaseTableWhenOrderDone(base44, terminal.vendor_id, order.table_id, order.id);
+      }
       return Response.json({ success: true });
     }
 
@@ -1492,6 +1498,14 @@ Deno.serve(async (req) => {
       // survive until the bill is settled from Table Checks.
       if (!appendCheck)
         await clearNeedsBillOnPayment(base44, terminal.vendor_id, order_data.table_id, order.id);
+
+      // ── Seat the table ──
+      // A dine-in sale rung up against a table occupies it for the life of the
+      // order (freed when the order is completed). A round appended to an open
+      // check changes nothing — that table is already seated.
+      if (!appendCheck && order_data.table_id) {
+        await occupyTableForOrder(base44, terminal.vendor_id, order_data.table_id, order.id);
+      }
 
       // ── Append-only audit trail for price overrides ──
       // One POSPriceOverride record per overridden line (the report source) +

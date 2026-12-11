@@ -6,6 +6,7 @@ import { customerCancelFailedGate } from '../../shared/customerCancelGate.ts';
 import { switchPaymentMethodGate } from '../../shared/switchPaymentGate.ts';
 import { manualVerificationWorkGate } from '../../shared/manualPayments.ts';
 import { clawbackOrderPoints } from '../../shared/loyaltyClawback.ts';
+import { releaseTableWhenOrderDone, isOrderDoneStatus } from '../../shared/tableOccupancy.ts';
 
 // The ONE gated entry for order status changes. Every writer that can move an
 // order to a gated status (out_for_delivery / delivered) routes through
@@ -142,6 +143,12 @@ async function setStatus(base44: any, user: any, body: any) {
     };
   }
   const updated = await base44.entities.Order.update(order.id, { status, ...(cancellation ? { cancellation } : {}) });
+
+  // A completed dine-in order frees its table (done → available), unless
+  // another party is still seated on it. Best-effort: never blocks the status.
+  if (isOrderDoneStatus(status) && order.table_id) {
+    await releaseTableWhenOrderDone(base44, order.vendor_id, order.table_id, order.id);
+  }
 
   // Loyalty: a cancelled order gives back exactly the points it moved (earned
   // points off the wallet, points it spent back on). Idempotent and
