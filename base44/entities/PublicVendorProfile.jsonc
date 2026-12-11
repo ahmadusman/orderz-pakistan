@@ -1424,6 +1424,16 @@
       "default": false,
       "description": "Automatically push menu to FoodHub on item price/availability change. The FoodHub API key itself lives in VendorPaymentCredentials."
     },
+    "fbr": {
+      "type": "object",
+      "description": "FBR Digital Invoicing DISPLAY flag only: whether this store reports POS sales to FBR in real time. Public-safe \u2014 no tokens, NTN/STRN or other credentials here; those live in VendorPaymentCredentials, server-side only.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "description": {
       "type": "string",
       "maxLength": 1000,

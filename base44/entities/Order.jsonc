@@ -590,6 +590,44 @@
           }
         }
       }
+    },
+    "fbr_status": {
+      "type": "string",
+      "enum": [
+        "not_sent",
+        "reported",
+        "failed",
+        "queued"
+      ],
+      "default": "not_sent",
+      "enumColors": [
+        "gray",
+        "green",
+        "red",
+        "yellow"
+      ],
+      "description": "FBR Digital Invoicing state of this order: not_sent (nothing attempted), reported (FBR returned an invoice number), failed (FBR rejected it), queued (waiting to be retried, e.g. while offline). Written by the server-side FBR reporting path only."
+    },
+    "fbr_invoice_number": {
+      "type": "string",
+      "description": "IRN (invoice reference number) returned by FBR once the sale was accepted."
+    },
+    "fbr_qr_payload": {
+      "type": "string",
+      "description": "The exact string the invoice QR encodes, as returned by FBR."
+    },
+    "fbr_provisional_ref": {
+      "type": "string",
+      "description": "Local provisional reference used when the sale is recorded offline and reported to FBR later."
+    },
+    "fbr_reported_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When FBR accepted this order's invoice."
+    },
+    "fbr_response": {
+      "type": "object",
+      "description": "Full FBR response payload for this order, kept for audit and dispute."
     }
   },
   "required": [
