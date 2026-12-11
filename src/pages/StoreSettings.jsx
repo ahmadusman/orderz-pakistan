@@ -19,6 +19,7 @@ import FbrCard from '@/components/settings/FbrCard';
 import TaxAuthorityCard from '@/components/settings/TaxAuthorityCard';
 import PraCard from '@/components/settings/PraCard';
 import SrbCard from '@/components/settings/SrbCard';
+import KpraCard from '@/components/settings/KpraCard';
 import FeaturesSection from '@/components/settings/FeaturesSection';
 import { DAYS } from '@/lib/storeSettingsConstants';
 import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
@@ -142,6 +143,15 @@ export default function StoreSettings() {
       ntn: '',
       business_name: '',
       rate_override: 'digital_8'
+    },
+    // KPRA (Khyber Pakhtunkhwa Revenue Authority, RIMS) — credentials entity
+    // only; only `enabled` is mirrored to PublicVendorProfile.kpra. The key is a
+    // secret and is never pre-filled.
+    kpra: {
+      enabled: false,
+      ntn: '',
+      pos_id: '',
+      key: ''
     }
   });
 
@@ -284,6 +294,21 @@ export default function StoreSettings() {
         ntn: prev.srb?.ntn || credMask.srb_ntn || '',
         business_name: prev.srb?.business_name || credMask.srb_business_name || '',
         rate_override: prev.srb?.rate_override || credMask.srb_rate_override || 'digital_8'
+      }
+    }));
+  }, [credMask, currentUser]);
+
+  // KPRA credentials live in the private credentials entity. The key is never
+  // pre-filled — the card shows "•••• saved".
+  useEffect(() => {
+    if (!credMask || credMask.kpra_enabled === undefined) return;
+    setFormData(prev => ({
+      ...prev,
+      kpra: {
+        enabled: credMask.kpra_enabled === true,
+        ntn: prev.kpra?.ntn || credMask.kpra_ntn || '',
+        pos_id: prev.kpra?.pos_id || credMask.kpra_pos_id || '',
+        key: ''
       }
     }));
   }, [credMask, currentUser]);
@@ -491,6 +516,20 @@ export default function StoreSettings() {
         || srbRateOverride !== (credMask.srb_rate_override || 'digital_8')
         || Object.values(srbPayload).some(v => typeof v === 'string' && v.trim() !== '');
 
+      // KPRA (Khyber Pakhtunkhwa Revenue Authority) — credentials entity only;
+      // only `enabled` is mirrored.
+      const kpra = data.kpra || {};
+      delete data.kpra;
+      const kpraEnabled = kpra.enabled === true;
+      const kpraPayload = {
+        kpra_enabled: kpraEnabled,
+        kpra_ntn: kpra.ntn || '',
+        kpra_pos_id: kpra.pos_id || '',
+        kpra_key: kpra.key || ''
+      };
+      const kpraTouched = kpraEnabled !== (credMask.kpra_enabled === true)
+        || Object.values(kpraPayload).some(v => typeof v === 'string' && v.trim() !== '');
+
       const scenarioIds = (list) => (Array.isArray(list) ? list : []).map(s => String(s?.scenario_id || ''));
       const fbrTouched = fbrEnabled !== (credMask.fbr_enabled === true)
         || fbrMode !== (credMask.fbr_mode || 'sandbox')
@@ -514,7 +553,7 @@ export default function StoreSettings() {
 
       // Persist any newly-entered payment secrets to the restricted
       // credentials entity.
-      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched || praTouched || srbTouched;
+      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched || praTouched || srbTouched || kpraTouched;
       if (!isUnclaimedListing && hasCredentialUpdate) {
         try {
           const credRes = await base44.functions.invoke('saveVendorCredentials', {
@@ -531,6 +570,7 @@ export default function StoreSettings() {
             tax_authority: taxAuthority,
             ...praPayload,
             ...srbPayload,
+            ...kpraPayload,
           });
           if (credRes.data) setCredMask(credRes.data);
         } catch (e) { console.error('Credential save failed', e); }
@@ -587,6 +627,7 @@ export default function StoreSettings() {
           // The rate election is public-safe and is what the customer's bill
           // reads to show the same rate the order is charged at.
           srb: { enabled: srbEnabled, rate_override: srbRateOverride },
+          kpra: { enabled: kpraEnabled },
           design_config: currentUser.design_config || {},
           pwa_config: currentUser.pwa_config || {}
         };
@@ -782,6 +823,13 @@ export default function StoreSettings() {
     }));
   };
 
+  const updateKpra = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      kpra: { ...prev.kpra, [field]: value }
+    }));
+  };
+
   const updatePaymentMethod = (method, field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -889,6 +937,7 @@ export default function StoreSettings() {
 
               {/* SRB (Sindh Revenue Board cloud POS) — tax reporting for Sindh, separate from FBR/PRA. */}
               <SrbCard srb={formData.srb} updateSrb={updateSrb} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
+              <KpraCard kpra={formData.kpra} updateKpra={updateKpra} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
             </div>
           </TabsContent>
 

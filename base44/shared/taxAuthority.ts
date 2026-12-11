@@ -21,6 +21,7 @@
 import { reportOrderToFbr } from './fbrReporting.ts';
 import { reportOrderToPra } from './praReporting.ts';
 import { reportOrderToSrb } from './srbReporting.ts';
+import { reportOrderToKpra } from './kpraReporting.ts';
 
 export const PROVINCES = ['Punjab', 'Sindh', 'KP', 'Balochistan', 'ICT_Islamabad'] as const;
 export type Province = (typeof PROVINCES)[number];
@@ -52,7 +53,10 @@ export const TAX_AUTHORITIES: Record<TaxAuthorityId, TaxAuthority> = {
   // permission to charge 15% on digital overrides the digital rate through
   // srb_rate_override (see resolveTaxRate).
   srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: 8, cash_rate: 15 },
-  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: null, cash_rate: null },
+  // Khyber Pakhtunkhwa: a restaurant reporting through RIMS gets the reduced 5%
+  // rate on digital payments; cash stays on KPRA's standard 15%. Change the two
+  // numbers here and checkout, the KPRA invoice and the settings preview follow.
+  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 15 },
   bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
 };
@@ -152,6 +156,7 @@ export const TAX_DRIVERS: Record<string, { id: string; report: (base44: any, ord
   fbr: { id: 'reportInvoiceToFBR', report: reportOrderToFbr },
   pra: { id: 'reportInvoiceToPRA', report: reportOrderToPra },
   srb: { id: 'reportInvoiceToSRB', report: reportOrderToSrb },
+  kpra: { id: 'reportInvoiceToKPRA', report: reportOrderToKpra },
 };
 
 export const AUTHORITY_DRIVER_READY = Object.keys(TAX_DRIVERS);

@@ -1,0 +1,39 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { probeKpraConnection } from '../../shared/kpraReporting.ts';
+
+// KPRA CONNECTION TEST — answers the vendor's question: does KPRA accept the
+// POS ID and key I saved?
+//
+// KPRA has no validate call and no sandbox, so a complete invoice would record a
+// real sale. The probe posts the credentials without the required invoice
+// fields: KPRA checks the credentials first, so a rejection of the BODY means
+// the credentials themselves passed. The key lives in the restricted
+// VendorPaymentCredentials entity and never leaves this function — the response
+// carries only the outcome.
+export default async function (req: Request) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e: any) => (e?.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const targetId = (user.role === 'admin' && body?.target_vendor_id) ? body.target_vendor_id : user.id;
+
+    const creds = (await base44.asServiceRole.entities.VendorPaymentCredentials.filter({ vendor_id: targetId }))[0];
+
+    const probe = await probeKpraConnection(creds || {});
+
+    return Response.json({
+      ok: probe.ok,
+      http_status: probe.http_status ?? null,
+      pos_id: probe.pos_id || '',
+      reason: probe.reason || '',
+      errors: probe.errors || [],
+      token_verified: probe.ok,
+      checked_at: new Date().toISOString(),
+      message: probe.message,
+    });
+  } catch (error: any) {
+    return Response.json({ error: error?.message || 'Internal error' }, { status: 500 });
+  }
+}

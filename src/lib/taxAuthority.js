@@ -18,7 +18,9 @@ export const TAX_AUTHORITIES = {
   fbr: { id: 'fbr', label: 'FBR — Federal Board of Revenue', short: 'FBR', digital_rate: null, cash_rate: null },
   pra: { id: 'pra', label: 'PRA — Punjab Revenue Authority', short: 'PRA', digital_rate: 8, cash_rate: 16 },
   srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: 8, cash_rate: 15 },
-  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: null, cash_rate: null },
+  // KP: RIMS-reporting restaurants charge the reduced 5% on digital payments;
+  // cash stays on the standard 15%. Mirrors base44/shared/taxAuthority.ts.
+  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 15 },
   bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
 };
@@ -26,7 +28,7 @@ export const TAX_AUTHORITIES = {
 export const AUTHORITY_OPTIONS = Object.values(TAX_AUTHORITIES);
 
 // Authorities whose invoicing driver exists today.
-export const AUTHORITY_DRIVER_READY = ['fbr', 'pra', 'srb'];
+export const AUTHORITY_DRIVER_READY = ['fbr', 'pra', 'srb', 'kpra'];
 
 // Payment methods that count as CASH for tax purposes — everything else (card,
 // wallet, QR, Raast, PayFast, bank transfer) is digital. Mirrors the server.
@@ -60,6 +62,7 @@ export function vendorAuthority(profile) {
   if (explicit !== 'none') return explicit;
   if (profile?.pra?.enabled) return 'pra';
   if (profile?.srb?.enabled) return 'srb';
+  if (profile?.kpra?.enabled) return 'kpra';
   if (profile?.fbr?.enabled) return 'fbr';
   return 'none';
 }

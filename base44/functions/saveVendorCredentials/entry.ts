@@ -99,9 +99,18 @@ export default async function (req: Request) {
     if (body.srb_pos_user) update.srb_pos_user = String(body.srb_pos_user).trim();
     if (body.srb_pos_pass) update.srb_pos_pass = String(body.srb_pos_pass).trim();
 
+    // KPRA (Khyber Pakhtunkhwa Revenue Authority, RIMS) — the NTN and POS ID are
+    // private vendor data written whenever supplied (so clearing a field sticks);
+    // the key is a secret written only when a new one is typed.
+    if (typeof body.kpra_enabled === 'boolean') update.kpra_enabled = body.kpra_enabled;
+    for (const key of ['kpra_ntn', 'kpra_pos_id']) {
+      if (body[key] !== undefined) update[key] = String(body[key] || '').trim();
+    }
+    if (body.kpra_key) update.kpra_key = String(body.kpra_key).trim();
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
-        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production', 'pra_access_token', 'srb_pos_user', 'srb_pos_pass'].includes(f)) {
+        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production', 'pra_access_token', 'srb_pos_user', 'srb_pos_pass', 'kpra_key'].includes(f)) {
           update[f] = '';
         }
       }

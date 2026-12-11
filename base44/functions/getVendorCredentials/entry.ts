@@ -70,6 +70,13 @@ export default async function (req: Request) {
       srb_rate_override: c.srb_rate_override || 'digital_8',
       srb_pos_user_configured: !!c.srb_pos_user,
       srb_pos_pass_configured: !!c.srb_pos_pass,
+      // KPRA (Khyber Pakhtunkhwa Revenue Authority, RIMS): the NTN and POS ID come
+      // back so the form can be pre-filled; the key is never returned — only
+      // whether one is saved (the screen shows "•••• saved").
+      kpra_enabled: !!c.kpra_enabled,
+      kpra_ntn: c.kpra_ntn || '',
+      kpra_pos_id: c.kpra_pos_id || '',
+      kpra_key_configured: !!c.kpra_key,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });

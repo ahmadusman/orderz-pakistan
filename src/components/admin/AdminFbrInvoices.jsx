@@ -33,11 +33,12 @@ const AUTHORITY_OPTIONS = [
   { value: 'fbr', label: 'FBR' },
   { value: 'pra', label: 'PRA' },
   { value: 'srb', label: 'SRB' },
+  { value: 'kpra', label: 'KPRA' },
 ];
 
 // Authorities whose record lives in the generic tax_* fields (everything except
 // FBR, which keeps its own fbr_* fields).
-const PROVINCIAL = new Set(['pra', 'srb']);
+const PROVINCIAL = new Set(['pra', 'srb', 'kpra']);
 
 const STATUS_CLASS = {
   failed: 'bg-red-100 text-red-700 border-red-200',
@@ -50,9 +51,10 @@ const AUTHORITY_CLASS = {
   fbr: 'bg-slate-100 text-slate-700 border-slate-200',
   pra: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   srb: 'bg-sky-100 text-sky-800 border-sky-200',
+  kpra: 'bg-violet-100 text-violet-800 border-violet-200',
 };
 
-const AUTHORITY_LABEL = { fbr: 'FBR', pra: 'PRA', srb: 'SRB' };
+const AUTHORITY_LABEL = { fbr: 'FBR', pra: 'PRA', srb: 'SRB', kpra: 'KPRA' };
 
 const statusLabel = (s) => ({ failed: 'Failed', queued: 'Queued', reported: 'Reported', not_sent: 'Not sent' }[s] || s || 'Not sent');
 
@@ -96,6 +98,7 @@ function buildQuery(status, authority) {
         { fbr_status: st },
         { tax_authority_used: 'pra', tax_status: st },
         { tax_authority_used: 'srb', tax_status: st },
+        { tax_authority_used: 'kpra', tax_status: st },
       ],
     }
     : {};
@@ -180,7 +183,7 @@ export default function AdminFbrInvoices() {
       if (data.status === 'reported') toast.success(`${AUTHORITY_LABEL[data.authority] || label} invoice ${data.invoice_number || ''} issued.`);
       else if (data.status === 'queued') toast.error(`${AUTHORITY_LABEL[data.authority] || label} is unreachable — the sale stays queued and will be retried.`);
       else if (data.status === 'failed') toast.error(`${AUTHORITY_LABEL[data.authority] || label} rejected it: ${(data.errors || []).join(' · ') || 'see the stored response'}`);
-      else if (['fbr_disabled', 'pra_disabled', 'srb_disabled'].includes(data.reason)) toast.error(`${AUTHORITY_LABEL[data.authority] || label} reporting is switched off for this store.`);
+      else if (['fbr_disabled', 'pra_disabled', 'srb_disabled', 'kpra_disabled'].includes(data.reason)) toast.error(`${AUTHORITY_LABEL[data.authority] || label} reporting is switched off for this store.`);
       else if (data.reason === 'missing_token') toast.error(`No ${AUTHORITY_LABEL[data.authority] || label} token is saved for this store.`);
       else if (data.reason === 'missing_credentials') toast.error(`This store's ${AUTHORITY_LABEL[data.authority] || label} credentials are incomplete.`);
       else if (data.reason === 'no_authority') toast.error('This store invoices under no tax authority.');

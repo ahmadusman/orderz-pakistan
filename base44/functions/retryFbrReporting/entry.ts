@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { reportOrderToFbr } from '../../shared/fbrReporting.ts';
 import { reportOrderToPra } from '../../shared/praReporting.ts';
 import { reportOrderToSrb } from '../../shared/srbReporting.ts';
+import { reportOrderToKpra } from '../../shared/kpraReporting.ts';
 
 // FISCAL INVOICE RETRY — picks up sales whose reporting did not finish
 // ("queued" while the authority was unreachable, "failed" when it rejected the
@@ -86,6 +87,7 @@ export default async function (req: Request) {
     const PROVINCIAL: Record<string, (b: any, o: any) => Promise<any>> = {
       pra: reportOrderToPra,
       srb: reportOrderToSrb,
+      kpra: reportOrderToKpra,
     };
     const provincial: Record<string, any> = {};
 

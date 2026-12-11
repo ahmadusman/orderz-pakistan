@@ -1467,6 +1467,16 @@
         }
       }
     },
+    "kpra": {
+      "type": "object",
+      "description": "KPRA (Khyber Pakhtunkhwa Revenue Authority, RIMS) DISPLAY flag only: whether this store reports sales to KPRA in real time. Public-safe \u2014 never the key, POS id or NTN; those live in VendorPaymentCredentials, server-side only.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "description": {
       "type": "string",
       "maxLength": 1000,
