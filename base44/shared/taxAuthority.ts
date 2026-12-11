@@ -19,6 +19,7 @@
 // Server-only (reads the restricted VendorPaymentCredentials entity).
 
 import { reportOrderToFbr } from './fbrReporting.ts';
+import { reportOrderToPra } from './praReporting.ts';
 
 export const PROVINCES = ['Punjab', 'Sindh', 'KP', 'Balochistan', 'ICT_Islamabad'] as const;
 export type Province = (typeof PROVINCES)[number];
@@ -137,7 +138,7 @@ export async function resolveVendorTaxRate(
 // adding its driver here; the dispatcher and every caller stay unchanged.
 export const TAX_DRIVERS: Record<string, { id: string; report: (base44: any, order: any) => Promise<any> }> = {
   fbr: { id: 'reportInvoiceToFBR', report: reportOrderToFbr },
-  // pra: { id: 'reportInvoiceToPRA', report: reportOrderToPra },
+  pra: { id: 'reportInvoiceToPRA', report: reportOrderToPra },
 };
 
 export const AUTHORITY_DRIVER_READY = Object.keys(TAX_DRIVERS);
@@ -181,6 +182,9 @@ export async function reportOrderToTaxAuthority(base44: any, order: any): Promis
       http_status: result.http_status ?? null,
       errors: Array.isArray(result.errors) ? result.errors : [],
       provisional_ref: result.provisional_ref || '',
+      // FBR keeps its raw answer in fbr_response; every other driver has no
+      // per-authority field of its own, so its raw answer is kept here.
+      ...(authority === 'fbr' ? {} : { response: result.response ?? null }),
       at: new Date().toISOString(),
     },
   };
