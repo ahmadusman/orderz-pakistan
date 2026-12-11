@@ -59,6 +59,17 @@ export default async function (req: Request) {
       pra_business_name: c.pra_business_name || '',
       pra_address: c.pra_address || '',
       pra_access_token_configured: !!c.pra_access_token,
+      // SRB (Sindh Revenue Board cloud POS): registration details come back so the
+      // form can be pre-filled; the POS username and password are never returned —
+      // only whether each is saved (the screen shows "•••• saved").
+      srb_enabled: !!c.srb_enabled,
+      srb_mode: c.srb_mode || 'sandbox',
+      srb_pos_id: c.srb_pos_id ?? '',
+      srb_ntn: c.srb_ntn || '',
+      srb_business_name: c.srb_business_name || '',
+      srb_rate_override: c.srb_rate_override || 'digital_8',
+      srb_pos_user_configured: !!c.srb_pos_user,
+      srb_pos_pass_configured: !!c.srb_pos_pass,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });

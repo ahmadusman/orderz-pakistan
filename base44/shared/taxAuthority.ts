@@ -20,6 +20,7 @@
 
 import { reportOrderToFbr } from './fbrReporting.ts';
 import { reportOrderToPra } from './praReporting.ts';
+import { reportOrderToSrb } from './srbReporting.ts';
 
 export const PROVINCES = ['Punjab', 'Sindh', 'KP', 'Balochistan', 'ICT_Islamabad'] as const;
 export type Province = (typeof PROVINCES)[number];
@@ -46,7 +47,11 @@ export type TaxAuthority = {
 export const TAX_AUTHORITIES: Record<TaxAuthorityId, TaxAuthority> = {
   fbr: { id: 'fbr', label: 'FBR — Federal Board of Revenue', short: 'FBR', digital_rate: null, cash_rate: null },
   pra: { id: 'pra', label: 'PRA — Punjab Revenue Authority', short: 'PRA', digital_rate: 8, cash_rate: 16 },
-  srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: null, cash_rate: null },
+  // Sindh: the reduced 8% rate applies to digital payments at SRB-integrated
+  // outlets; cash stays on the standard 15%. An outlet SRB has given written
+  // permission to charge 15% on digital overrides the digital rate through
+  // srb_rate_override (see resolveTaxRate).
+  srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: 8, cash_rate: 15 },
   kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: null, cash_rate: null },
   bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
@@ -93,9 +98,16 @@ export function authorityForVendor(creds?: any): TaxAuthorityId {
 // THE RATE RESOLVER used at checkout.
 // Returns the sales-tax percentage for this authority + payment method, or null
 // when the authority has no rate of its own (caller falls back to the store tax).
-export function resolveTaxRate(authority?: string | null, paymentMethod?: string | null): number | null {
-  const config = TAX_AUTHORITIES[normalizeAuthority(authority)];
+//
+// `creds` (the vendor's private credentials) is optional and only consulted for
+// an authority whose rate the vendor may override — today SRB, where
+// "standard_15" means SRB gave this outlet written permission to charge 15% on
+// digital payments.
+export function resolveTaxRate(authority?: string | null, paymentMethod?: string | null, creds?: any): number | null {
+  const id = normalizeAuthority(authority);
+  const config = TAX_AUTHORITIES[id];
   if (!config) return null;
+  if (id === 'srb' && String(creds?.srb_rate_override || '').trim() === 'standard_15') return 15;
   const rate = isCashPaymentMethod(paymentMethod) ? config.cash_rate : config.digital_rate;
   return typeof rate === 'number' ? rate : null;
 }
@@ -116,7 +128,7 @@ export async function resolveVendorTaxRate(
     creds = null;
   }
   const authority = authorityForVendor(creds);
-  const rate = resolveTaxRate(authority, paymentMethod);
+  const rate = resolveTaxRate(authority, paymentMethod, creds);
   if (rate != null) {
     return {
       authority,
@@ -139,6 +151,7 @@ export async function resolveVendorTaxRate(
 export const TAX_DRIVERS: Record<string, { id: string; report: (base44: any, order: any) => Promise<any> }> = {
   fbr: { id: 'reportInvoiceToFBR', report: reportOrderToFbr },
   pra: { id: 'reportInvoiceToPRA', report: reportOrderToPra },
+  srb: { id: 'reportInvoiceToSRB', report: reportOrderToSrb },
 };
 
 export const AUTHORITY_DRIVER_READY = Object.keys(TAX_DRIVERS);

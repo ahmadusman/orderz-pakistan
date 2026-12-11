@@ -18,6 +18,7 @@ import PaymentMethodsSection from '@/components/settings/PaymentMethodsSection';
 import FbrCard from '@/components/settings/FbrCard';
 import TaxAuthorityCard from '@/components/settings/TaxAuthorityCard';
 import PraCard from '@/components/settings/PraCard';
+import SrbCard from '@/components/settings/SrbCard';
 import FeaturesSection from '@/components/settings/FeaturesSection';
 import { DAYS } from '@/lib/storeSettingsConstants';
 import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
@@ -128,6 +129,19 @@ export default function StoreSettings() {
       pntn: '',
       business_name: '',
       address: ''
+    },
+    // SRB (Sindh Revenue Board cloud POS) — credentials entity only; only
+    // `enabled` is mirrored to PublicVendorProfile.srb. The POS username and
+    // password are secrets and are never pre-filled.
+    srb: {
+      enabled: false,
+      mode: '',
+      pos_id: '',
+      pos_user: '',
+      pos_pass: '',
+      ntn: '',
+      business_name: '',
+      rate_override: 'digital_8'
     }
   });
 
@@ -251,6 +265,25 @@ export default function StoreSettings() {
         pntn: prev.pra?.pntn || credMask.pra_pntn || '',
         business_name: prev.pra?.business_name || credMask.pra_business_name || '',
         address: prev.pra?.address || credMask.pra_address || ''
+      }
+    }));
+  }, [credMask, currentUser]);
+
+  // SRB registration details live in the private credentials entity. The POS
+  // username and password are never pre-filled — the card shows "•••• saved".
+  useEffect(() => {
+    if (!credMask || credMask.srb_mode === undefined) return;
+    setFormData(prev => ({
+      ...prev,
+      srb: {
+        enabled: credMask.srb_enabled === true,
+        mode: prev.srb?.mode || credMask.srb_mode || 'sandbox',
+        pos_id: prev.srb?.pos_id || (credMask.srb_pos_id ?? '') || '',
+        pos_user: '',
+        pos_pass: '',
+        ntn: prev.srb?.ntn || credMask.srb_ntn || '',
+        business_name: prev.srb?.business_name || credMask.srb_business_name || '',
+        rate_override: prev.srb?.rate_override || credMask.srb_rate_override || 'digital_8'
       }
     }));
   }, [credMask, currentUser]);
@@ -436,6 +469,28 @@ export default function StoreSettings() {
         || praMode !== (credMask.pra_mode || 'sandbox')
         || Object.values(praPayload).some(v => typeof v === 'string' && v.trim() !== '');
 
+      // SRB (Sindh Revenue Board cloud POS) — credentials entity only; only
+      // `enabled` is mirrored.
+      const srb = data.srb || {};
+      delete data.srb;
+      const srbEnabled = srb.enabled === true;
+      const srbMode = srb.mode || credMask.srb_mode || 'sandbox';
+      const srbRateOverride = srb.rate_override || credMask.srb_rate_override || 'digital_8';
+      const srbPayload = {
+        srb_enabled: srbEnabled,
+        srb_mode: srbMode,
+        srb_pos_id: srb.pos_id === '' || srb.pos_id === undefined ? '' : Number(srb.pos_id) || '',
+        srb_ntn: srb.ntn || '',
+        srb_business_name: srb.business_name || '',
+        srb_rate_override: srbRateOverride,
+        srb_pos_user: srb.pos_user || '',
+        srb_pos_pass: srb.pos_pass || ''
+      };
+      const srbTouched = srbEnabled !== (credMask.srb_enabled === true)
+        || srbMode !== (credMask.srb_mode || 'sandbox')
+        || srbRateOverride !== (credMask.srb_rate_override || 'digital_8')
+        || Object.values(srbPayload).some(v => typeof v === 'string' && v.trim() !== '');
+
       const scenarioIds = (list) => (Array.isArray(list) ? list : []).map(s => String(s?.scenario_id || ''));
       const fbrTouched = fbrEnabled !== (credMask.fbr_enabled === true)
         || fbrMode !== (credMask.fbr_mode || 'sandbox')
@@ -459,7 +514,7 @@ export default function StoreSettings() {
 
       // Persist any newly-entered payment secrets to the restricted
       // credentials entity.
-      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched || praTouched;
+      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched || praTouched || srbTouched;
       if (!isUnclaimedListing && hasCredentialUpdate) {
         try {
           const credRes = await base44.functions.invoke('saveVendorCredentials', {
@@ -475,6 +530,7 @@ export default function StoreSettings() {
             province: taxProvince,
             tax_authority: taxAuthority,
             ...praPayload,
+            ...srbPayload,
           });
           if (credRes.data) setCredMask(credRes.data);
         } catch (e) { console.error('Credential save failed', e); }
@@ -528,6 +584,7 @@ export default function StoreSettings() {
           vendor_payment_methods: sanitizePaymentMethods(data.vendor_payment_methods),
           fbr: { enabled: fbrEnabled },
           pra: { enabled: praEnabled },
+          srb: { enabled: srbEnabled },
           design_config: currentUser.design_config || {},
           pwa_config: currentUser.pwa_config || {}
         };
@@ -716,6 +773,13 @@ export default function StoreSettings() {
     }));
   };
 
+  const updateSrb = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      srb: { ...prev.srb, [field]: value }
+    }));
+  };
+
   const updatePaymentMethod = (method, field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -820,6 +884,9 @@ export default function StoreSettings() {
               <FbrCard fbr={formData.fbr} updateFbr={updateFbr} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
               {/* PRA (Punjab e-IMS) — tax reporting for Punjab, separate from FBR. */}
               <PraCard pra={formData.pra} updatePra={updatePra} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
+
+              {/* SRB (Sindh Revenue Board cloud POS) — tax reporting for Sindh, separate from FBR/PRA. */}
+              <SrbCard srb={formData.srb} updateSrb={updateSrb} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
             </div>
           </TabsContent>
 

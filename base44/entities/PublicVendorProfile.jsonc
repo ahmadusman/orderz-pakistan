@@ -1444,6 +1444,16 @@
         }
       }
     },
+    "srb": {
+      "type": "object",
+      "description": "SRB (Sindh Revenue Board cloud POS) DISPLAY flag only: whether this store reports sales to SRB in real time. Public-safe \u2014 never the POS username, password, POS id or NTN; those live in VendorPaymentCredentials, server-side only.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "description": {
       "type": "string",
       "maxLength": 1000,

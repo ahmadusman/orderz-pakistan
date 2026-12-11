@@ -80,9 +80,28 @@ export default async function (req: Request) {
     }
     if (body.pra_access_token) update.pra_access_token = String(body.pra_access_token).trim();
 
+    // SRB (Sindh Revenue Board cloud POS) — the POS id, NTN, business name and
+    // rate choice are private vendor data written whenever supplied (so clearing a
+    // field sticks); the POS username and password are secrets written only when a
+    // new one is typed.
+    if (typeof body.srb_enabled === 'boolean') update.srb_enabled = body.srb_enabled;
+    if (body.srb_mode === 'sandbox' || body.srb_mode === 'production') update.srb_mode = body.srb_mode;
+    if (body.srb_pos_id !== undefined) {
+      const posId = Number(body.srb_pos_id);
+      update.srb_pos_id = Number.isFinite(posId) && posId > 0 ? posId : null;
+    }
+    for (const key of ['srb_ntn', 'srb_business_name']) {
+      if (body[key] !== undefined) update[key] = String(body[key] || '').trim();
+    }
+    if (body.srb_rate_override === 'digital_8' || body.srb_rate_override === 'standard_15') {
+      update.srb_rate_override = body.srb_rate_override;
+    }
+    if (body.srb_pos_user) update.srb_pos_user = String(body.srb_pos_user).trim();
+    if (body.srb_pos_pass) update.srb_pos_pass = String(body.srb_pos_pass).trim();
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
-        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production', 'pra_access_token'].includes(f)) {
+        if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production', 'pra_access_token', 'srb_pos_user', 'srb_pos_pass'].includes(f)) {
           update[f] = '';
         }
       }
@@ -130,6 +149,14 @@ export default async function (req: Request) {
       pra_business_name: record?.pra_business_name || '',
       pra_address: record?.pra_address || '',
       pra_access_token_configured: !!record?.pra_access_token,
+      srb_enabled: !!record?.srb_enabled,
+      srb_mode: record?.srb_mode || 'sandbox',
+      srb_pos_id: record?.srb_pos_id ?? '',
+      srb_ntn: record?.srb_ntn || '',
+      srb_business_name: record?.srb_business_name || '',
+      srb_rate_override: record?.srb_rate_override || 'digital_8',
+      srb_pos_user_configured: !!record?.srb_pos_user,
+      srb_pos_pass_configured: !!record?.srb_pos_pass,
     });
   } catch (error) {
     return Response.json({ error: (error as Error).message || 'Internal error' }, { status: 500 });

@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { reportOrderToFbr } from '../../shared/fbrReporting.ts';
 import { reportOrderToPra } from '../../shared/praReporting.ts';
+import { reportOrderToSrb } from '../../shared/srbReporting.ts';
 
 // FISCAL INVOICE RETRY — picks up sales whose reporting did not finish
 // ("queued" while the authority was unreachable, "failed" when it rejected the
@@ -78,56 +79,67 @@ export default async function (req: Request) {
       }
     }
 
-    // ── PRA (Punjab e-IMS) ───────────────────────────────────────────────────
-    // PRA keeps its record in the generic tax_* fields, so its sweep is keyed on
-    // those (an FBR order never carries tax_authority_used = 'pra').
-    const praPage = await base44.asServiceRole.entities.Order.filter(
-      { tax_authority_used: 'pra', tax_status: { $in: ['queued', 'failed'] } },
-      { sort: 'updated_date', limit: 50 }
-    );
-    const praCandidates = praPage?.items || [];
+    // ── PRA / SRB (provincial authorities) ───────────────────────────────────
+    // Both keep their record in the generic tax_* fields, so each sweep is keyed
+    // on those (an FBR order never carries tax_authority_used = 'pra' | 'srb').
+    // Adding a provincial authority means adding its driver to this map.
+    const PROVINCIAL: Record<string, (b: any, o: any) => Promise<any>> = {
+      pra: reportOrderToPra,
+      srb: reportOrderToSrb,
+    };
+    const provincial: Record<string, any> = {};
 
-    const praDue = praCandidates.filter((o: any) => {
-      if (!o || o.tax_invoice_number) return false;                  // already invoiced
-      if (!isSale(o)) return false;
-      const touched = new Date(o.updated_date || o.created_date || 0).getTime();
-      if (!touched || touched > cutoff) return false;
-      const attempts = Number(o.tax_response?.retry_attempts) || 0;
-      return attempts < MAX_ATTEMPTS;
-    }).slice(0, MAX_PER_RUN);
+    for (const [authority, driver] of Object.entries(PROVINCIAL)) {
+      const page2 = await base44.asServiceRole.entities.Order.filter(
+        { tax_authority_used: authority, tax_status: { $in: ['queued', 'failed'] } },
+        { sort: 'updated_date', limit: 50 }
+      );
+      const picked = page2?.items || [];
 
-    const praSummary = { picked: praCandidates.length, due: praDue.length, reported: 0, failed: 0, queued: 0, skipped: 0, results: [] as any[] };
+      const dueList = picked.filter((o: any) => {
+        if (!o || o.tax_invoice_number) return false;                // already invoiced
+        if (!isSale(o)) return false;
+        const touched = new Date(o.updated_date || o.created_date || 0).getTime();
+        if (!touched || touched > cutoff) return false;
+        const attempts = Number(o.tax_response?.retry_attempts) || 0;
+        return attempts < MAX_ATTEMPTS;
+      }).slice(0, MAX_PER_RUN);
 
-    for (const order of praDue) {
-      const attempts = Number(order.tax_response?.retry_attempts) || 0;
-      let result: any;
-      try {
-        result = await reportOrderToPra(base44, order);
-      } catch (err: any) {
-        console.error(`[PRA retry] order ${order.id} crashed:`, err?.message || err);
-        result = { status: 'failed', reason: String(err?.message || err) };
-      }
+      const tally = { picked: picked.length, due: dueList.length, reported: 0, failed: 0, queued: 0, skipped: 0, results: [] as any[] };
 
-      if (result.status === 'reported') praSummary.reported += 1;
-      else if (result.status === 'queued') praSummary.queued += 1;
-      else if (result.status === 'failed') praSummary.failed += 1;
-      else praSummary.skipped += 1;
+      for (const order of dueList) {
+        const attempts = Number(order.tax_response?.retry_attempts) || 0;
+        let result: any;
+        try {
+          result = await driver(base44, order);
+        } catch (err: any) {
+          console.error(`[${authority.toUpperCase()} retry] order ${order.id} crashed:`, err?.message || err);
+          result = { status: 'failed', reason: String(err?.message || err) };
+        }
 
-      praSummary.results.push({ order_id: order.id, order_number: order.order_number, status: result.status, invoice_number: result.invoice_number || '' });
+        if (result.status === 'reported') tally.reported += 1;
+        else if (result.status === 'queued') tally.queued += 1;
+        else if (result.status === 'failed') tally.failed += 1;
+        else tally.skipped += 1;
 
-      // Same attempt cap as FBR, kept on the driver's own record.
-      if (result.status !== 'reported' && !result.skipped) {
-        const fresh = await base44.asServiceRole.entities.Order.get(order.id).catch(() => null);
-        if (fresh) {
-          await base44.asServiceRole.entities.Order.update(order.id, {
-            tax_response: { ...(fresh.tax_response || {}), retry_attempts: attempts + 1 },
-          });
+        tally.results.push({ order_id: order.id, order_number: order.order_number, status: result.status, invoice_number: result.invoice_number || '' });
+
+        // Same attempt cap as FBR, kept on the driver's own record.
+        if (result.status !== 'reported' && !result.skipped) {
+          const fresh = await base44.asServiceRole.entities.Order.get(order.id).catch(() => null);
+          if (fresh) {
+            await base44.asServiceRole.entities.Order.update(order.id, {
+              tax_response: { ...(fresh.tax_response || {}), retry_attempts: attempts + 1 },
+            });
+          }
         }
       }
+
+      provincial[authority] = tally;
     }
 
-    console.log('[Fiscal retry]', JSON.stringify({ fbr: summary, pra: praSummary }));
-    return Response.json({ ...summary, pra: praSummary });
+    console.log('[Fiscal retry]', JSON.stringify({ fbr: summary, ...provincial }));
+    return Response.json({ ...summary, ...provincial });
   } catch (error: any) {
     return Response.json({ error: error?.message || 'Internal error' }, { status: 500 });
   }

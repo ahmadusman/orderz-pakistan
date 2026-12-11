@@ -32,7 +32,12 @@ const AUTHORITY_OPTIONS = [
   { value: 'all', label: 'All authorities' },
   { value: 'fbr', label: 'FBR' },
   { value: 'pra', label: 'PRA' },
+  { value: 'srb', label: 'SRB' },
 ];
+
+// Authorities whose record lives in the generic tax_* fields (everything except
+// FBR, which keeps its own fbr_* fields).
+const PROVINCIAL = new Set(['pra', 'srb']);
 
 const STATUS_CLASS = {
   failed: 'bg-red-100 text-red-700 border-red-200',
@@ -44,24 +49,25 @@ const STATUS_CLASS = {
 const AUTHORITY_CLASS = {
   fbr: 'bg-slate-100 text-slate-700 border-slate-200',
   pra: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  srb: 'bg-sky-100 text-sky-800 border-sky-200',
 };
 
-const AUTHORITY_LABEL = { fbr: 'FBR', pra: 'PRA' };
+const AUTHORITY_LABEL = { fbr: 'FBR', pra: 'PRA', srb: 'SRB' };
 
 const statusLabel = (s) => ({ failed: 'Failed', queued: 'Queued', reported: 'Reported', not_sent: 'Not sent' }[s] || s || 'Not sent');
 
 // Which authority owns this sale's fiscal record. PRA keeps its answer in the
 // generic tax_* fields; everything else is FBR's.
-const authorityOf = (order) => (order?.tax_authority_used === 'pra' ? 'pra' : 'fbr');
-const statusOf = (order) => (authorityOf(order) === 'pra' ? order?.tax_status : order?.fbr_status) || 'not_sent';
-const invoiceOf = (order) => (authorityOf(order) === 'pra' ? order?.tax_invoice_number : order?.fbr_invoice_number) || '';
-const pendingRefOf = (order) => (authorityOf(order) === 'pra'
+const authorityOf = (order) => (PROVINCIAL.has(order?.tax_authority_used) ? order.tax_authority_used : 'fbr');
+const statusOf = (order) => (PROVINCIAL.has(authorityOf(order)) ? order?.tax_status : order?.fbr_status) || 'not_sent';
+const invoiceOf = (order) => (PROVINCIAL.has(authorityOf(order)) ? order?.tax_invoice_number : order?.fbr_invoice_number) || '';
+const pendingRefOf = (order) => (PROVINCIAL.has(authorityOf(order))
   ? order?.tax_response?.provisional_ref
   : order?.fbr_provisional_ref) || '';
 
 // The authority's own complaint, wherever the stored response keeps it.
 function errorText(order) {
-  const r = authorityOf(order) === 'pra' ? order?.tax_response : order?.fbr_response;
+  const r = PROVINCIAL.has(authorityOf(order)) ? order?.tax_response : order?.fbr_response;
   if (!r || typeof r !== 'object') return '';
   if (Array.isArray(r.errors) && r.errors.length) return r.errors.join(' · ');
   if (r.error) return String(r.error);
@@ -78,14 +84,20 @@ function errorText(order) {
 // The status filter applies to whichever authority's status field the row uses.
 function buildQuery(status, authority) {
   const st = status === 'all' ? null : status;
-  if (authority === 'pra') {
-    return st ? { tax_authority_used: 'pra', tax_status: st } : { tax_authority_used: 'pra' };
+  if (authority !== 'all' && authority !== 'fbr') {
+    return st ? { tax_authority_used: authority, tax_status: st } : { tax_authority_used: authority };
   }
   if (authority === 'fbr') {
     return st ? { fbr_status: st } : { fbr_status: { $exists: true } };
   }
   return st
-    ? { $or: [{ fbr_status: st }, { tax_authority_used: 'pra', tax_status: st }] }
+    ? {
+      $or: [
+        { fbr_status: st },
+        { tax_authority_used: 'pra', tax_status: st },
+        { tax_authority_used: 'srb', tax_status: st },
+      ],
+    }
     : {};
 }
 
@@ -168,8 +180,9 @@ export default function AdminFbrInvoices() {
       if (data.status === 'reported') toast.success(`${AUTHORITY_LABEL[data.authority] || label} invoice ${data.invoice_number || ''} issued.`);
       else if (data.status === 'queued') toast.error(`${AUTHORITY_LABEL[data.authority] || label} is unreachable — the sale stays queued and will be retried.`);
       else if (data.status === 'failed') toast.error(`${AUTHORITY_LABEL[data.authority] || label} rejected it: ${(data.errors || []).join(' · ') || 'see the stored response'}`);
-      else if (data.reason === 'fbr_disabled' || data.reason === 'pra_disabled') toast.error(`${AUTHORITY_LABEL[data.authority] || label} reporting is switched off for this store.`);
+      else if (['fbr_disabled', 'pra_disabled', 'srb_disabled'].includes(data.reason)) toast.error(`${AUTHORITY_LABEL[data.authority] || label} reporting is switched off for this store.`);
       else if (data.reason === 'missing_token') toast.error(`No ${AUTHORITY_LABEL[data.authority] || label} token is saved for this store.`);
+      else if (data.reason === 'missing_credentials') toast.error(`This store's ${AUTHORITY_LABEL[data.authority] || label} credentials are incomplete.`);
       else if (data.reason === 'no_authority') toast.error('This store invoices under no tax authority.');
       else toast.error('Nothing was sent to the authority for this order.');
     } catch (e) {
@@ -185,7 +198,7 @@ export default function AdminFbrInvoices() {
         <div>
           <CardTitle>Fiscal Invoices</CardTitle>
           <CardDescription>
-            Every sale reported to a sales-tax authority (FBR federal, PRA Punjab). Retry a queued or failed sale
+            Every sale reported to a sales-tax authority (FBR federal, PRA Punjab, SRB Sindh). Retry a queued or failed sale
             to swap its provisional reference for the authority's real invoice number.
           </CardDescription>
         </div>

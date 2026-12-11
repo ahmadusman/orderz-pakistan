@@ -17,7 +17,7 @@ export const PROVINCE_LABELS = {
 export const TAX_AUTHORITIES = {
   fbr: { id: 'fbr', label: 'FBR — Federal Board of Revenue', short: 'FBR', digital_rate: null, cash_rate: null },
   pra: { id: 'pra', label: 'PRA — Punjab Revenue Authority', short: 'PRA', digital_rate: 8, cash_rate: 16 },
-  srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: null, cash_rate: null },
+  srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: 8, cash_rate: 15 },
   kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: null, cash_rate: null },
   bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
@@ -26,7 +26,7 @@ export const TAX_AUTHORITIES = {
 export const AUTHORITY_OPTIONS = Object.values(TAX_AUTHORITIES);
 
 // Authorities whose invoicing driver exists today.
-export const AUTHORITY_DRIVER_READY = ['fbr', 'pra'];
+export const AUTHORITY_DRIVER_READY = ['fbr', 'pra', 'srb'];
 
 // Payment methods that count as CASH for tax purposes — everything else (card,
 // wallet, QR, Raast, PayFast, bank transfer) is digital. Mirrors the server.
@@ -43,9 +43,13 @@ export function normalizeAuthority(value) {
 
 // Sales-tax percentage for an authority + payment method, or null when the
 // authority has no rate of its own (the store's own tax then applies).
-export function resolveTaxRate(authority, paymentMethod) {
-  const config = TAX_AUTHORITIES[normalizeAuthority(authority)];
+// `creds` is optional: only SRB lets a vendor override its digital rate
+// ("standard_15" = SRB's written permission to charge 15% on digital).
+export function resolveTaxRate(authority, paymentMethod, creds) {
+  const id = normalizeAuthority(authority);
+  const config = TAX_AUTHORITIES[id];
   if (!config) return null;
+  if (id === 'srb' && String(creds?.srb_rate_override || '').trim() === 'standard_15') return 15;
   const rate = isCashPaymentMethod(paymentMethod) ? config.cash_rate : config.digital_rate;
   return typeof rate === 'number' ? rate : null;
 }
@@ -55,6 +59,7 @@ export function vendorAuthority(profile) {
   const explicit = normalizeAuthority(profile?.tax_authority);
   if (explicit !== 'none') return explicit;
   if (profile?.pra?.enabled) return 'pra';
+  if (profile?.srb?.enabled) return 'srb';
   if (profile?.fbr?.enabled) return 'fbr';
   return 'none';
 }
