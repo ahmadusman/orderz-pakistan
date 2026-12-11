@@ -18,9 +18,10 @@ export const TAX_AUTHORITIES = {
   fbr: { id: 'fbr', label: 'FBR — Federal Board of Revenue', short: 'FBR', digital_rate: null, cash_rate: null },
   pra: { id: 'pra', label: 'PRA — Punjab Revenue Authority', short: 'PRA', digital_rate: 8, cash_rate: 16 },
   srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: 8, cash_rate: 15 },
-  // KP: RIMS-reporting restaurants charge the reduced 5% on digital payments;
-  // cash stays on the standard 15%. Mirrors base44/shared/taxAuthority.ts.
-  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 15 },
+  // KP: RIMS-reporting restaurants charge ONE reduced 5% rate on every sale —
+  // no card-vs-cash split (the payment method only sets payment_mode).
+  // Mirrors base44/shared/taxAuthority.ts.
+  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 5 },
   bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
 };
@@ -115,6 +116,10 @@ export function authorityLabel(id) {
 export function rateSummary(id) {
   const config = TAX_AUTHORITIES[id] || TAX_AUTHORITIES.none;
   if (config.digital_rate == null && config.cash_rate == null) return '';
+  // A single-rate authority (KPRA) charges the same on every payment method.
+  if (config.digital_rate != null && config.digital_rate === config.cash_rate) {
+    return `${config.digital_rate}% on all sales`;
+  }
   const parts = [];
   if (config.digital_rate != null) parts.push(`digital ${config.digital_rate}%`);
   if (config.cash_rate != null) parts.push(`cash ${config.cash_rate}%`);

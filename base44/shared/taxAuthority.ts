@@ -53,10 +53,11 @@ export const TAX_AUTHORITIES: Record<TaxAuthorityId, TaxAuthority> = {
   // permission to charge 15% on digital overrides the digital rate through
   // srb_rate_override (see resolveTaxRate).
   srb: { id: 'srb', label: 'SRB — Sindh Revenue Board', short: 'SRB', digital_rate: 8, cash_rate: 15 },
-  // Khyber Pakhtunkhwa: a restaurant reporting through RIMS gets the reduced 5%
-  // rate on digital payments; cash stays on KPRA's standard 15%. Change the two
-  // numbers here and checkout, the KPRA invoice and the settings preview follow.
-  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 15 },
+  // Khyber Pakhtunkhwa: a restaurant reporting through RIMS charges the ONE
+  // reduced 5% rate on every sale — there is no card-vs-cash split, only the
+  // payment_mode sent with the invoice. Change the numbers here and checkout, the
+  // KPRA invoice and the settings preview follow.
+  kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 5 },
   bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
 };

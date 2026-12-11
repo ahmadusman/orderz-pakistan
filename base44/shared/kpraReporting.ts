@@ -76,12 +76,12 @@ async function postKpra(url: string, payload: any, secrets: string[]) {
   return { status: res.status, data, network_error: null as string | null };
 }
 
-// KPRA's rates for a RIMS-integrated restaurant: the reduced 5% applies to
-// digital payments (card, wallet, QR, Raast, PayFast), cash pays the standard
-// 15%. One edit here moves checkout, the invoice and the settings preview
-// together — mirrors TAX_AUTHORITIES.kpra in base44/shared/taxAuthority.ts.
-export const KPRA_DIGITAL_RATE = 5;
-export const KPRA_CASH_RATE = 15;
+// KPRA charges ONE rate for a restaurant reporting through RIMS — the reduced
+// 5% sales tax. Unlike PRA and SRB there is no card-vs-cash split: the payment
+// method only changes payment_mode on the invoice, never the rate. One edit here
+// moves checkout, the invoice and the settings preview together — mirrors
+// TAX_AUTHORITIES.kpra in base44/shared/taxAuthority.ts.
+export const KPRA_RATE = 5;
 
 const money = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 const maskValue = (v?: string) => (v ? `••••${v.slice(-2)}` : '(none)');
@@ -92,8 +92,10 @@ export function isKpraCash(paymentMethod?: string | null): boolean {
   return CASH_METHODS.has(String(paymentMethod || '').trim().toLowerCase());
 }
 
-export function kpraRate(paymentMethod?: string | null): number {
-  return isKpraCash(paymentMethod) ? KPRA_CASH_RATE : KPRA_DIGITAL_RATE;
+// The single RIMS rate. Kept as a function so checkout, the invoice and the
+// receipt all read the rate from one place.
+export function kpraRate(): number {
+  return KPRA_RATE;
 }
 
 // KPRA's payment_mode: 1 = cash, 2 = card. Digital wallets, QR and Raast are
@@ -148,7 +150,7 @@ export function buildKpraPayload(order: any, creds: any, opts?: { invoiceNo?: st
   ));
   const discount = money(order.discount_amount);
   const amount = Math.max(0, money(subtotal - discount));
-  const rate = kpraRate(order.payment_method);
+  const rate = kpraRate();
   const taxAmount = Math.max(0, money(amount * (rate / 100)));
   const totalAmount = Math.max(0, money(amount + taxAmount));
 
@@ -367,7 +369,7 @@ export async function reportCreditNoteToKpra(base44: any, order: any, refund: an
   if (!creds?.kpra_enabled) return { ok: false, reason: 'kpra_disabled' };
   if (!creds?.kpra_pos_id || !creds?.kpra_key) return { ok: false, reason: 'missing_credentials' };
 
-  const rate = kpraRate(order.payment_method);
+  const rate = kpraRate();
   const tip = money(refund.tip_refund);
   const total = Math.max(0, money(money(refund.amount) - tip));
   const taxAmount = Math.min(total, Math.max(0, money(refund.tax_refund ?? money(total * (rate / (100 + rate))))));

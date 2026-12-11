@@ -4,6 +4,7 @@ import { Printer } from 'lucide-react';
 import { fbrReceiptMeta, fbrBlockHtml } from '@/lib/fbrReceipt';
 import { praReceiptMeta, praBlockHtml } from '@/lib/praReceipt';
 import { srbReceiptMeta, srbBlockHtml } from '@/lib/srbReceipt';
+import { kpraReceiptMeta, kpraBlockHtml } from '@/lib/kpraReceipt';
 import { receiptTaxLabel } from '@/lib/taxAuthority';
 
 export function printThermalReceipt(order, user, printerConfig = {}) {
@@ -104,6 +105,7 @@ export function printThermalReceipt(order, user, printerConfig = {}) {
       ${fbrBlockHtml(fbrReceiptMeta(order))}
       ${praBlockHtml(praReceiptMeta(order))}
       ${srbBlockHtml(srbReceiptMeta(order))}
+      ${kpraBlockHtml(kpraReceiptMeta(order))}
     </body>
     </html>
   `;
