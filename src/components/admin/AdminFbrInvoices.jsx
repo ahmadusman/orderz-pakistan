@@ -9,12 +9,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import moment from 'moment';
 
-// ADMIN — FBR INVOICES
+// ADMIN — FISCAL INVOICES
 //
-// Every sale that went through FBR Digital Invoicing, across all vendors, with
-// the state FBR left it in. A stuck sale (queued while FBR was unreachable, or
-// failed on a validation error) can be re-sent here; the retry runs the same
-// server-side path as the automatic reporting, which never invoices a sale twice.
+// Every sale reported to a sales-tax authority, across all vendors, with the
+// state that authority left it in:
+//   • FBR — federal Digital Invoicing (fbr_* fields on the order)
+//   • PRA — Punjab e-IMS (the generic tax_* fields)
+// A stuck sale (queued while the authority was unreachable, or failed on a
+// validation error) can be re-sent here; the retry runs the same server-side
+// path as the automatic reporting, which never invoices a sale twice.
 const PAGE_SIZE = 50;
 
 const STATUS_OPTIONS = [
@@ -25,6 +28,12 @@ const STATUS_OPTIONS = [
   { value: 'all', label: 'All statuses' },
 ];
 
+const AUTHORITY_OPTIONS = [
+  { value: 'all', label: 'All authorities' },
+  { value: 'fbr', label: 'FBR' },
+  { value: 'pra', label: 'PRA' },
+];
+
 const STATUS_CLASS = {
   failed: 'bg-red-100 text-red-700 border-red-200',
   queued: 'bg-amber-100 text-amber-800 border-amber-200',
@@ -32,11 +41,27 @@ const STATUS_CLASS = {
   not_sent: 'bg-gray-100 text-gray-600 border-gray-200',
 };
 
+const AUTHORITY_CLASS = {
+  fbr: 'bg-slate-100 text-slate-700 border-slate-200',
+  pra: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+};
+
+const AUTHORITY_LABEL = { fbr: 'FBR', pra: 'PRA' };
+
 const statusLabel = (s) => ({ failed: 'Failed', queued: 'Queued', reported: 'Reported', not_sent: 'Not sent' }[s] || s || 'Not sent');
 
-// FBR's own complaint, wherever the stored response keeps it.
+// Which authority owns this sale's fiscal record. PRA keeps its answer in the
+// generic tax_* fields; everything else is FBR's.
+const authorityOf = (order) => (order?.tax_authority_used === 'pra' ? 'pra' : 'fbr');
+const statusOf = (order) => (authorityOf(order) === 'pra' ? order?.tax_status : order?.fbr_status) || 'not_sent';
+const invoiceOf = (order) => (authorityOf(order) === 'pra' ? order?.tax_invoice_number : order?.fbr_invoice_number) || '';
+const pendingRefOf = (order) => (authorityOf(order) === 'pra'
+  ? order?.tax_response?.provisional_ref
+  : order?.fbr_provisional_ref) || '';
+
+// The authority's own complaint, wherever the stored response keeps it.
 function errorText(order) {
-  const r = order?.fbr_response;
+  const r = authorityOf(order) === 'pra' ? order?.tax_response : order?.fbr_response;
   if (!r || typeof r !== 'object') return '';
   if (Array.isArray(r.errors) && r.errors.length) return r.errors.join(' · ');
   if (r.error) return String(r.error);
@@ -44,13 +69,29 @@ function errorText(order) {
   if (inner && typeof inner === 'object') {
     if (inner.error) return String(inner.error);
     if (inner.errorCode) return String(inner.errorCode);
+    if (inner.message) return String(inner.message);
   }
   if (r.http_status) return `HTTP ${r.http_status}`;
   return '';
 }
 
+// The status filter applies to whichever authority's status field the row uses.
+function buildQuery(status, authority) {
+  const st = status === 'all' ? null : status;
+  if (authority === 'pra') {
+    return st ? { tax_authority_used: 'pra', tax_status: st } : { tax_authority_used: 'pra' };
+  }
+  if (authority === 'fbr') {
+    return st ? { fbr_status: st } : { fbr_status: { $exists: true } };
+  }
+  return st
+    ? { $or: [{ fbr_status: st }, { tax_authority_used: 'pra', tax_status: st }] }
+    : {};
+}
+
 export default function AdminFbrInvoices() {
   const [status, setStatus] = useState('failed');
+  const [authority, setAuthority] = useState('all');
   const [orders, setOrders] = useState([]);
   const [vendors, setVendors] = useState({});
   const [cursor, setCursor] = useState(null);
@@ -78,8 +119,7 @@ export default function AdminFbrInvoices() {
     setHasMore(false);
     (async () => {
       try {
-        const query = status === 'all' ? {} : { fbr_status: status };
-        const page = await base44.entities.Order.filter(query, { sort: '-created_date', limit: PAGE_SIZE });
+        const page = await base44.entities.Order.filter(buildQuery(status, authority), { sort: '-created_date', limit: PAGE_SIZE });
         if (!live) return;
         const items = page?.items || [];
         setOrders(items);
@@ -88,20 +128,19 @@ export default function AdminFbrInvoices() {
         const map = await resolveVendors(items);
         if (live) setVendors((prev) => ({ ...prev, ...map }));
       } catch (e) {
-        if (live) toast.error(e?.message || 'Could not load FBR invoices.');
+        if (live) toast.error(e?.message || 'Could not load fiscal invoices.');
       } finally {
         if (live) setLoading(false);
       }
     })();
     return () => { live = false; };
-  }, [status]);
+  }, [status, authority]);
 
   const loadMore = async () => {
     if (!cursor) return;
     setLoadingMore(true);
     try {
-      const query = status === 'all' ? {} : { fbr_status: status };
-      const page = await base44.entities.Order.filter(query, { sort: '-created_date', limit: PAGE_SIZE, cursor });
+      const page = await base44.entities.Order.filter(buildQuery(status, authority), { sort: '-created_date', limit: PAGE_SIZE, cursor });
       const items = page?.items || [];
       setOrders((prev) => [...prev, ...items]);
       setCursor(page?.next_cursor || null);
@@ -117,18 +156,22 @@ export default function AdminFbrInvoices() {
 
   const retry = async (order) => {
     setRetrying(order.id);
+    const label = AUTHORITY_LABEL[authorityOf(order)];
     try {
-      const res = await base44.functions.invoke('reportInvoiceToFBR', { order_id: order.id });
+      // The dispatcher picks the vendor's own authority and mirrors the answer
+      // into the order's generic tax_* fields — one path for both.
+      const res = await base44.functions.invoke('reportInvoiceToTaxAuthority', { order_id: order.id });
       const data = res.data || {};
       const fresh = await base44.entities.Order.get(order.id).catch(() => null);
       if (fresh) setOrders((prev) => prev.map((o) => (o.id === fresh.id ? fresh : o)));
 
-      if (data.status === 'reported') toast.success(`FBR invoice ${data.invoice_number || ''} issued.`);
-      else if (data.status === 'queued') toast.error('FBR is unreachable — the sale stays queued and will be retried.');
-      else if (data.status === 'failed') toast.error(`FBR rejected it: ${(data.errors || []).join(' · ') || 'see the stored response'}`);
-      else if (data.reason === 'fbr_disabled') toast.error('FBR reporting is switched off for this store.');
-      else if (data.reason === 'missing_token') toast.error('No FBR token is saved for this store.');
-      else toast.error('Nothing was sent to FBR for this order.');
+      if (data.status === 'reported') toast.success(`${AUTHORITY_LABEL[data.authority] || label} invoice ${data.invoice_number || ''} issued.`);
+      else if (data.status === 'queued') toast.error(`${AUTHORITY_LABEL[data.authority] || label} is unreachable — the sale stays queued and will be retried.`);
+      else if (data.status === 'failed') toast.error(`${AUTHORITY_LABEL[data.authority] || label} rejected it: ${(data.errors || []).join(' · ') || 'see the stored response'}`);
+      else if (data.reason === 'fbr_disabled' || data.reason === 'pra_disabled') toast.error(`${AUTHORITY_LABEL[data.authority] || label} reporting is switched off for this store.`);
+      else if (data.reason === 'missing_token') toast.error(`No ${AUTHORITY_LABEL[data.authority] || label} token is saved for this store.`);
+      else if (data.reason === 'no_authority') toast.error('This store invoices under no tax authority.');
+      else toast.error('Nothing was sent to the authority for this order.');
     } catch (e) {
       toast.error(e?.response?.data?.error || 'Retry failed.');
     } finally {
@@ -140,26 +183,34 @@ export default function AdminFbrInvoices() {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4 flex-wrap">
         <div>
-          <CardTitle>FBR Invoices</CardTitle>
+          <CardTitle>Fiscal Invoices</CardTitle>
           <CardDescription>
-            Every sale reported to FBR Digital Invoicing. Retry a queued or failed sale to swap its provisional
-            reference for FBR's real invoice number.
+            Every sale reported to a sales-tax authority (FBR federal, PRA Punjab). Retry a queued or failed sale
+            to swap its provisional reference for the authority's real invoice number.
           </CardDescription>
         </div>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {STATUS_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Select value={authority} onValueChange={setAuthority}>
+            <SelectTrigger className="w-[170px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {AUTHORITY_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {STATUS_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
           <div className="flex items-center justify-center py-16 text-gray-500">
-            <Loader2 className="w-5 h-5 animate-spin mr-2" /> Loading FBR invoices…
+            <Loader2 className="w-5 h-5 animate-spin mr-2" /> Loading fiscal invoices…
           </div>
         ) : !orders.length ? (
-          <p className="py-12 text-center text-sm text-gray-500">No orders with this FBR status.</p>
+          <p className="py-12 text-center text-sm text-gray-500">No invoices with this status.</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -167,7 +218,8 @@ export default function AdminFbrInvoices() {
                 <TableRow>
                   <TableHead>Order</TableHead>
                   <TableHead>Vendor</TableHead>
-                  <TableHead>FBR status</TableHead>
+                  <TableHead>Tax authority</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Invoice number</TableHead>
                   <TableHead>Errors</TableHead>
                   <TableHead className="text-right">Action</TableHead>
@@ -175,7 +227,10 @@ export default function AdminFbrInvoices() {
               </TableHeader>
               <TableBody>
                 {orders.map((order) => {
-                  const st = order.fbr_status || 'not_sent';
+                  const auth = authorityOf(order);
+                  const st = statusOf(order);
+                  const invoice = invoiceOf(order);
+                  const pendingRef = pendingRefOf(order);
                   const canRetry = st === 'failed' || st === 'queued';
                   return (
                     <TableRow key={order.id}>
@@ -190,15 +245,20 @@ export default function AdminFbrInvoices() {
                         {vendors[order.vendor_id] || (order.vendor_id ? order.vendor_id.slice(0, 8) : '—')}
                       </TableCell>
                       <TableCell>
+                        <Badge variant="outline" className={AUTHORITY_CLASS[auth]}>
+                          {AUTHORITY_LABEL[auth]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
                         <Badge variant="outline" className={STATUS_CLASS[st] || STATUS_CLASS.not_sent}>
                           {statusLabel(st)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {order.fbr_invoice_number ? (
-                          <span className="font-medium text-gray-900">{order.fbr_invoice_number}</span>
-                        ) : order.fbr_provisional_ref ? (
-                          <span className="text-amber-700">pending · {order.fbr_provisional_ref}</span>
+                        {invoice ? (
+                          <span className="font-medium text-gray-900">{invoice}</span>
+                        ) : pendingRef ? (
+                          <span className="text-amber-700">pending · {pendingRef}</span>
                         ) : (
                           <span className="text-gray-400">—</span>
                         )}

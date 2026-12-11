@@ -50,6 +50,9 @@ export default function PraConnectionTest({ mode, targetVendorId }) {
               : <XCircle className="w-4 h-4 mt-0.5 shrink-0" />}
             <span>{result.message || (result.ok ? 'PRA accepted the connection.' : 'PRA did not accept the connection.')}</span>
           </p>
+          {Array.isArray(result.errors) && result.errors.length > 0 && (
+            <p className="text-xs text-red-700 pl-6 break-words">{result.errors.join(' · ')}</p>
+          )}
           {result.egress_ip && (
             <p className="text-xs text-gray-600 pl-6">
               Reporting IP: <span className="font-mono font-medium text-gray-900">{result.egress_ip}</span> —

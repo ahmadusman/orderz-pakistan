@@ -65,7 +65,7 @@ const NAV_SECTIONS = [
     items: [
       { id: 'pending-payments', label: 'Pending Payments', icon: Bell, badge: true },
       { id: 'financials', label: 'Financials', icon: DollarSign },
-      { id: 'fbr-invoices', label: 'FBR Invoices', icon: FileText },
+      { id: 'fbr-invoices', label: 'Fiscal Invoices', icon: FileText },
       { id: 'sales', label: 'Sales CRM', icon: Target },
     ]
   },

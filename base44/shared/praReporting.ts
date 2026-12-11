@@ -153,6 +153,11 @@ export async function reportOrderToPra(base44: any, order: any): Promise<PraResu
   if (order?.tax_status === 'reported' && order?.tax_authority_used === 'pra') {
     return { status: 'reported', skipped: true, reason: 'already_reported', invoice_number: order.tax_invoice_number || '' };
   }
+  // The same USIN is never posted twice: a sale PRA already invoiced stays
+  // invoiced even if the fiscal number was cleared from the record afterwards.
+  if (order?.tax_response?.authority === 'pra' && order?.tax_response?.status === 'reported') {
+    return { status: 'reported', skipped: true, reason: 'already_reported', invoice_number: order.tax_invoice_number || '' };
+  }
 
   const creds = (await base44.asServiceRole.entities.VendorPaymentCredentials.filter({ vendor_id: order.vendor_id }))[0];
   if (!creds?.pra_enabled) {
@@ -377,4 +382,131 @@ export async function reportOrderToPra(base44: any, order: any): Promise<PraResu
     },
   });
   return { status: 'failed', stage: 'post', http_status: res.status, errors, response: data };
+}
+
+// ── CONNECTION TEST ─────────────────────────────────────────────────────────
+// Used by testPraConnection (the settings card's "Validate / Test connection"):
+// the SAME validate endpoint the driver calls, so the vendor's answer is real —
+// PRA's own verdict on their token, POS id and seller details.
+export const PRA_ENDPOINTS = ENDPOINTS;
+
+// A minimal, complete invoice for the test. The validate endpoint never issues
+// an invoice, and the USIN is a fixed test reference, so nothing is reported.
+export function praProbePayload(creds: any) {
+  const rawPos = String(creds?.pra_pos_id || '');
+  const posId = /^\d+$/.test(rawPos) ? Number(rawPos) : rawPos;
+  return {
+    POSID: posId,
+    USIN: `CONNTEST-${Date.now()}`,
+    InvoiceType: 'New',
+    DateTime: pkDateTime(new Date()),
+    SellerNTN: creds?.pra_pntn || '',
+    SellerBusinessName: creds?.pra_business_name || '',
+    SellerAddress: creds?.pra_address || '',
+    BuyerName: 'Connection Test',
+    TotalBillAmount: 108,
+    TotalSaleValue: 100,
+    TotalTaxCharged: 8,
+    TotalQuantity: 1,
+    Discount: 0,
+    FurtherTax: 0,
+    PaymentMode: 2,
+    InvoiceRefNo: 'CONNECTION-TEST',
+    Items: [{
+      ItemCode: 'CONNTEST',
+      ItemName: 'Connection test',
+      PCTCode: DEFAULT_PCT_CODE,
+      Quantity: 1,
+      TaxRate: 8,
+      SaleValue: 100,
+      Discount: 0,
+      FurtherTax: 0,
+      TaxCharged: 8,
+      TotalAmount: 108,
+      UOM: 'Numbers, pieces, units',
+    }],
+  };
+}
+
+export type PraProbeResult = {
+  ok: boolean;
+  mode: 'sandbox' | 'production';
+  http_status?: number;
+  reason?: 'missing_token' | 'unreachable' | 'invalid_token' | 'gateway_error' | 'rejected';
+  message: string;
+  errors?: string[];
+  token_tail?: string;
+};
+
+export async function probePraConnection(creds: any, mode: 'sandbox' | 'production'): Promise<PraProbeResult> {
+  const token = String(creds?.pra_access_token || '');
+  if (!token) {
+    return { ok: false, mode, reason: 'missing_token', message: 'No PRA access token saved yet — enter one and save, then test again.' };
+  }
+  const endpoints = ENDPOINTS[mode] || ENDPOINTS.sandbox;
+  console.log(`[PRA] connection test → ${mode} validate (token ${maskToken(token)}, POS ${creds?.pra_pos_id || '(none)'})`);
+
+  let res: Response;
+  try {
+    res = await fetch(endpoints.validate, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(praProbePayload(creds)),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (err: any) {
+    console.error('[PRA] connection test unreachable:', err?.message || err);
+    return {
+      ok: false,
+      mode,
+      reason: 'unreachable',
+      message: `Could not reach PRA's eIMS validate endpoint. Check the connection and try again.`,
+    };
+  }
+
+  const raw = await res.text();
+  let data: any = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = { raw }; }
+  console.log(`[PRA] connection test ${res.status}:`, raw.slice(0, 500));
+
+  if (res.status === 401 || res.status === 403) {
+    return {
+      ok: false,
+      mode,
+      http_status: res.status,
+      reason: 'invalid_token',
+      token_tail: token.slice(-4),
+      message: `PRA rejected the token (HTTP ${res.status}). The access token may be wrong or expired, or the IP your sales are reported from is not whitelisted by PRA.`,
+    };
+  }
+  if (res.status >= 500) {
+    return {
+      ok: false,
+      mode,
+      http_status: res.status,
+      reason: 'gateway_error',
+      message: `PRA answered HTTP ${res.status}. Its gateway is having trouble — try again shortly.`,
+    };
+  }
+
+  const errors = praErrors(data, res.status);
+  if (!res.ok || errors.length) {
+    return {
+      ok: false,
+      mode,
+      http_status: res.status,
+      reason: 'rejected',
+      token_tail: token.slice(-4),
+      errors,
+      message: 'PRA reached the token but rejected the test invoice — fix the details it lists and test again.',
+    };
+  }
+
+  return {
+    ok: true,
+    mode,
+    http_status: res.status,
+    token_tail: token.slice(-4),
+    message: `PRA accepted the test invoice at its ${mode} validate endpoint — the token, POS ID and reporting IP are valid.`,
+  };
 }
