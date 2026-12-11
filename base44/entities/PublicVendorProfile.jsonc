@@ -1446,11 +1446,24 @@
     },
     "srb": {
       "type": "object",
-      "description": "SRB (Sindh Revenue Board cloud POS) DISPLAY flag only: whether this store reports sales to SRB in real time. Public-safe \u2014 never the POS username, password, POS id or NTN; those live in VendorPaymentCredentials, server-side only.",
+      "description": "SRB (Sindh Revenue Board cloud POS) public display data only: whether this store reports sales to SRB in real time, and the sales-tax rate election it charges at checkout. Public-safe \u2014 never the POS username, password, POS id or NTN; those live in VendorPaymentCredentials, server-side only.",
       "properties": {
         "enabled": {
           "type": "boolean",
           "default": false
+        },
+        "rate_override": {
+          "type": "string",
+          "enum": [
+            "digital_8",
+            "standard_15"
+          ],
+          "default": "digital_8",
+          "enumColors": [
+            "green",
+            "yellow"
+          ],
+          "description": "The SRB rate this outlet charges, published so the customer's bill shows the rate and SST amount the order is actually charged at: \"digital_8\" = 8% on digital payments and 15% on cash (the default); \"standard_15\" only when SRB gave the outlet written permission to charge 15% on digital. Mirrors VendorPaymentCredentials.srb_rate_override, which stays the authority for reporting."
         }
       }
     },

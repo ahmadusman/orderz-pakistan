@@ -16,6 +16,7 @@ export interface Line {
   feed?: number;        // blank lines after
   fbr?: boolean;        // FBR block line — the HTML renderer swaps it for logo + QR
   pra?: boolean;        // PRA (Punjab e-IMS) block line — same treatment
+  srb?: boolean;        // SRB (Sindh cloud POS) block line — same treatment
 }
 
 export interface ReceiptDoc {
@@ -30,6 +31,7 @@ export interface ReceiptDoc {
     isChanged?: boolean;
     fbr?: FbrBlock | null;
     pra?: PraBlock | null;
+    srb?: SrbBlock | null;
   };
 }
 
@@ -103,6 +105,50 @@ export function praLines(pra: PraBlock | null, cols: number): Line[] {
     dash,
     { text: `PRA pending: ${pra.provisionalRef}`, align: 1, bold: true, pra: true },
     { text: "PRA invoice pending — will be confirmed shortly.", align: 1, pra: true },
+  ];
+}
+
+// ── SRB (Sindh Revenue Board cloud POS) ─────────────────────────────────────
+// Mirrors src/lib/srbReceipt.js: reported → fiscal number + the QR SRB issued
+// (its QRCodeLink, printed as-is) + eSRB verify line; queued → provisional
+// invoice id + pending line; failed/not_sent → nothing.
+export interface SrbBlock {
+  status: "reported" | "queued";
+  invoiceNumber?: string;
+  qrUrl?: string;
+  provisionalRef?: string;
+}
+
+// Only an http(s) URL SRB returned is a printable QR image.
+function srbQrUrl(value: any): string {
+  const url = String(value || "").trim();
+  return /^https?:\/\//i.test(url) ? url : "";
+}
+
+export function srbMeta(o: any): SrbBlock | null {
+  if (o?.tax_authority_used !== "srb") return null;
+  const status = o?.tax_status || "not_sent";
+  if (status === "reported" && o?.tax_invoice_number) {
+    return { status: "reported", invoiceNumber: o.tax_invoice_number, qrUrl: srbQrUrl(o.tax_qr_payload) };
+  }
+  if (status === "queued") return { status: "queued", provisionalRef: o?.tax_response?.provisional_ref || "" };
+  return null;
+}
+
+export function srbLines(srb: SrbBlock | null, cols: number): Line[] {
+  if (!srb) return [];
+  const dash: Line = { text: "-".repeat(cols) };
+  if (srb.status === "reported") {
+    return [
+      dash,
+      { text: `SRB Invoice: ${srb.invoiceNumber}`, align: 1, bold: true, srb: true },
+      { text: "Verify on the eSRB app, the SRB website, or SMS the invoice number to 9697.", align: 1, srb: true },
+    ];
+  }
+  return [
+    dash,
+    { text: `SRB pending: ${srb.provisionalRef}`, align: 1, bold: true, srb: true },
+    { text: "SRB invoice pending.", align: 1, srb: true },
   ];
 }
 
@@ -287,13 +333,16 @@ export function buildCustomerReceipt(o: any, profile: VendorProfileLite, width: 
   // PRA (Punjab e-IMS) fiscal block: only when reported or queued.
   const pra = praMeta(o);
   if (pra) lines.push(...praLines(pra, cols));
+  // SRB (Sindh cloud POS) fiscal block: only when reported or queued.
+  const srb = srbMeta(o);
+  if (srb) lines.push(...srbLines(srb, cols));
 
   // Kick the drawer when this is a completed cash sale (opts.kickDrawer) or a
   // cash-on-delivery receipt (cod). Card/digital sales pass neither unless the
   // vendor explicitly enabled drawer_on_card.
   // A bill never kicks the drawer — nothing has been paid yet.
   lines.push({ text: "", feed: 2, cut: true, drawer: !opts.isBill && !!(opts.kickDrawer || cod) });
-  return { type: "receipt", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: opts.isBill ? "bill" : "receipt", isReprint: opts.isReprint, fbr, pra } };
+  return { type: "receipt", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: opts.isBill ? "bill" : "receipt", isReprint: opts.isReprint, fbr, pra, srb } };
 }
 
 // ── Rider / delivery slip ──

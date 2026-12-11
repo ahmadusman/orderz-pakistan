@@ -144,6 +144,9 @@ async function buildProvisionalRef(base44: any, order: any, creds: any): Promise
 // "standard_15", which forces 15% for every method. Mirrors resolveTaxRate in
 // base44/shared/taxAuthority.ts (kept local so the two modules never import each
 // other in a cycle).
+// The PoS service fee SRB raises on each invoice, as it appears on the invoice.
+export const SRB_POS_SERVICE_FEE_LINE = 'Rs. 1 SRB PoS service fee';
+
 export function srbRate(paymentMethod?: string | null, creds?: any): number {
   if (String(creds?.srb_rate_override || '').trim() === 'standard_15') return 15;
   return CASH_METHODS.has(String(paymentMethod || '').trim().toLowerCase()) ? 15 : 8;
@@ -186,6 +189,10 @@ export function buildSrbPayload(order: any, creds: any, profile: any, opts?: { t
   });
 
   const extras = [
+    // SRB bills a Rs. 1 PoS service fee on every invoice. It is SRB's own charge
+    // to the outlet — not money collected from the customer — so it is named on
+    // the invoice and never added to saleValue, taxAmount or netAmount.
+    SRB_POS_SERVICE_FEE_LINE,
     Number(order.delivery_fee) ? `Delivery ${money(order.delivery_fee)}` : '',
     Number(order.packaging_fee) ? `Packaging ${money(order.packaging_fee)}` : '',
     Number(order.other_fees) ? `Other ${money(order.other_fees)}` : '',

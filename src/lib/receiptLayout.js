@@ -5,6 +5,7 @@
 
 import { fbrReceiptMeta, fbrDocLines } from "@/lib/fbrReceipt";
 import { praReceiptMeta, praDocLines } from "@/lib/praReceipt";
+import { srbReceiptMeta, srbDocLines } from "@/lib/srbReceipt";
 
 export const colsFor = (width) => ({ "80mm": 48, "58mm": 32 }[width] || 48);
 
@@ -135,11 +136,14 @@ export function buildCustomerReceipt(o, profile, width, opts = {}) {
   // PRA (Punjab e-IMS) fiscal block: only when reported or queued.
   const pra = praReceiptMeta(o);
   if (pra) lines.push(...praDocLines(pra, cols));
+  // SRB (Sindh cloud POS) fiscal block: only when reported or queued.
+  const srb = srbReceiptMeta(o);
+  if (srb) lines.push(...srbDocLines(srb, cols));
   // Kick the drawer when this is a completed cash sale (opts.kickDrawer) or a
   // cash-on-delivery receipt (cod). Card/digital sales pass neither unless the
   // vendor explicitly enabled drawer_on_card.
   lines.push({ text: "", feed: 2, cut: true, drawer: !!(_kickDrawer || cod) });
-  return { type: "receipt", width, currency: cur, lines, meta: { orderNumber: o.order_number, receiptType: "receipt", isReprint: opts.isReprint, fbr, pra } };
+  return { type: "receipt", width, currency: cur, lines, meta: { orderNumber: o.order_number, receiptType: "receipt", isReprint: opts.isReprint, fbr, pra, srb } };
 }
 
 export function buildRiderSlip(o, profile, width, opts = {}) {

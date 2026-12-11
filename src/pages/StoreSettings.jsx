@@ -584,7 +584,9 @@ export default function StoreSettings() {
           vendor_payment_methods: sanitizePaymentMethods(data.vendor_payment_methods),
           fbr: { enabled: fbrEnabled },
           pra: { enabled: praEnabled },
-          srb: { enabled: srbEnabled },
+          // The rate election is public-safe and is what the customer's bill
+          // reads to show the same rate the order is charged at.
+          srb: { enabled: srbEnabled, rate_override: srbRateOverride },
           design_config: currentUser.design_config || {},
           pwa_config: currentUser.pwa_config || {}
         };

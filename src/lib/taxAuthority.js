@@ -68,7 +68,10 @@ export function vendorAuthority(profile) {
 // server's resolver gives at checkout, with the label the customer reads.
 export function vendorTaxFor(profile, paymentMethod) {
   const authority = vendorAuthority(profile);
-  const rate = resolveTaxRate(authority, paymentMethod);
+  // The vendor's SRB rate election ("standard_15" = SRB's written permission to
+  // charge 15% on digital) is published on the profile so the customer's bill
+  // shows the same rate the server charges the order at.
+  const rate = resolveTaxRate(authority, paymentMethod, { srb_rate_override: profile?.srb?.rate_override });
   if (rate != null) {
     return { rate, label: `${authorityLabel(authority)} sales tax (${rate}%)` };
   }
