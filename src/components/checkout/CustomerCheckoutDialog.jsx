@@ -18,6 +18,7 @@ import BankTransferDetails from './BankTransferDetails';
 import ManualTransferDetails from './ManualTransferDetails';
 import TipSelector from './TipSelector';
 import { resolveTip, tipSettingsOf, toCents } from '@/lib/tipMath';
+import { vendorTaxFor } from '@/lib/taxAuthority';
 import { Minus, Plus, X, Check, AlertCircle, Truck, ShoppingCart, Home, MapPin, Navigation, Tag, CalendarDays, Star, Gift } from 'lucide-react';
 import LoyaltyRedemptionDialog from './LoyaltyRedemptionDialog';
 import { releaseLoyaltyReservation } from '@/lib/loyaltyReservation';
@@ -894,7 +895,7 @@ export default function CustomerCheckoutDialog({
 
             {calculateTax() > 0 && (
               <div className="flex justify-between text-sm">
-                <span>Tax ({profile?.vendor_tax?.name || 'Tax'})</span>
+                <span>{vendorTaxFor(profile, orderForm.payment_method).label}</span>
                 <span>{currency} {calculateTax().toFixed(2)}</span>
               </div>
             )}

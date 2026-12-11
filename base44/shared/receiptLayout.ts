@@ -15,6 +15,7 @@ export interface Line {
   drawer?: boolean;     // kick cash drawer with this line
   feed?: number;        // blank lines after
   fbr?: boolean;        // FBR block line — the HTML renderer swaps it for logo + QR
+  pra?: boolean;        // PRA (Punjab e-IMS) block line — same treatment
 }
 
 export interface ReceiptDoc {
@@ -28,6 +29,7 @@ export interface ReceiptDoc {
     isReprint?: boolean;
     isChanged?: boolean;
     fbr?: FbrBlock | null;
+    pra?: PraBlock | null;
   };
 }
 
@@ -65,6 +67,58 @@ export function fbrLines(fbr: FbrBlock | null, cols: number): Line[] {
     { text: `FBR pending: ${fbr.provisionalRef}`, align: 1, bold: true, fbr: true },
     { text: "FBR invoice pending — will be confirmed shortly.", align: 1, fbr: true },
   ];
+}
+
+// ── PRA (Punjab e-IMS) ──────────────────────────────────────────────────────
+// Mirrors src/lib/praReceipt.js: reported → fiscal number + QR + verify line;
+// queued → provisional USIN + pending line; failed/not_sent → nothing.
+export interface PraBlock {
+  status: "reported" | "queued";
+  invoiceNumber?: string;
+  qrPayload?: string;
+  provisionalRef?: string;
+}
+
+export function praMeta(o: any): PraBlock | null {
+  if (o?.tax_authority_used !== "pra") return null;
+  const status = o?.tax_status || "not_sent";
+  if (status === "reported" && o?.tax_invoice_number) {
+    return { status: "reported", invoiceNumber: o.tax_invoice_number, qrPayload: o.tax_qr_payload || o.tax_invoice_number };
+  }
+  if (status === "queued") return { status: "queued", provisionalRef: o?.tax_response?.provisional_ref || "" };
+  return null;
+}
+
+export function praLines(pra: PraBlock | null, cols: number): Line[] {
+  if (!pra) return [];
+  const dash: Line = { text: "-".repeat(cols) };
+  if (pra.status === "reported") {
+    return [
+      dash,
+      { text: `PRA Invoice: ${pra.invoiceNumber}`, align: 1, bold: true, pra: true },
+      { text: "Verify this invoice with PRA.", align: 1, pra: true },
+    ];
+  }
+  return [
+    dash,
+    { text: `PRA pending: ${pra.provisionalRef}`, align: 1, bold: true, pra: true },
+    { text: "PRA invoice pending — will be confirmed shortly.", align: 1, pra: true },
+  ];
+}
+
+// Names the bill uses for the tax authority (mirrors src/lib/receiptLayout.js).
+const AUTHORITY_SHORT: Record<string, string> = { fbr: "FBR", pra: "PRA", srb: "SRB", kpra: "KPRA", bra: "BRA" };
+
+// Tax line label, e.g. "PRA sales tax (8%)": the rate the sale was actually
+// charged at, named after the authority that charged it.
+function taxLabel(o: any, profile: any): string {
+  const base = Math.max(0, (Number(o?.subtotal) || 0) - (Number(o?.discount_amount) || 0));
+  const pct = base > 0 ? Math.round(((Number(o?.tax_amount) || 0) / base) * 10000) / 100 : 0;
+  const authority = AUTHORITY_SHORT[String(o?.tax_authority_used || "").toLowerCase()]
+    || AUTHORITY_SHORT[String(profile?.tax_authority || "").toLowerCase()]
+    || "";
+  if (authority && pct > 0) return `${authority} sales tax (${pct}%)`;
+  return `${profile?.vendor_tax?.name || "Tax"}${pct > 0 ? ` (${pct}%)` : ""}`;
 }
 
 export interface VendorProfileLite {
@@ -209,7 +263,7 @@ export function buildCustomerReceipt(o: any, profile: VendorProfileLite, width: 
   lines.push({ text: padLine("Subtotal", money(o.subtotal, profile.vendor_currency || "PKR"), cols) });
   if (o.discount_amount > 0) lines.push({ text: padLine(`Discount${o.coupon_code ? ` (${o.coupon_code})` : ""}`, "-" + money(o.discount_amount, profile.vendor_currency || "PKR"), cols) });
   if (o.delivery_fee > 0) lines.push({ text: padLine("Delivery", money(o.delivery_fee, profile.vendor_currency || "PKR"), cols) });
-  if (o.tax_amount > 0) lines.push({ text: padLine(profile.vendor_tax?.name || "Tax", money(o.tax_amount, profile.vendor_currency || "PKR"), cols) });
+  if (o.tax_amount > 0) lines.push({ text: padLine(taxLabel(o, profile), money(o.tax_amount, profile.vendor_currency || "PKR"), cols) });
   if (o.packaging_fee > 0) lines.push({ text: padLine("Packaging", money(o.packaging_fee, profile.vendor_currency || "PKR"), cols) });
   lines.push({ text: padLine("TOTAL", money(o.total_amount, profile.vendor_currency || "PKR"), cols), bold: true, size: "tall" });
 
@@ -230,13 +284,16 @@ export function buildCustomerReceipt(o: any, profile: VendorProfileLite, width: 
 
   const fbr = fbrMeta(o);
   if (fbr) lines.push(...fbrLines(fbr, cols));
+  // PRA (Punjab e-IMS) fiscal block: only when reported or queued.
+  const pra = praMeta(o);
+  if (pra) lines.push(...praLines(pra, cols));
 
   // Kick the drawer when this is a completed cash sale (opts.kickDrawer) or a
   // cash-on-delivery receipt (cod). Card/digital sales pass neither unless the
   // vendor explicitly enabled drawer_on_card.
   // A bill never kicks the drawer — nothing has been paid yet.
   lines.push({ text: "", feed: 2, cut: true, drawer: !opts.isBill && !!(opts.kickDrawer || cod) });
-  return { type: "receipt", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: opts.isBill ? "bill" : "receipt", isReprint: opts.isReprint, fbr } };
+  return { type: "receipt", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: opts.isBill ? "bill" : "receipt", isReprint: opts.isReprint, fbr, pra } };
 }
 
 // ── Rider / delivery slip ──

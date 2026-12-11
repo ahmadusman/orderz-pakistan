@@ -2,6 +2,8 @@ import React, { useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Printer } from 'lucide-react';
 import { fbrReceiptMeta, fbrBlockHtml } from '@/lib/fbrReceipt';
+import { praReceiptMeta, praBlockHtml } from '@/lib/praReceipt';
+import { receiptTaxLabel } from '@/lib/taxAuthority';
 
 export function printThermalReceipt(order, user, printerConfig = {}) {
   const paperWidth = printerConfig.paper_width || '80mm';
@@ -75,7 +77,7 @@ export function printThermalReceipt(order, user, printerConfig = {}) {
           </tr>
           ${order.tax_amount > 0 ? `
           <tr>
-            <td>Tax</td>
+            <td>${receiptTaxLabel(order, user)}</td>
             <td style="text-align:right;">${currency} ${order.tax_amount.toFixed(2)}</td>
           </tr>` : ''}
           ${order.discount_amount > 0 ? `
@@ -99,6 +101,7 @@ export function printThermalReceipt(order, user, printerConfig = {}) {
         <br/>
       </div>
       ${fbrBlockHtml(fbrReceiptMeta(order))}
+      ${praBlockHtml(praReceiptMeta(order))}
     </body>
     </html>
   `;

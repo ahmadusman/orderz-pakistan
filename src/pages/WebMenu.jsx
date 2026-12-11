@@ -23,6 +23,7 @@ import { detectWebSource, referringChannelFromURL } from '@/lib/orderSources';
 import { invokeErrorMessage, orderErrorMessage } from '@/lib/orderErrorMessage';
 import { GOOGLE_FONTS } from '@/lib/googleFonts';
 import { taxAmountFor } from '@/lib/taxCalc';
+import { vendorTaxFor } from '@/lib/taxAuthority';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Star, MapPin, Clock, Truck, ShoppingBag, Plus, Minus, X, Search,
@@ -398,11 +399,14 @@ export default function WebMenu({ previewMode, previewData } = {}) {
     return 0;
   }, [orderType, profile, cart, deliveryZones, customerLocation, distance]);
   // WEB DISCOUNT: none — item discounts are already inside the subtotal and web checkout has no coupon; the gift card is applied AFTER tax as a payment, never through this discount argument.
-  const calculateTax = useCallback(() => taxAmountFor(calculateSubtotal(), 0, profile?.vendor_tax?.percentage || 0), [profile, cart]);
+  // Sales tax follows the store's tax authority for the chosen payment method
+  // (PRA: 8% digital, 16% cash/COD) — the same resolver the server charges with,
+  // so the cart, the checkout and the printed bill always agree.
+  const calculateTax = useCallback(() => taxAmountFor(calculateSubtotal(), 0, vendorTaxFor(profile, orderForm.payment_method).rate), [profile, cart, orderForm.payment_method]);
   const calculateTotal = useCallback(() => {
     const raw = calculateSubtotal() + calculateDeliveryFee() + calculateTax() + (profile?.vendor_packaging_fee || 0);
     return raw;
-  }, [cart, profile, orderType]);
+  }, [cart, profile, orderType, orderForm.payment_method]);
   const calculateGiftCardDiscount = useCallback(() => {
     if (!appliedGiftCard) return 0;
     return Math.min(appliedGiftCard.amount, calculateTotal());

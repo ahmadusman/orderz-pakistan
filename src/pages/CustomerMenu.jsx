@@ -23,6 +23,7 @@ import { invokeErrorMessage, orderErrorMessage } from '@/lib/orderErrorMessage';
 import { validateCustomerOrder } from '@/lib/validateOrder';
 import { getBannerSize } from '@/lib/bannerSize';
 import { taxAmountFor } from '@/lib/taxCalc';
+import { vendorTaxFor } from '@/lib/taxAuthority';
 import {
   Search, ShoppingCart, X,
   Star, MapPin, Clock, Share2, Home, AlertCircle, Navigation, Smartphone, Utensils
@@ -1060,8 +1061,10 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
 
   // Shared tax module (mirrors base44/shared/taxCalc.ts): discounted base, so
   // the client and the server engine produce the SAME tax for every order.
+  // Sales tax follows the store's tax authority for the chosen payment method
+  // (PRA: 8% digital, 16% cash/COD) — the same resolver the server charges with.
   const calculateTax = () =>
-    taxAmountFor(calculateSubtotal(), calculateDiscount(), profile?.vendor_tax?.percentage || 0);
+    taxAmountFor(calculateSubtotal(), calculateDiscount(), vendorTaxFor(profile, orderForm.payment_method).rate);
 
   const calculateTotal = () =>
     Math.max(0, calculateSubtotal() - calculateDiscount() + calculateDeliveryFee() + calculateTax() + calculateOtherFees());

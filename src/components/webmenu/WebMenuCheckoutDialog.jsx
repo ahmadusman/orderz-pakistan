@@ -17,6 +17,7 @@ import ManualTransferDetails from '@/components/checkout/ManualTransferDetails';
 import TipSelector from '@/components/checkout/TipSelector';
 import SavedAddressPicker from '@/components/checkout/SavedAddressPicker';
 import { resolveTip, tipSettingsOf, toCents } from '@/lib/tipMath';
+import { vendorTaxFor } from '@/lib/taxAuthority';
 
 /**
  * Checkout dialog used by WebMenu (and the Foodgo layout on WebMenu).
@@ -130,7 +131,7 @@ export default function WebMenuCheckoutDialog({
           <div className="border-t pt-3 space-y-1 text-sm">
             <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>{currency} {calculateSubtotal().toFixed(2)}</span></div>
             {calculateDeliveryFee() > 0 && <div className="flex justify-between text-gray-600"><span>Delivery</span><span>{currency} {calculateDeliveryFee().toFixed(2)}</span></div>}
-            {calculateTax() > 0 && <div className="flex justify-between text-gray-600"><span>Tax</span><span>{currency} {calculateTax().toFixed(2)}</span></div>}
+            {calculateTax() > 0 && <div className="flex justify-between text-gray-600"><span>{vendorTaxFor(profile, orderForm.payment_method).label}</span><span>{currency} {calculateTax().toFixed(2)}</span></div>}
             {tipAmount > 0 && <div className="flex justify-between text-gray-600"><span>Tip{tipPreview.tip_percent ? ` (${tipPreview.tip_percent}%)` : ''}</span><span>{currency} {tipAmount.toFixed(2)}</span></div>}
             <div className="flex justify-between font-bold text-gray-900 pt-2 border-t"><span>Total</span><span>{currency} {withTip(calculateTotal()).toFixed(2)}</span></div>
             {appliedGiftCard && (

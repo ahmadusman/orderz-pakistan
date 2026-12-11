@@ -26,7 +26,64 @@ export const TAX_AUTHORITIES = {
 export const AUTHORITY_OPTIONS = Object.values(TAX_AUTHORITIES);
 
 // Authorities whose invoicing driver exists today.
-export const AUTHORITY_DRIVER_READY = ['fbr'];
+export const AUTHORITY_DRIVER_READY = ['fbr', 'pra'];
+
+// Payment methods that count as CASH for tax purposes — everything else (card,
+// wallet, QR, Raast, PayFast, bank transfer) is digital. Mirrors the server.
+const CASH_METHODS = new Set(['cash', 'cod', 'cash_on_delivery', 'counter_cash', 'cash_delivery']);
+
+export function isCashPaymentMethod(paymentMethod) {
+  return CASH_METHODS.has(String(paymentMethod || '').trim().toLowerCase());
+}
+
+export function normalizeAuthority(value) {
+  const v = String(value || '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(TAX_AUTHORITIES, v) ? v : 'none';
+}
+
+// Sales-tax percentage for an authority + payment method, or null when the
+// authority has no rate of its own (the store's own tax then applies).
+export function resolveTaxRate(authority, paymentMethod) {
+  const config = TAX_AUTHORITIES[normalizeAuthority(authority)];
+  if (!config) return null;
+  const rate = isCashPaymentMethod(paymentMethod) ? config.cash_rate : config.digital_rate;
+  return typeof rate === 'number' ? rate : null;
+}
+
+// The authority this store invoices under, as published on its public profile.
+export function vendorAuthority(profile) {
+  const explicit = normalizeAuthority(profile?.tax_authority);
+  if (explicit !== 'none') return explicit;
+  if (profile?.pra?.enabled) return 'pra';
+  if (profile?.fbr?.enabled) return 'fbr';
+  return 'none';
+}
+
+// What the customer is charged for this payment method — the same answer the
+// server's resolver gives at checkout, with the label the customer reads.
+export function vendorTaxFor(profile, paymentMethod) {
+  const authority = vendorAuthority(profile);
+  const rate = resolveTaxRate(authority, paymentMethod);
+  if (rate != null) {
+    return { rate, label: `${authorityLabel(authority)} sales tax (${rate}%)` };
+  }
+  const pct = Number(profile?.vendor_tax?.percentage) || 0;
+  return {
+    rate: pct,
+    label: `${profile?.vendor_tax?.name || 'Tax'}${pct ? ` (${pct}%)` : ''}`,
+  };
+}
+
+// Label for a printed bill/receipt line, e.g. "PRA sales tax (8%)". The rate is
+// the one the sale was actually charged at (order tax / taxable base).
+export function receiptTaxLabel(order, profile) {
+  const base = Math.max(0, (Number(order?.subtotal) || 0) - (Number(order?.discount_amount) || 0));
+  const pct = base > 0 ? Math.round(((Number(order?.tax_amount) || 0) / base) * 10000) / 100 : 0;
+  const reported = normalizeAuthority(order?.tax_authority_used);
+  const authority = reported !== 'none' ? reported : vendorAuthority(profile);
+  if (authority !== 'none' && pct > 0) return `${authorityLabel(authority)} sales tax (${pct}%)`;
+  return `${profile?.vendor_tax?.name || 'Tax'}${pct > 0 ? ` (${pct}%)` : ''}`;
+}
 
 export function defaultAuthorityForProvince(province) {
   const p = String(province || '').trim().toLowerCase();
