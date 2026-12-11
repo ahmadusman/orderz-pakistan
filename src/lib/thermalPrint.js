@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import {
   buildKitchenTicket, buildCustomerReceipt, buildRiderSlip, buildTestPage,
 } from "@/lib/receiptLayout";
+import { fbrBlockHtml } from "@/lib/fbrReceipt";
 
 export { buildKitchenTicket, buildCustomerReceipt, buildRiderSlip, buildTestPage };
 
@@ -18,7 +19,7 @@ function escapeHtml(s) {
 // Render a ReceiptDoc to a full HTML document string for an 80mm or 58mm roll.
 export function renderReceiptHTML(doc, profile = {}) {
   const width = doc.width || "80mm";
-  const linesHtml = (doc.lines || []).map((ln) => {
+  const linesHtml = (doc.lines || []).filter((ln) => !ln.fbr).map((ln) => {
     let text = ln.text || "";
     let inner = escapeHtml(text);
     // Placeholders → rich bits
@@ -50,7 +51,7 @@ export function renderReceiptHTML(doc, profile = {}) {
     .rtl { direction: rtl; text-align: right; }
     img { display: block; margin: 0 auto; }
     @media print { body { width: ${width}; } }
-  </style></head><body>${linesHtml}</body></html>`;
+  </style></head><body>${linesHtml}${fbrBlockHtml(doc.meta?.fbr)}</body></html>`;
 }
 
 // Open a print window for a rendered doc. Returns true if the window opened.

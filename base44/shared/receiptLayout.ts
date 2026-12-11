@@ -14,6 +14,7 @@ export interface Line {
   cut?: boolean;        // cut after this line
   drawer?: boolean;     // kick cash drawer with this line
   feed?: number;        // blank lines after
+  fbr?: boolean;        // FBR block line — the HTML renderer swaps it for logo + QR
 }
 
 export interface ReceiptDoc {
@@ -26,7 +27,44 @@ export interface ReceiptDoc {
     receiptType: ReceiptType;
     isReprint?: boolean;
     isChanged?: boolean;
+    fbr?: FbrBlock | null;
   };
+}
+
+// FBR Digital Invoicing block (Pakistan instance). Mirrors src/lib/fbrReceipt.js:
+// reported → invoice number + QR + verify line; queued → provisional ref;
+// failed/not_sent → nothing at all.
+export interface FbrBlock {
+  status: "reported" | "queued";
+  invoiceNumber?: string;
+  qrPayload?: string;
+  provisionalRef?: string;
+}
+
+export function fbrMeta(o: any): FbrBlock | null {
+  const status = o?.fbr_status || "not_sent";
+  if (status === "reported" && o?.fbr_invoice_number) {
+    return { status: "reported", invoiceNumber: o.fbr_invoice_number, qrPayload: o.fbr_qr_payload || o.fbr_invoice_number };
+  }
+  if (status === "queued") return { status: "queued", provisionalRef: o?.fbr_provisional_ref || "" };
+  return null;
+}
+
+export function fbrLines(fbr: FbrBlock | null, cols: number): Line[] {
+  if (!fbr) return [];
+  const dash: Line = { text: "-".repeat(cols) };
+  if (fbr.status === "reported") {
+    return [
+      dash,
+      { text: `FBR Invoice: ${fbr.invoiceNumber}`, align: 1, bold: true, fbr: true },
+      { text: "Verify this invoice on the Tax Asaan app or SMS the invoice number to 9966.", align: 1, fbr: true },
+    ];
+  }
+  return [
+    dash,
+    { text: `FBR pending: ${fbr.provisionalRef}`, align: 1, bold: true, fbr: true },
+    { text: "FBR invoice pending — will be confirmed shortly.", align: 1, fbr: true },
+  ];
 }
 
 export interface VendorProfileLite {
@@ -128,9 +166,11 @@ export function buildKitchenTicket(o: any, profile: VendorProfileLite, width: "8
     lines.push({ text: o.notes, bold: true, rtl: /[\u0600-\u06FF]/.test(o.notes) });
   }
 
+  const fbr = fbrMeta(o);
+  if (fbr) lines.push(...fbrLines(fbr, cols));
   lines.push({ text: "", feed: 2 });
   lines.push({ text: "", cut: true, drawer: false });
-  return { type: "kitchen", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: "kitchen", isReprint: opts.isReprint, isChanged: opts.isChanged } };
+  return { type: "kitchen", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: "kitchen", isReprint: opts.isReprint, isChanged: opts.isChanged, fbr } };
 }
 
 // ── Customer receipt ──
@@ -188,12 +228,15 @@ export function buildCustomerReceipt(o: any, profile: VendorProfileLite, width: 
   if (t.show_review_qr) lines.push({ text: "[review-qr]", align: 1 });
   if (t.social_handles) lines.push({ text: t.social_handles, align: 1 });
 
+  const fbr = fbrMeta(o);
+  if (fbr) lines.push(...fbrLines(fbr, cols));
+
   // Kick the drawer when this is a completed cash sale (opts.kickDrawer) or a
   // cash-on-delivery receipt (cod). Card/digital sales pass neither unless the
   // vendor explicitly enabled drawer_on_card.
   // A bill never kicks the drawer — nothing has been paid yet.
   lines.push({ text: "", feed: 2, cut: true, drawer: !opts.isBill && !!(opts.kickDrawer || cod) });
-  return { type: "receipt", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: opts.isBill ? "bill" : "receipt", isReprint: opts.isReprint } };
+  return { type: "receipt", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: opts.isBill ? "bill" : "receipt", isReprint: opts.isReprint, fbr } };
 }
 
 // ── Rider / delivery slip ──

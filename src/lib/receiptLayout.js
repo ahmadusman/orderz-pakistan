@@ -3,6 +3,8 @@
 // receipts. (Mirroring follows the app convention for shared modules that must
 // run in both the edge runtime and the browser bundle.)
 
+import { fbrReceiptMeta, fbrDocLines } from "@/lib/fbrReceipt";
+
 export const colsFor = (width) => ({ "80mm": 48, "58mm": 32 }[width] || 48);
 
 export const money = (n, currency) => `${currency} ${(Number(n || 0)).toFixed(2)}`;
@@ -61,9 +63,12 @@ export function buildKitchenTicket(o, profile, width, opts = {}) {
     if (Array.isArray(it.addons)) for (const a of it.addons) lines.push({ text: `    - ${a}`, rtl: rtl(a) });
   }
   if (o.notes) { lines.push({ text: "-".repeat(cols) }); lines.push({ text: "NOTE:", bold: true }); lines.push({ text: o.notes, bold: true, rtl: rtl(o.notes) }); }
+  // FBR Digital Invoicing block (Pakistan): only when reported or queued.
+  const fbr = fbrReceiptMeta(o);
+  if (fbr) lines.push(...fbrDocLines(fbr, cols));
   lines.push({ text: "", feed: 2 });
   lines.push({ text: "", cut: true });
-  return { type: "kitchen", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: "kitchen", isReprint: opts.isReprint, isChanged: opts.isChanged } };
+  return { type: "kitchen", width, currency: profile.vendor_currency || "PKR", lines, meta: { orderNumber: o.order_number, receiptType: "kitchen", isReprint: opts.isReprint, isChanged: opts.isChanged, fbr } };
 }
 
 export function buildCustomerReceipt(o, profile, width, opts = {}) {
@@ -108,11 +113,14 @@ export function buildCustomerReceipt(o, profile, width, opts = {}) {
   for (const l of wrap(t.footer_text || "Thank you for your visit!", cols)) lines.push({ text: l, align: 1 });
   if (t.show_review_qr) lines.push({ text: "[review-qr]", align: 1 });
   if (t.social_handles) lines.push({ text: t.social_handles, align: 1 });
+  // FBR Digital Invoicing block (Pakistan): only when reported or queued.
+  const fbr = fbrReceiptMeta(o);
+  if (fbr) lines.push(...fbrDocLines(fbr, cols));
   // Kick the drawer when this is a completed cash sale (opts.kickDrawer) or a
   // cash-on-delivery receipt (cod). Card/digital sales pass neither unless the
   // vendor explicitly enabled drawer_on_card.
   lines.push({ text: "", feed: 2, cut: true, drawer: !!(_kickDrawer || cod) });
-  return { type: "receipt", width, currency: cur, lines, meta: { orderNumber: o.order_number, receiptType: "receipt", isReprint: opts.isReprint } };
+  return { type: "receipt", width, currency: cur, lines, meta: { orderNumber: o.order_number, receiptType: "receipt", isReprint: opts.isReprint, fbr } };
 }
 
 export function buildRiderSlip(o, profile, width, opts = {}) {

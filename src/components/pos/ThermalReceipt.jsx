@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Printer } from 'lucide-react';
+import { fbrReceiptMeta, fbrBlockHtml } from '@/lib/fbrReceipt';
 
 export function printThermalReceipt(order, user, printerConfig = {}) {
   const paperWidth = printerConfig.paper_width || '80mm';
@@ -97,6 +98,7 @@ export function printThermalReceipt(order, user, printerConfig = {}) {
         ${printerConfig.receipt_footer || 'Thank you for your visit!'}
         <br/>
       </div>
+      ${fbrBlockHtml(fbrReceiptMeta(order))}
     </body>
     </html>
   `;
