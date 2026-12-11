@@ -15,6 +15,11 @@ const ENDPOINTS: Record<string, string> = {
   production: 'https://gw.fbr.gov.pk/di_data/v1/di/postinvoicedata',
 };
 
+// Sandbox only: FBR runs the very same payload through the same rules WITHOUT
+// issuing an invoice, so the vendor learns exactly what FBR objects to before a
+// real posting attempt.
+const VALIDATE_ENDPOINT = 'https://gw.fbr.gov.pk/di_data/v1/di/validateinvoicedata_sb';
+
 // FBR's generic values for a walk-in, unregistered buyer.
 const UNREGISTERED_NTN = '0000000000000';
 const UNREGISTERED_TYPE = 'Unregistered';
@@ -37,6 +42,31 @@ function pickInvoiceNumber(data: any): string {
     data?.invoiceNumber ?? data?.IRN ?? data?.irn ?? data?.invoice_number
     ?? data?.validationResponse?.invoiceNumber ?? ''
   ).trim();
+}
+
+// What FBR objected to, in words the vendor can act on. FBR answers with
+// statusCode/status/errorCode/error (and sometimes an errors[] array).
+function fbrErrors(data: any, httpStatus: number): string[] {
+  const out: string[] = [];
+  const push = (v: any) => {
+    const s = String(v ?? '').trim();
+    if (s && !out.includes(s)) out.push(s);
+  };
+  if (data && typeof data === 'object') {
+    push(data.error);
+    push(data.errorCode);
+    push(data.message);
+    if (Array.isArray(data.errors)) {
+      for (const e of data.errors) {
+        if (typeof e === 'string') push(e);
+        else push(e?.error || e?.message || e?.errorCode || '');
+      }
+    }
+    const code = String(data.statusCode ?? '').trim();
+    if (code && !['00', '0', '0000'].includes(code)) push(`FBR statusCode ${code}`);
+  }
+  if (!out.length && httpStatus >= 400) push(`FBR answered HTTP ${httpStatus}`);
+  return out;
 }
 
 export default async function (req: Request) {
@@ -126,6 +156,45 @@ export default async function (req: Request) {
       payload.scenarioId = creds.fbr_default_scenario_id;
     }
 
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' };
+
+    // Sandbox: validate first so FBR's own validation errors reach the vendor
+    // instead of a bare failed posting.
+    if (mode === 'sandbox') {
+      let vres: Response | null = null;
+      try {
+        vres = await fetch(VALIDATE_ENDPOINT, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(20000),
+        });
+      } catch (err: any) {
+        const provisional = await buildProvisionalRef(base44, order, creds);
+        console.error('[FBR] validation network failure:', err?.message || err);
+        await base44.asServiceRole.entities.Order.update(order.id, {
+          fbr_status: 'queued',
+          fbr_provisional_ref: provisional,
+          fbr_response: { stage: 'validation', error: String(err?.message || err), mode, at: new Date().toISOString() },
+        });
+        return Response.json({ status: 'queued', stage: 'validation', provisional_ref: provisional });
+      }
+
+      const vraw = await vres.text();
+      let vdata: any = null;
+      try { vdata = vraw ? JSON.parse(vraw) : null; } catch { vdata = { raw: vraw }; }
+      console.log(`[FBR] validate ${vres.status}:`, vraw.slice(0, 1000));
+
+      const errors = fbrErrors(vdata, vres.status);
+      if (errors.length) {
+        await base44.asServiceRole.entities.Order.update(order.id, {
+          fbr_status: 'failed',
+          fbr_response: { stage: 'validation', http_status: vres.status, errors, response: vdata, mode, at: new Date().toISOString() },
+        });
+        return Response.json({ status: 'failed', stage: 'validation', http_status: vres.status, errors, response: vdata });
+      }
+    }
+
     const endpoint = ENDPOINTS[mode];
     console.log(`[FBR] reporting order ${order.id} → ${mode} (token ${maskToken(token)}, ${items.length} line(s), total ${order.total_amount})`);
 
@@ -133,7 +202,7 @@ export default async function (req: Request) {
     try {
       res = await fetch(endpoint, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers,
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(20000),
       });

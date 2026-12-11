@@ -43,6 +43,7 @@ export default async function (req: Request) {
       fbr_seller_address: c.fbr_seller_address || '',
       fbr_pos_id: c.fbr_pos_id || '',
       fbr_default_scenario_id: c.fbr_default_scenario_id || '',
+      fbr_passed_scenarios: Array.isArray(c.fbr_passed_scenarios) ? c.fbr_passed_scenarios : [],
       fbr_token_sandbox_configured: !!c.fbr_token_sandbox,
       fbr_token_production_configured: !!c.fbr_token_production,
     });

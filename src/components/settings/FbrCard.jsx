@@ -5,6 +5,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import FbrConnectionTest from '@/components/settings/FbrConnectionTest';
+import FbrSandboxChecklist from '@/components/settings/FbrSandboxChecklist';
 
 // FBR DIGITAL INVOICING — real-time POS sales reporting to Pakistan's FBR.
 //
@@ -28,7 +30,7 @@ const FALLBACK_PROVINCES = [
   { code: '7', name: 'Azad Jammu & Kashmir' },
 ];
 
-export default function FbrCard({ fbr = {}, updateFbr, credMask = {} }) {
+export default function FbrCard({ fbr = {}, updateFbr, credMask = {}, targetVendorId }) {
   const [provinces, setProvinces] = useState([]);
   const [loadingProvinces, setLoadingProvinces] = useState(true);
 
@@ -195,6 +197,16 @@ export default function FbrCard({ fbr = {}, updateFbr, credMask = {} }) {
                 placeholder={productionTokenSaved ? '•••• saved — enter a new token to replace' : 'IRIS production bearer token'}
               />
             </div>
+          </div>
+        )}
+
+        {fbr.enabled && (
+          <div className="space-y-4">
+            <FbrConnectionTest mode={mode} targetVendorId={targetVendorId} />
+            <FbrSandboxChecklist
+              scenarios={fbr.passed_scenarios || []}
+              onChange={(list) => updateFbr('passed_scenarios', list)}
+            />
           </div>
         )}
       </CardContent>

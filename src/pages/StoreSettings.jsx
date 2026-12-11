@@ -99,6 +99,7 @@ export default function StoreSettings() {
     fbr: {
       enabled: false,
       mode: '',
+      passed_scenarios: [],
       seller_ntncnic: '',
       seller_strn: '',
       seller_business_name: '',
@@ -198,7 +199,8 @@ export default function StoreSettings() {
         seller_province: prev.fbr?.seller_province || credMask.fbr_seller_province || '',
         seller_address: prev.fbr?.seller_address || credMask.fbr_seller_address || '',
         pos_id: prev.fbr?.pos_id || credMask.fbr_pos_id || '',
-        default_scenario_id: prev.fbr?.default_scenario_id || credMask.fbr_default_scenario_id || ''
+        default_scenario_id: prev.fbr?.default_scenario_id || credMask.fbr_default_scenario_id || '',
+        passed_scenarios: (prev.fbr?.passed_scenarios?.length ? prev.fbr.passed_scenarios : credMask.fbr_passed_scenarios) || []
       }
     }));
   }, [credMask, currentUser]);
@@ -294,6 +296,7 @@ export default function StoreSettings() {
       fbr: {
         enabled: currentUser.fbr?.enabled === true,
         mode: '',
+        passed_scenarios: [],
         seller_ntncnic: '',
         seller_strn: '',
         seller_business_name: '',
@@ -338,6 +341,7 @@ export default function StoreSettings() {
       delete data.fbr; // never written to the User record
       const fbrEnabled = fbr.enabled === true;
       const fbrMode = fbr.mode || credMask.fbr_mode || 'sandbox';
+      const fbrScenarios = Array.isArray(fbr.passed_scenarios) ? fbr.passed_scenarios : [];
       const fbrPayload = {
         fbr_enabled: fbrEnabled,
         fbr_mode: fbrMode,
@@ -348,12 +352,15 @@ export default function StoreSettings() {
         fbr_seller_address: fbr.seller_address || '',
         fbr_pos_id: fbr.pos_id || '',
         fbr_default_scenario_id: fbr.default_scenario_id || '',
+        fbr_passed_scenarios: fbrScenarios,
         fbr_token_sandbox: fbr.token_sandbox || '',
         fbr_token_production: fbr.token_production || ''
       };
+      const scenarioIds = (list) => (Array.isArray(list) ? list : []).map(s => String(s?.scenario_id || ''));
       const fbrTouched = fbrEnabled !== (credMask.fbr_enabled === true)
         || fbrMode !== (credMask.fbr_mode || 'sandbox')
-        || Object.values(fbrPayload).some(v => typeof v === 'string' && v.trim() !== '');
+        || Object.values(fbrPayload).some(v => typeof v === 'string' && v.trim() !== '')
+        || JSON.stringify(scenarioIds(fbrScenarios)) !== JSON.stringify(scenarioIds(credMask.fbr_passed_scenarios));
 
       // Save to User entity — only when editing your own account.
       // When an admin is viewing another vendor (claimed or unclaimed listing),
@@ -708,7 +715,7 @@ export default function StoreSettings() {
               <PaymentMethodsSection formData={formData} updatePaymentMethod={updatePaymentMethod} gatewayAvailable={gatewayAvailable} gatewayImplemented={gatewayImplemented} credMask={credMask} squareConn={squareConn} />
               {/* FBR Digital Invoicing — tax reporting, deliberately separate from
                   the payment methods above (it never affects how customers pay). */}
-              <FbrCard fbr={formData.fbr} updateFbr={updateFbr} credMask={credMask} />
+              <FbrCard fbr={formData.fbr} updateFbr={updateFbr} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
             </div>
           </TabsContent>
 

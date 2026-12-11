@@ -41,6 +41,22 @@ export default async function (req: Request) {
     if (body.fbr_token_sandbox) update.fbr_token_sandbox = String(body.fbr_token_sandbox).trim();
     if (body.fbr_token_production) update.fbr_token_production = String(body.fbr_token_production).trim();
 
+    // FBR sandbox checklist — the scenario ids the vendor recorded as passed.
+    // Normalised (upper-case, de-duplicated) so the same scenario is never
+    // recorded twice.
+    if (Array.isArray(body.fbr_passed_scenarios)) {
+      const seen = new Set<string>();
+      const rows: any[] = [];
+      for (const raw of body.fbr_passed_scenarios) {
+        const id = String(raw?.scenario_id ?? raw ?? '').trim().toUpperCase();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        rows.push({ scenario_id: id, recorded_at: String(raw?.recorded_at || '') || new Date().toISOString() });
+        if (rows.length >= 100) break;
+      }
+      update.fbr_passed_scenarios = rows;
+    }
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
         if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production'].includes(f)) {
@@ -79,6 +95,7 @@ export default async function (req: Request) {
       fbr_seller_address: record?.fbr_seller_address || '',
       fbr_pos_id: record?.fbr_pos_id || '',
       fbr_default_scenario_id: record?.fbr_default_scenario_id || '',
+      fbr_passed_scenarios: Array.isArray(record?.fbr_passed_scenarios) ? record.fbr_passed_scenarios : [],
       fbr_token_sandbox_configured: !!record?.fbr_token_sandbox,
       fbr_token_production_configured: !!record?.fbr_token_production,
     });
