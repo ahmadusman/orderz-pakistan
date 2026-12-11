@@ -13,6 +13,70 @@
 // Every request and response is logged with the token MASKED — the raw token
 // must never reach a log line, an order record or a response body.
 
+// LOCAL PRE-FLIGHT VALIDATION — the invoice is checked before it is sent, so a
+// mistake in our own payload is caught here instead of coming back as a bare
+// BRA error. Numbers must be real numbers (no currency symbols, nothing
+// negative), the required seller/POS identity must be present, and the totals
+// must add up.
+export function validateBraPayload(payload: any): string[] {
+  const errors: string[] = [];
+  const isNum = (v: any) => typeof v === 'number' && Number.isFinite(v);
+  const need = (ok: boolean, message: string) => { if (!ok) errors.push(message); };
+
+  need(!!String(payload?.POSID ?? '').trim(), 'POS ID is missing');
+  const usin = String(payload?.USIN ?? '').trim();
+  need(!!usin, 'Invoice number is missing');
+  need(usin.length <= 50, 'Invoice number is longer than 50 characters');
+  need(!!String(payload?.DateTime ?? '').trim(), 'Invoice date/time is missing');
+  need(!!String(payload?.SellerNTN ?? '').trim(), 'Seller NTN is missing');
+  need(!!String(payload?.SellerBusinessName ?? '').trim(), 'Seller business name is missing');
+  need(!!String(payload?.SellerAddress ?? '').trim(), 'Seller address is missing');
+
+  for (const [field, label] of [
+    ['TotalBillAmount', 'Total bill amount'],
+    ['TotalSaleValue', 'Total sale value'],
+    ['TotalTaxCharged', 'Total tax'],
+    ['Discount', 'Discount'],
+    ['TotalQuantity', 'Total quantity'],
+  ] as [string, string][]) {
+    const value = payload?.[field];
+    need(isNum(value), `${label} must be a number`);
+    if (isNum(value)) need(value >= 0, `${label} cannot be negative`);
+  }
+  if (isNum(payload?.TotalBillAmount)) need(payload.TotalBillAmount > 0, 'Total bill amount must be greater than zero');
+
+  const items = Array.isArray(payload?.Items) ? payload.Items : [];
+  need(items.length > 0, 'The invoice has no items');
+  items.forEach((item: any, index: number) => {
+    const n = index + 1;
+    need(!!String(item?.ItemName ?? '').trim(), `Item ${n}: description is missing`);
+    need(!!String(item?.PCTCode ?? '').trim(), `Item ${n}: classification code is missing`);
+    for (const [field, label] of [
+      ['Quantity', 'quantity'],
+      ['SaleValue', 'value'],
+      ['TaxCharged', 'tax'],
+      ['TotalAmount', 'total'],
+    ] as [string, string][]) {
+      const value = item?.[field];
+      need(isNum(value), `Item ${n}: ${label} must be a number`);
+      if (isNum(value)) need(value >= 0, `Item ${n}: ${label} cannot be negative`);
+    }
+    if (isNum(item?.Quantity)) need(item.Quantity > 0, `Item ${n}: quantity must be greater than zero`);
+    if (isNum(item?.SaleValue) && isNum(item?.TaxCharged) && isNum(item?.TotalAmount)) {
+      need(Math.abs(item.SaleValue + item.TaxCharged - item.TotalAmount) <= 0.05, `Item ${n}: total does not equal value + tax`);
+    }
+  });
+
+  if (isNum(payload?.TotalSaleValue) && isNum(payload?.TotalTaxCharged) && isNum(payload?.TotalBillAmount)) {
+    need(
+      Math.abs(payload.TotalSaleValue + payload.TotalTaxCharged - payload.TotalBillAmount) <= 0.05,
+      'Total bill amount does not equal sale value + tax',
+    );
+  }
+
+  return errors;
+}
+
 export type BraResult = {
   status: 'reported' | 'failed' | 'queued' | 'not_sent';
   skipped?: boolean;
@@ -215,7 +279,9 @@ export async function reportOrderToBra(base44: any, order: any): Promise<BraResu
   const totalQuantity = items.reduce((sum: number, i: any) => sum + i.Quantity, 0);
   const totalBillAmount = money(totalSaleValue + taxTotal);
   const posId = /^\d+$/.test(String(creds.bra_pos_id || '')) ? Number(creds.bra_pos_id) : String(creds.bra_pos_id || '');
-  const usin = String(order.order_number || order.id);
+  // The fiscal invoice number is OUR order id: unique per POS, stable across
+  // retries, and the same value the receipt prints.
+  const usin = String(order.id);
   const dateTime = pkDateTime(new Date(order.created_date || Date.now()));
 
   const payload: Record<string, any> = {
@@ -248,46 +314,13 @@ export async function reportOrderToBra(base44: any, order: any): Promise<BraResu
     Accept: 'application/json',
   };
 
-  console.log(`[BRA] ${mode} validate → USIN ${usin} (token ${maskToken(token)}, POS ${creds.bra_pos_id || '(none)'})`);
+  console.log(`[BRA] ${mode} post → USIN ${usin} (token ${maskToken(token)}, POS ${creds.bra_pos_id || '(none)'})`);
 
-  // 1. VALIDATE. BRA checks the invoice before it is posted, so its own
-  // objections reach the vendor before a posting attempt instead of after a bare
-  // failure.
-  let vres: Response;
-  try {
-    vres = await fetch(endpoints.validate, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(20000),
-    });
-  } catch (err: any) {
-    const provisional = await buildProvisionalRef(base44, order, creds);
-    console.error('[BRA] validation network failure:', err?.message || err);
-    await base44.asServiceRole.entities.Order.update(order.id, {
-      tax_authority_used: 'bra',
-      tax_status: 'queued',
-      tax_response: {
-        authority: 'bra',
-        driver: 'reportInvoiceToBRA',
-        status: 'queued',
-        stage: 'validation',
-        error: String(err?.message || err),
-        provisional_ref: provisional,
-        mode,
-        at: new Date().toISOString(),
-      },
-    });
-    return { status: 'queued', stage: 'validation', provisional_ref: provisional };
-  }
-
-  const vraw = await vres.text();
-  let vdata: any = null;
-  try { vdata = vraw ? JSON.parse(vraw) : null; } catch { vdata = { raw: vraw }; }
-  console.log(`[BRA] validate ${vres.status}:`, vraw.slice(0, 1000));
-
-  const validationErrors = braErrors(vdata, vres.status);
-  if (validationErrors.length) {
+  // LOCAL VALIDATION, then POST. Our own payload is checked first so a mistake in
+  // it never becomes a bare BRA error on the vendor's screen.
+  const localErrors = validateBraPayload(payload);
+  if (localErrors.length) {
+    console.error('[BRA] payload rejected locally:', localErrors.join(' | '));
     await base44.asServiceRole.entities.Order.update(order.id, {
       tax_authority_used: 'bra',
       tax_status: 'failed',
@@ -296,17 +329,15 @@ export async function reportOrderToBra(base44: any, order: any): Promise<BraResu
         driver: 'reportInvoiceToBRA',
         status: 'failed',
         stage: 'validation',
-        http_status: vres.status,
-        errors: validationErrors,
-        response: vdata,
+        errors: localErrors,
         mode,
         at: new Date().toISOString(),
       },
     });
-    return { status: 'failed', stage: 'validation', http_status: vres.status, errors: validationErrors, response: vdata };
+    return { status: 'failed', stage: 'validation', errors: localErrors };
   }
 
-  // 2. POST the invoice.
+  // POST the invoice.
   let res: Response;
   try {
     res = await fetch(endpoints.post, {
