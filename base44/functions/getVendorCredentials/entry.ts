@@ -31,6 +31,10 @@ export default async function (req: Request) {
       payfast_merchant_id_masked: mask(c.payfast_merchant_id),
       payfast_secured_key_configured: !!c.payfast_secured_key,
       payfast_merchant_name: c.payfast_merchant_name || '',
+      // Tax authority: the province and the chosen authority are not secrets —
+      // the settings screen pre-fills them so the vendor sees what is saved.
+      province: c.province || '',
+      tax_authority: c.tax_authority || '',
       // FBR Digital Invoicing: the registration details come back so the settings
       // form can be pre-filled; the bearer tokens are never returned — only
       // whether one is saved (the screen shows "•••• saved").

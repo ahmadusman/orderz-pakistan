@@ -1,6 +1,6 @@
 {
   "name": "FBR Invoice Reporting",
-  "description": "Reports a paid or completed order to FBR Digital Invoicing the moment it becomes reportable. Vendors without FBR enabled are skipped inside the function.",
+  "description": "Reports a paid or completed order to the vendor's sales-tax authority (FBR, PRA, SRB, KPRA, BRA) the moment it becomes reportable. The dispatcher picks the authority's driver; vendors with no authority are skipped.",
   "trigger": {
     "config": {
       "trigger_type": "entity",
@@ -10,13 +10,13 @@
         "update"
       ]
     },
-    "condition": "${ (.trigger.data.payment_status == \"paid\" or .trigger.data.status == \"delivered\") and (.trigger.data.fbr_status // \"not_sent\") == \"not_sent\" }"
+    "condition": "${ (.trigger.data.payment_status == \"paid\" or .trigger.data.status == \"delivered\") and (.trigger.data.tax_status // \"not_sent\") == \"not_sent\" }"
   },
   "definition": {
     "document": {
       "dsl": "1.0.0",
       "name": "fbr_invoice_reporting",
-      "version": "1.0",
+      "version": "1.1",
       "namespace": "base44"
     },
     "do": [
@@ -24,15 +24,15 @@
         "report_invoice": {
           "call": "invoke_backend_function",
           "with": {
-            "function_name": "reportInvoiceToFBR",
+            "function_name": "reportInvoiceToTaxAuthority",
             "args": {
               "order_id": "${ .trigger.entity_id }"
             }
           },
           "then": "end",
           "x-base44": {
-            "title": "Report invoice to FBR",
-            "description": "Sends the sale and stores the IRN"
+            "title": "Report invoice to tax authority",
+            "description": "Dispatches to the vendor's authority and stores the fiscal number"
           }
         }
       }

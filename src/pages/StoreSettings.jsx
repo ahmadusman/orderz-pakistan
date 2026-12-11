@@ -16,6 +16,7 @@ import LocationDeliverySection from '@/components/settings/LocationDeliverySecti
 import FeesTaxesSection from '@/components/settings/FeesTaxesSection';
 import PaymentMethodsSection from '@/components/settings/PaymentMethodsSection';
 import FbrCard from '@/components/settings/FbrCard';
+import TaxAuthorityCard from '@/components/settings/TaxAuthorityCard';
 import FeaturesSection from '@/components/settings/FeaturesSection';
 import { DAYS } from '@/lib/storeSettingsConstants';
 import { missingPaymentFields } from '@/lib/paymentMethodRequirements';
@@ -109,6 +110,12 @@ export default function StoreSettings() {
       default_scenario_id: '',
       token_sandbox: '',
       token_production: ''
+    },
+    // Tax authority (FBR / PRA / SRB / KPRA / BRA) — saved to the private
+    // credentials entity. The province decides the default authority.
+    tax: {
+      province: '',
+      authority: ''
     }
   });
 
@@ -201,6 +208,19 @@ export default function StoreSettings() {
         pos_id: prev.fbr?.pos_id || credMask.fbr_pos_id || '',
         default_scenario_id: prev.fbr?.default_scenario_id || credMask.fbr_default_scenario_id || '',
         passed_scenarios: (prev.fbr?.passed_scenarios?.length ? prev.fbr.passed_scenarios : credMask.fbr_passed_scenarios) || []
+      }
+    }));
+  }, [credMask, currentUser]);
+
+  // Tax authority: the province and the chosen authority come back from the
+  // private credentials entity (already the province default unless overridden).
+  useEffect(() => {
+    if (!credMask || credMask.tax_authority === undefined) return;
+    setFormData(prev => ({
+      ...prev,
+      tax: {
+        province: prev.tax?.province || credMask.province || '',
+        authority: prev.tax?.authority || credMask.tax_authority || ''
       }
     }));
   }, [credMask, currentUser]);
@@ -306,6 +326,10 @@ export default function StoreSettings() {
         default_scenario_id: '',
         token_sandbox: '',
         token_production: ''
+      },
+      tax: {
+        province: '',
+        authority: ''
       }
     });
   }, [currentUser, isLoadingUser]);
@@ -356,6 +380,14 @@ export default function StoreSettings() {
         fbr_token_sandbox: fbr.token_sandbox || '',
         fbr_token_production: fbr.token_production || ''
       };
+      // Tax authority — also credentials-entity only, never the User record.
+      const tax = data.tax || {};
+      delete data.tax;
+      const taxProvince = tax.province || credMask.province || '';
+      const taxAuthority = tax.authority || credMask.tax_authority || '';
+      const taxTouched = taxProvince !== (credMask.province || '')
+        || taxAuthority !== (credMask.tax_authority || '');
+
       const scenarioIds = (list) => (Array.isArray(list) ? list : []).map(s => String(s?.scenario_id || ''));
       const fbrTouched = fbrEnabled !== (credMask.fbr_enabled === true)
         || fbrMode !== (credMask.fbr_mode || 'sandbox')
@@ -379,7 +411,7 @@ export default function StoreSettings() {
 
       // Persist any newly-entered payment secrets to the restricted
       // credentials entity.
-      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched);
+      const hasCredentialUpdate = !!(monerisKey || monerisStore || pfMerchantId || pfSecuredKey || pfMerchantName || pfMode || fbrTouched) || taxTouched;
       if (!isUnclaimedListing && hasCredentialUpdate) {
         try {
           const credRes = await base44.functions.invoke('saveVendorCredentials', {
@@ -392,6 +424,8 @@ export default function StoreSettings() {
             payfast_secured_key: pfSecuredKey,
             payfast_merchant_name: pfMerchantName,
             ...fbrPayload,
+            province: taxProvince,
+            tax_authority: taxAuthority,
           });
           if (credRes.data) setCredMask(credRes.data);
         } catch (e) { console.error('Credential save failed', e); }
@@ -618,6 +652,13 @@ export default function StoreSettings() {
     }));
   };
 
+  const updateTax = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      tax: { ...prev.tax, [field]: value }
+    }));
+  };
+
   const updatePaymentMethod = (method, field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -715,6 +756,10 @@ export default function StoreSettings() {
               <PaymentMethodsSection formData={formData} updatePaymentMethod={updatePaymentMethod} gatewayAvailable={gatewayAvailable} gatewayImplemented={gatewayImplemented} credMask={credMask} squareConn={squareConn} />
               {/* FBR Digital Invoicing — tax reporting, deliberately separate from
                   the payment methods above (it never affects how customers pay). */}
+              {/* Tax authority — which authority this store invoices under and the
+                  rate checkout charges. FBR is one of them; its own registration
+                  details stay on the FBR card below. */}
+              <TaxAuthorityCard tax={formData.tax} updateTax={updateTax} credMask={credMask} />
               <FbrCard fbr={formData.fbr} updateFbr={updateFbr} credMask={credMask} targetVendorId={isAdminViewing ? user?.id : undefined} />
             </div>
           </TabsContent>

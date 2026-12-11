@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { defaultAuthorityForProvince } from '../../shared/taxAuthority.ts';
 
 // Writes a vendor's payment SECRETS to the restricted VendorPaymentCredentials entity.
 // Only provided, non-empty fields are written — an empty/blank input means "leave the
@@ -57,6 +58,18 @@ export default async function (req: Request) {
       update.fbr_passed_scenarios = rows;
     }
 
+    // Tax authority (FBR / PRA / SRB / KPRA / BRA) — the province decides the
+    // default authority, an explicit choice overrides it. Stored here, never on
+    // the public profile: the reporting driver and the checkout rate read it
+    // server-side only.
+    if (body.province !== undefined || body.tax_authority !== undefined) {
+      const province = body.province !== undefined ? String(body.province || '').trim() : '';
+      if (body.province !== undefined) update.province = province;
+      const chosen = String(body.tax_authority || '').trim().toLowerCase();
+      if (['fbr', 'pra', 'srb', 'kpra', 'bra', 'none'].includes(chosen)) update.tax_authority = chosen;
+      else if (province) update.tax_authority = defaultAuthorityForProvince(province);
+    }
+
     if (Array.isArray(body.clear_fields)) {
       for (const f of body.clear_fields) {
         if (['moneris_api_key', 'moneris_store_id', 'foodhub_api_key', 'payfast_merchant_id', 'payfast_secured_key', 'fbr_token_sandbox', 'fbr_token_production'].includes(f)) {
@@ -86,6 +99,8 @@ export default async function (req: Request) {
       payfast_merchant_id_masked: mask(record?.payfast_merchant_id),
       payfast_secured_key_configured: !!record?.payfast_secured_key,
       payfast_merchant_name: record?.payfast_merchant_name || '',
+      province: record?.province || '',
+      tax_authority: record?.tax_authority || '',
       fbr_enabled: !!record?.fbr_enabled,
       fbr_mode: record?.fbr_mode || 'sandbox',
       fbr_seller_ntncnic: record?.fbr_seller_ntncnic || '',

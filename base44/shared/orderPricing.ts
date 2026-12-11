@@ -485,7 +485,10 @@ export function computeOrderTotals(opts: ComputeOptions): ComputeResult {
   // Tax on the DISCOUNTED subtotal, via the shared tax module (frontend mirror
   // src/lib/taxCalc.js). tests/taxParity.test.js fails if the server and any
   // client surface diverge on this base again.
-  const taxPct = profile?.vendor_tax?.percentage || 0;
+  // A resolved tax-authority rate (PRA 8% digital / 16% cash) overrides the
+  // store's configured percentage; without one, behaviour is unchanged.
+  const overrideRate = (opts as any).taxRate;
+  const taxPct = overrideRate != null ? Number(overrideRate) : (profile?.vendor_tax?.percentage || 0);
   const taxAmount = taxAmountFor(subtotal, discountAmount, taxPct);
 
   // Tip: customer's choice, but bounded.

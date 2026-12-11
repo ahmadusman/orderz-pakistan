@@ -628,6 +628,39 @@
     "fbr_response": {
       "type": "object",
       "description": "Full FBR response payload for this order, kept for audit and dispute."
+    },
+    "tax_authority_used": {
+      "type": "string",
+      "description": "Which sales-tax authority this sale was reported to (fbr | pra | srb | kpra | bra), as resolved by reportInvoiceToTaxAuthority from the vendor's credentials. Written by the dispatcher only \u2014 the authority-agnostic counterpart of the fbr_* fields."
+    },
+    "tax_invoice_number": {
+      "type": "string",
+      "description": "Fiscal invoice number returned by the authority (FBR's IRN, PRA's invoice number, \u2026). Mirrored from the authority driver's result."
+    },
+    "tax_qr_payload": {
+      "type": "string",
+      "description": "The exact string the fiscal invoice QR encodes, as returned by the authority."
+    },
+    "tax_status": {
+      "type": "string",
+      "enum": [
+        "not_sent",
+        "reported",
+        "failed",
+        "queued"
+      ],
+      "default": "not_sent",
+      "enumColors": [
+        "gray",
+        "green",
+        "red",
+        "yellow"
+      ],
+      "description": "Authority-agnostic fiscal state of this order: not_sent (nothing attempted), reported (the authority returned an invoice number), failed (it rejected the sale), queued (waiting to be retried). Mirrored from the driver's result by reportInvoiceToTaxAuthority."
+    },
+    "tax_response": {
+      "type": "object",
+      "description": "The authority driver's answer for this sale in authority-agnostic form: { authority, driver, status, reason, stage, http_status, errors, provisional_ref, at }. The driver's own raw payload stays in fbr_response / its successor."
     }
   },
   "required": [

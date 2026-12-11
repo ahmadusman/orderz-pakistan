@@ -37,6 +37,7 @@ import {
 import { loadTipSettings } from '../../shared/tipSettings.ts';
 import { groupScopeId } from '../../shared/restaurantGroup.ts';
 import { isWithinDeliveryZone } from '../../shared/orderPricing.ts';
+import { resolveVendorTaxRate } from '../../shared/taxAuthority.ts';
 
 // ── DELIVERY AREA ────────────────────────────────────────────────────────────
 // An address outside every delivery zone can never receive delivery. Pickup and
@@ -271,8 +272,13 @@ export default async function(req: Request) {
 
       placedScheduledForMs = gate.scheduled_for_ms;
       const scheduledForMs = gate.scheduled_for_ms;
+      // Sales-tax rate: the vendor's tax authority decides it (PRA 8% on digital
+      // payments, 16% on cash). A store with no authority keeps its own tax.
+      const taxContext = await resolveVendorTaxRate(base44, vendor_id, profile, payment_method);
+
       computed = computeOrderTotals({
         profile, menuItems, categories, schedules, coupons, deliveryZones,
+        taxRate: taxContext.rate,
         orderItems: items,
         deliveryType: delivery_type || 'pickup',
         deliveryLocation: delivery_location || null,
@@ -375,7 +381,7 @@ export default async function(req: Request) {
           // Never more than what is left of the order after a coupon.
           const loyaltyDiscount = Math.min(redemption.value, Math.max(0, subtotal - discountAmount));
           discountAmount = roundMoney(discountAmount + loyaltyDiscount);
-          const taxPct = Number(profile?.vendor_tax?.percentage || 0) / 100;
+          const taxPct = Number(taxContext?.rate ?? profile?.vendor_tax?.percentage ?? 0) / 100;
           taxAmount = roundMoney(Math.max(0, subtotal - discountAmount) * taxPct);
           total = roundMoney(
             Math.max(0, subtotal + deliveryFee + taxAmount + packagingFee + otherFees - discountAmount)
@@ -511,7 +517,7 @@ export default async function(req: Request) {
 
         discountAmount = roundMoney(discountAmount + loyaltyDiscount);
         // Recompute tax on the new discounted base.
-        const taxPct = Number(profile?.vendor_tax?.percentage || 0) / 100;
+        const taxPct = Number(taxContext?.rate ?? profile?.vendor_tax?.percentage ?? 0) / 100;
         taxAmount = roundMoney(Math.max(0, subtotal - discountAmount) * taxPct);
         total = roundMoney(
           Math.max(0, subtotal + deliveryFee + taxAmount + packagingFee + otherFees - discountAmount)
