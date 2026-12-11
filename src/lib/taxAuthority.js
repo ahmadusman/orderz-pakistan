@@ -22,7 +22,10 @@ export const TAX_AUTHORITIES = {
   // no card-vs-cash split (the payment method only sets payment_mode).
   // Mirrors base44/shared/taxAuthority.ts.
   kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 5 },
-  bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
+  // Balochistan: a POS-linked reduced rate, not a card-vs-cash split — 4% once
+  // the outlet issues every bill through a BRA-linked POS, 8% otherwise. The 4%
+  // needs bra.enabled (see resolveTaxRate); these are the non-integrated rates.
+  bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: 8, cash_rate: 8 },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
 };
 
@@ -46,13 +49,16 @@ export function normalizeAuthority(value) {
 
 // Sales-tax percentage for an authority + payment method, or null when the
 // authority has no rate of its own (the store's own tax then applies).
-// `creds` is optional: only SRB lets a vendor override its digital rate
-// ("standard_15" = SRB's written permission to charge 15% on digital).
+// `creds` is optional: SRB's digital rate can be overridden ("standard_15" =
+// SRB's written permission to charge 15% on digital) and BRA charges 4% instead
+// of 8% once the outlet reports every bill through its BRA-linked POS.
 export function resolveTaxRate(authority, paymentMethod, creds) {
   const id = normalizeAuthority(authority);
   const config = TAX_AUTHORITIES[id];
   if (!config) return null;
   if (id === 'srb' && String(creds?.srb_rate_override || '').trim() === 'standard_15') return 15;
+  // BRA: 4% for a POS-integrated outlet, 8% otherwise — cash and digital alike.
+  if (id === 'bra') return creds?.bra_enabled === true ? 4 : 8;
   const rate = isCashPaymentMethod(paymentMethod) ? config.cash_rate : config.digital_rate;
   return typeof rate === 'number' ? rate : null;
 }
@@ -74,9 +80,13 @@ export function vendorAuthority(profile) {
 export function vendorTaxFor(profile, paymentMethod) {
   const authority = vendorAuthority(profile);
   // The vendor's SRB rate election ("standard_15" = SRB's written permission to
-  // charge 15% on digital) is published on the profile so the customer's bill
-  // shows the same rate the server charges the order at.
-  const rate = resolveTaxRate(authority, paymentMethod, { srb_rate_override: profile?.srb?.rate_override });
+  // charge 15% on digital) and its BRA integration flag (4% instead of 8%) are
+  // published on the profile so the customer's bill shows the same rate the
+  // server charges the order at.
+  const rate = resolveTaxRate(authority, paymentMethod, {
+    srb_rate_override: profile?.srb?.rate_override,
+    bra_enabled: profile?.bra?.enabled === true,
+  });
   if (rate != null) {
     return { rate, label: `${authorityLabel(authority)} sales tax (${rate}%)` };
   }

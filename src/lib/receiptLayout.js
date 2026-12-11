@@ -7,6 +7,7 @@ import { fbrReceiptMeta, fbrDocLines } from "@/lib/fbrReceipt";
 import { praReceiptMeta, praDocLines } from "@/lib/praReceipt";
 import { srbReceiptMeta, srbDocLines } from "@/lib/srbReceipt";
 import { kpraReceiptMeta, kpraDocLines } from "@/lib/kpraReceipt";
+import { braReceiptMeta, braDocLines } from "@/lib/braReceipt";
 
 export const colsFor = (width) => ({ "80mm": 48, "58mm": 32 }[width] || 48);
 
@@ -143,11 +144,14 @@ export function buildCustomerReceipt(o, profile, width, opts = {}) {
   // KPRA (Khyber Pakhtunkhwa RIMS) fiscal block: only when reported or queued.
   const kpra = kpraReceiptMeta(o);
   if (kpra) lines.push(...kpraDocLines(kpra, cols));
+  // BRA (Balochistan) fiscal block: only when reported or queued.
+  const bra = braReceiptMeta(o);
+  if (bra) lines.push(...braDocLines(bra, cols));
   // Kick the drawer when this is a completed cash sale (opts.kickDrawer) or a
   // cash-on-delivery receipt (cod). Card/digital sales pass neither unless the
   // vendor explicitly enabled drawer_on_card.
   lines.push({ text: "", feed: 2, cut: true, drawer: !!(_kickDrawer || cod) });
-  return { type: "receipt", width, currency: cur, lines, meta: { orderNumber: o.order_number, receiptType: "receipt", isReprint: opts.isReprint, fbr, pra, srb, kpra } };
+  return { type: "receipt", width, currency: cur, lines, meta: { orderNumber: o.order_number, receiptType: "receipt", isReprint: opts.isReprint, fbr, pra, srb, kpra, bra } };
 }
 
 export function buildRiderSlip(o, profile, width, opts = {}) {

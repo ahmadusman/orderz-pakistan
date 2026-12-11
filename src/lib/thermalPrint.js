@@ -10,6 +10,7 @@ import { fbrBlockHtml } from "@/lib/fbrReceipt";
 import { praBlockHtml } from "@/lib/praReceipt";
 import { srbBlockHtml } from "@/lib/srbReceipt";
 import { kpraBlockHtml } from "@/lib/kpraReceipt";
+import { braBlockHtml } from "@/lib/braReceipt";
 
 export { buildKitchenTicket, buildCustomerReceipt, buildRiderSlip, buildTestPage };
 
@@ -55,7 +56,7 @@ export function renderReceiptHTML(doc, profile = {}) {
     .rtl { direction: rtl; text-align: right; }
     img { display: block; margin: 0 auto; }
     @media print { body { width: ${width}; } }
-  </style></head><body>${linesHtml}${fbrBlockHtml(doc.meta?.fbr)}${praBlockHtml(doc.meta?.pra)}${srbBlockHtml(doc.meta?.srb)}${kpraBlockHtml(doc.meta?.kpra)}</body></html>`;
+  </style></head><body>${linesHtml}${fbrBlockHtml(doc.meta?.fbr)}${praBlockHtml(doc.meta?.pra)}${srbBlockHtml(doc.meta?.srb)}${kpraBlockHtml(doc.meta?.kpra)}${braBlockHtml(doc.meta?.bra)}</body></html>`;
 }
 
 // Open a print window for a rendered doc. Returns true if the window opened.

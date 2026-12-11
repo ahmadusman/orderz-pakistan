@@ -59,7 +59,11 @@ export const TAX_AUTHORITIES: Record<TaxAuthorityId, TaxAuthority> = {
   // payment_mode sent with the invoice. Change the numbers here and checkout, the
   // KPRA invoice and the settings preview follow.
   kpra: { id: 'kpra', label: 'KPRA — Khyber Pakhtunkhwa Revenue Authority', short: 'KPRA', digital_rate: 5, cash_rate: 5 },
-  bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: null, cash_rate: null },
+  // Balochistan: a POS-linked reduced rate, NOT a card-vs-cash split — an outlet
+  // issuing every bill through a BRA-linked POS charges 4%, and 8% otherwise.
+  // The 4% needs bra_enabled (see resolveTaxRate), so the two numbers here are
+  // the non-integrated rate.
+  bra: { id: 'bra', label: 'BRA — Balochistan Revenue Authority', short: 'BRA', digital_rate: 8, cash_rate: 8 },
   none: { id: 'none', label: 'No tax authority', short: 'None', digital_rate: null, cash_rate: null },
 };
 
@@ -106,14 +110,17 @@ export function authorityForVendor(creds?: any): TaxAuthorityId {
 // when the authority has no rate of its own (caller falls back to the store tax).
 //
 // `creds` (the vendor's private credentials) is optional and only consulted for
-// an authority whose rate the vendor may override — today SRB, where
+// an authority whose rate depends on how the vendor reports — SRB, where
 // "standard_15" means SRB gave this outlet written permission to charge 15% on
-// digital payments.
+// digital payments, and BRA, where a POS-integrated outlet charges the reduced 4%.
 export function resolveTaxRate(authority?: string | null, paymentMethod?: string | null, creds?: any): number | null {
   const id = normalizeAuthority(authority);
   const config = TAX_AUTHORITIES[id];
   if (!config) return null;
   if (id === 'srb' && String(creds?.srb_rate_override || '').trim() === 'standard_15') return 15;
+  // BRA: 4% once the outlet issues every bill through a BRA-linked POS, 8%
+  // otherwise — the same rate on cash and digital alike.
+  if (id === 'bra') return creds?.bra_enabled === true ? 4 : 8;
   const rate = isCashPaymentMethod(paymentMethod) ? config.cash_rate : config.digital_rate;
   return typeof rate === 'number' ? rate : null;
 }
