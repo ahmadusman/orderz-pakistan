@@ -6,7 +6,7 @@ import { claimPosRedemption } from '../../shared/posLoyalty.ts';
 import { taxAmountFor } from '../../shared/taxCalc.ts';
 import { generateToken } from '../../shared/orderToken.ts';
 import { clearNeedsBillOnPayment } from '../../shared/clearNeedsBillOnPayment.ts';
-import { occupyTableForOrder, releaseTableWhenOrderDone, isOrderDoneStatus } from '../../shared/tableOccupancy.ts';
+import { occupyTableForOrder, releaseTableWhenOrderDone, isOrderDoneStatus, LIVE_ORDER_STATUSES } from '../../shared/tableOccupancy.ts';
 import { creditOrderPoints } from '../../shared/loyaltyEngine.ts';
 import { validateGiftCardForSale, redeemGiftCardForSale } from '../../shared/posGiftCard.ts';
 import {
@@ -488,8 +488,30 @@ Deno.serve(async (req) => {
       const openCheckIds = new Set(openChecks.map((o: any) => o.id));
       const checkById = new Map(openChecks.map((o: any) => [o.id, o]));
 
+      // A pointer is STALE only when its order has ENDED. A paid-but-still-live
+      // dine-in sale (rung up and paid at the till up front) is a seated party:
+      // its pointer is the seat marker that keeps the table occupied and that
+      // the abandoned-scan sweep refuses to free, so it must survive.
+      const endedCandidates = resolvedTables
+        .filter((t) => t.current_order_id && !openCheckIds.has(t.current_order_id))
+        .map((t) => t.current_order_id);
+      let livePointerIds = new Set<string>();
+      if (endedCandidates.length > 0) {
+        const livePointers = await base44.asServiceRole.entities.Order
+          .filter({
+            id: { $in: endedCandidates },
+            status: { $in: LIVE_ORDER_STATUSES },
+          })
+          .catch(() => []);
+        livePointerIds = new Set((livePointers || []).map((o: any) => o.id));
+      }
+
       for (const t of resolvedTables) {
-        if (t.current_order_id && !openCheckIds.has(t.current_order_id)) {
+        if (
+          t.current_order_id &&
+          !openCheckIds.has(t.current_order_id) &&
+          !livePointerIds.has(t.current_order_id)
+        ) {
           // Stale pointer — release it (also unblocks guest auto-free, which
           // refuses to free any table that still carries a check pointer).
           try {
@@ -513,6 +535,11 @@ Deno.serve(async (req) => {
           // The open-check pointer: tapping a table with this set must open
           // its check, never start a second cart on the same bill.
           current_order_id: t.current_order_id || null,
+          // Whether that pointer is an OPEN (unpaid) check — only then does a
+          // ring-up join it instead of taking payment. A pointer to a paid-but
+          // still-seated order (a dine-in sale paid up front) is a seat marker,
+          // not a bill.
+          has_open_check: !!t.current_order_id && openCheckIds.has(t.current_order_id),
           // Running total of that open check, so the floor-plan tile shows
           // what the table owes without opening the checks modal.
           check_total: checkById.get(t.current_order_id)?.total_amount ?? null,
@@ -1112,22 +1139,9 @@ Deno.serve(async (req) => {
             appendCheck = openCheck;
           }
         }
-        // Paid-but-uncleared table: the previous party's bill was settled but
-        // staff have not reset the table. No new sale may be rung up on it —
-        // staff clear the table first, then the next party orders normally.
-        if (
-          !appendCheck &&
-          tappedTable &&
-          tappedTable.bill_closed_at &&
-          ['occupied', 'needs_bill'].includes(tappedTable.status)
-        ) {
-          return Response.json(
-            {
-              error: `Table ${tappedTable.table_number}'s bill was just settled — clear the table in Table Management before starting a new sale on it.`,
-            },
-            { status: 409 }
-          );
-        }
+        // A settled-but-uncleared table (bill_closed_at) takes a new sale: the
+        // next party sitting down IS the clear, so no manual staff reset is
+        // needed before seating them. occupyTableForOrder stamps the new seat.
       }
 
       // ── POS price-override audit ──
@@ -2156,9 +2170,14 @@ Deno.serve(async (req) => {
         voided_lines: [],
       });
 
+      // Opening a check seats the party: the pointer holds the table (so the
+      // abandoned-scan sweep never frees it) and a settled-but-uncleared
+      // marker from the previous party is cleared by the new seating.
       await base44.asServiceRole.entities.Table.update(table_id, {
         status: 'occupied',
         current_order_id: order.id,
+        last_guest_ping: null,
+        bill_closed_at: null,
       });
 
       // Staff performance stats — atomic increment, safe across tablets.

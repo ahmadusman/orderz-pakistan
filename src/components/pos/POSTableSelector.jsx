@@ -27,7 +27,9 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
       onSelect(table);
       return;
     }
-    if (table.current_order_id) {
+    // Only an OPEN (unpaid) check offers join-or-settle. A table whose pointer
+    // is a paid-but-still-seated order has no bill to settle.
+    if (table.has_open_check) {
       setCheckTable(table);
       return;
     }
@@ -60,7 +62,7 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
               {sorted.map((table) => {
                 const isAvailable = table.status === 'available';
                 const isSelected = selectedTable?.id === table.id;
-                const hasCheck = !!table.current_order_id;
+                const hasCheck = !!table.has_open_check;
                 return (
                   <button
                     key={table.id}

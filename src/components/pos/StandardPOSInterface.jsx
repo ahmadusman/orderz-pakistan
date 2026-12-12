@@ -868,6 +868,9 @@ export default function StandardPOSInterface({
         setLoyaltyCustomer(null);
         setReceiptQueue(null);
         setOverrideApprover(null);
+        // Refresh the floor plan so a dine-in sale's table shows occupied
+        // immediately, exactly as the appended-round branch does.
+        loadTables();
         // Receipt after payment. Standalone runs in a wrapped WebView where
         // the browser print window cannot open — queue the receipt
         // server-side via the terminal-token path instead. In the dashboard
@@ -1766,7 +1769,7 @@ export default function StandardPOSInterface({
                 // lands on the table's open bill, which settles (with
                 // everything on it) from Table Checks. Skip the payment
                 // dialog and send the round straight to the kitchen.
-                if (selectedTable?.current_order_id) {
+                if (selectedTable?.has_open_check) {
                   handleCheckout('cash');
                 } else {
                   setShowPaymentDialog(true);
@@ -1776,7 +1779,7 @@ export default function StandardPOSInterface({
               className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
               <CreditCard className="w-3.5 h-3.5" />
-              {selectedTable?.current_order_id ? 'Send to check' : 'Pay'}
+              {selectedTable?.has_open_check ? 'Send to check' : 'Pay'}
             </button>
             <button
               onClick={handleSuspend}

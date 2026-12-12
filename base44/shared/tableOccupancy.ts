@@ -8,11 +8,14 @@
 // Both ends live here so every surface behaves identically: the POS till
 // (managePOSTerminal) and the vendor status changes (updateOrderStatus).
 //
-// Nothing here touches an OPEN CHECK: the pointer (current_order_id), the
-// "needs bill" flag and the paid-but-uncleared marker (bill_closed_at) are
-// staff-managed and a sale never overwrites them.
+// Seating a party on a table is what the pointer (current_order_id) records:
+// it is the seat marker the floor plan, the abandoned-scan sweep and the
+// table's tap target all read. A NEW sale on a table takes the seat — it
+// clears a settled-but-uncleared marker (bill_closed_at) so a reused table
+// seats without a manual staff clear. Another party's UNPAID check is never
+// flattened; a pointer left behind by a paid or finished order is taken over.
 
-const LIVE_ORDER_STATUSES = ['scheduled', 'pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'];
+export const LIVE_ORDER_STATUSES = ['scheduled', 'pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'];
 const DONE_ORDER_STATUSES = ['delivered', 'cancelled'];
 
 export const isOrderDoneStatus = (status: string) => DONE_ORDER_STATUSES.includes(String(status || ''));
@@ -29,11 +32,27 @@ export async function occupyTableForOrder(
   try {
     const table = await base44.asServiceRole.entities.Table.get(table_id).catch(() => null);
     if (!table || table.vendor_id !== vendor_id) return;
-    // A table carrying an open check, a bill request or a just-settled bill is
-    // in a staff-managed state — a fresh sale must not flatten it.
-    if (table.current_order_id || table.bill_closed_at) return;
-    if (table.status === 'occupied' || table.status === 'needs_bill') return;
-    await base44.asServiceRole.entities.Table.update(table_id, { status: 'occupied' });
+    // Never flatten another party's bill: a pointer to an UNPAID check keeps
+    // its seat. A pointer to a PAID (or finished) order is only the seat marker
+    // the previous party left behind, so the new sale takes the seat — that is
+    // what stops a paid-but-still-live sale from deadlocking the next party.
+    if (table.current_order_id && table.current_order_id !== order_id) {
+      const pointed = await base44.asServiceRole.entities.Order
+        .get(table.current_order_id)
+        .catch(() => null);
+      if (!pointed) return;
+      if (!isOrderDoneStatus(pointed.status) && pointed.payment_status === 'pending') return;
+    }
+    await base44.asServiceRole.entities.Table.update(table_id, {
+      status: 'occupied',
+      // The seat marker: without it a stale last_guest_ping would let the
+      // 30-minute abandoned-scan sweep free a seated table.
+      current_order_id: order_id,
+      last_guest_ping: null,
+      // A settled-but-uncleared marker from the previous party must not
+      // deadlock the next seating.
+      bill_closed_at: null,
+    });
   } catch { /* best-effort */ }
 }
 

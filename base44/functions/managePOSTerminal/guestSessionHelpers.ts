@@ -107,7 +107,9 @@ export async function findOpenCheck(base44: any, vendorId: string, tableId: stri
 // activity and no open check returns the table to the pool. A table with
 // a check (current_order_id) is a real party — staff-only to clear.
 export async function freeAbandonedGuestTables(base44: any, tables: any[]) {
-  const stale = tables.filter((t: any) => isAbandonedGuestTable(t));
+  // Only truly abandoned scans: a table carrying an open-check pointer is a
+  // seated party and is never auto-freed, whatever its last ping says.
+  const stale = tables.filter((t: any) => !t.current_order_id && isAbandonedGuestTable(t));
   if (stale.length === 0) return tables;
   await Promise.all(
     stale.map((t: any) =>
