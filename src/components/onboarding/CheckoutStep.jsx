@@ -2,16 +2,19 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ShieldCheck, Calendar, Sparkles, CheckCircle2 } from 'lucide-react';
+import { formatPKR } from '@/lib/plans';
 
 export default function CheckoutStep({ pkg, billingCycle, setBillingCycle }) {
   if (!pkg) return null;
 
-  const isYearly = billingCycle === 'yearly';
+  // Yearly-only plans (Orderz Light) have no monthly price.
+  const yearlyOnly = pkg.yearly_only === true || pkg.price_monthly == null;
+  const isYearly = yearlyOnly || billingCycle === 'yearly';
   const price = isYearly ? pkg.price_yearly : pkg.price_monthly;
   const cycleLabel = isYearly ? 'year' : 'month';
   const recurringNote = isYearly
-    ? `CA$${pkg.price_yearly.toLocaleString()} charged once per year`
-    : `CA$${pkg.price_monthly.toLocaleString()} charged every month`;
+    ? `${formatPKR(pkg.price_yearly)} charged once per year`
+    : `${formatPKR(pkg.price_monthly)} charged every month`;
 
   return (
     <div className="space-y-6">
@@ -47,24 +50,25 @@ export default function CheckoutStep({ pkg, billingCycle, setBillingCycle }) {
               <span className={`text-sm font-medium ${!isYearly ? 'text-blue-600' : 'text-gray-500'}`}>Monthly</span>
               <button
                 type="button"
+                disabled={yearlyOnly}
                 onClick={() => setBillingCycle(isYearly ? 'monthly' : 'yearly')}
-                className={`relative w-14 h-7 rounded-full transition-colors ${isYearly ? 'bg-blue-600' : 'bg-gray-300'}`}
+                className={`relative w-14 h-7 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${isYearly ? 'bg-blue-600' : 'bg-gray-300'}`}
               >
                 <span className={`absolute top-1 left-1 w-5 h-5 bg-white rounded-full transition-transform ${isYearly ? 'translate-x-7' : 'translate-x-0'}`} />
               </button>
               <span className={`text-sm font-medium ${isYearly ? 'text-blue-600' : 'text-gray-500'}`}>Yearly</span>
-              <Badge className="bg-green-100 text-green-700 border border-green-200 text-xs">Save ~17%</Badge>
+              <Badge className="bg-green-100 text-green-700 border border-green-200 text-xs">Best value</Badge>
             </div>
 
             {/* Price */}
             <div className="bg-gray-50 rounded-lg p-4 space-y-2">
               <div className="flex items-baseline justify-center gap-1">
-                <span className="text-4xl font-bold">CA$0.00</span>
+                <span className="text-4xl font-bold">{formatPKR(0)}</span>
                 <span className="text-gray-500">today</span>
               </div>
               <div className="flex items-center justify-center gap-2 text-sm text-gray-600">
                 <Calendar className="w-4 h-4" />
-                <span>Then <strong>CA${price.toLocaleString()}/{cycleLabel}</strong> after your free month</span>
+                <span>Then <strong>{formatPKR(price)}/{cycleLabel}</strong> after your free month</span>
               </div>
               <p className="text-center text-xs text-gray-500">{recurringNote}</p>
             </div>

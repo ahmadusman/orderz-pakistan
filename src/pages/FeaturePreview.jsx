@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { capClaimedPackage } from '@/lib/packageTier';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, priceDeltaFrom, getPlanByTier } from '@/lib/vendorNav';
+import { formatPKR } from '@/lib/plans';
 import { createPageUrl } from '@/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -106,7 +107,7 @@ export default function FeaturePreview() {
             </div>
             {delta > 0 && (
               <Badge variant="secondary" className="text-sm">
-                CAD${delta.toFixed(2)}/month more than your {planLabel(effectiveTier)} plan
+                {formatPKR(delta)}/month more than your {planLabel(effectiveTier)} plan
               </Badge>
             )}
           </div>

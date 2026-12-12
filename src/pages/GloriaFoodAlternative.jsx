@@ -19,7 +19,7 @@ const MIGRATION_FAQS = [
   { question: 'What happens to my existing customers?', answer: 'Your GloriaFood page goes offline in April 2027, so your customers will need your new OrderFlow link or QR code. We help you share the new link, and your customer data lives in your own CRM — not on a third-party marketplace.' },
   { question: 'Can I keep my domain?', answer: 'Yes. You can point a custom domain at your OrderFlow menu, or use a free orderz.online subdomain. Yearly plans include a free custom domain name.' },
   { question: 'How long does it take?', answer: 'Most menus are rebuilt and ready for you to review within 24 hours of you sending your GloriaFood link.' },
-  { question: 'What does it cost?', answer: 'Migration is free. After that, OrderFlow plans start at CAD$20.99/month billed yearly with 0% commission on orders. See the plans below.' },
+  { question: 'What does it cost?', answer: 'Migration is free. After that, OrderFlow plans start at Rs 15,000/year (Orderz Light) or Rs 5,000/month (All-in-One), with 0% commission on orders. See the plans below.' },
   { question: 'What if I want to leave later?', answer: 'Your data is yours. You can export your menu and customer data at any time. We do not lock you in — a menu export is always available to you.' },
   { question: 'Is there a free trial?', answer: 'Yes. Every plan starts with a 30-day free trial and no credit card is required.' },
 ];
@@ -77,7 +77,7 @@ export default function GloriaFoodAlternative() {
   const seenCountdown = useRef(false);
   const seenComparison = useRef(false);
 
-  const currency = market === 'PK' ? 'PKR ' : 'CAD$';
+  const currency = 'PKR ';
 
   // SEO + campaign capture (runs once)
   useEffect(() => {
@@ -123,7 +123,7 @@ export default function GloriaFoodAlternative() {
           name: 'OrderFlow',
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web, Android, iOS',
-          offers: { '@type': 'Offer', price: '20.99', priceCurrency: 'CAD' },
+          offers: { '@type': 'Offer', price: '15000', priceCurrency: 'PKR' },
           description: 'All-in-one digital ordering platform: online ordering, POS, kitchen display, delivery management, loyalty, gift cards and WhatsApp integration.',
         },
         {

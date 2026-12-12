@@ -104,8 +104,8 @@ export default function CompetitorComparison() {
             <p className="text-gray-400 text-sm">OrderFlow includes every module — no add-ons, no hidden fees. {competitor.name} uses {competitor.competitor_pricing.toLowerCase()}.</p>
           </div>
           <div className="text-center">
-            <div className="text-3xl font-bold">$79<span className="text-lg font-normal text-gray-400">/mo</span></div>
-            <div className="text-gray-400 text-sm">billed yearly</div>
+            <div className="text-3xl font-bold">Rs 5,000<span className="text-lg font-normal text-gray-400">/mo</span></div>
+            <div className="text-gray-400 text-sm">or Rs 36,000/year</div>
           </div>
         </div>
 

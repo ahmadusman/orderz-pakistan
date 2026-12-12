@@ -42,12 +42,12 @@ const MENU_PATTERNS = [/^\/WebMenu$/i, /^\/CustomerMenu$/i, /^\/AppMenu$/i];
 
 const PAGE_META = {
   '/': {
-    title: "OrderFlow — Your Restaurant's Own Ordering Website, App & POS | $39/mo, 0% Commission",
-    description: "Your restaurant's own ordering website, app & POS. $39/month, 0% commission, unlimited orders. Online ordering, delivery, QR menus, POS, kitchen display, loyalty & WhatsApp integration. Free plan available.",
+    title: "OrderFlow — Your Restaurant's Own Ordering Website, App & POS | Rs 5,000/mo, 0% Commission",
+    description: "Your restaurant's own ordering website, app & POS. From Rs 5,000/month, 0% commission, unlimited orders. Online ordering, delivery, QR menus, POS, kitchen display, loyalty & WhatsApp integration. 30-day free trial.",
   },
   '/Pricing': {
-    title: 'Pricing | OrderFlow — $39/mo, 0% Commission Restaurant Plans',
-    description: 'OrderFlow pricing: Starter (digital menu + WhatsApp ordering), Standard (branded website, PWA app, CRM, coupons, loyalty program, digital gift cards), and All-in-One (POS, kitchen display, delivery management). 0% commission, unlimited orders. Free plan available.',
+    title: 'Pricing | OrderFlow — Rs 5,000/mo, 0% Commission Restaurant Plans',
+    description: 'OrderFlow pricing: Orderz Light (front-end app, Design Studio, WhatsApp ordering — Rs 15,000/year) and All-in-One (POS, kitchen display, delivery management, loyalty — Rs 5,000/month or Rs 36,000/year). 0% commission, unlimited orders.',
   },
   '/Features': {
     title: 'Features | OrderFlow — POS, Kitchen Display, Online Ordering & More',
@@ -71,7 +71,7 @@ const PAGE_META = {
   },
   '/canada': {
     title: 'OrderFlow Canada — Commission-Free Restaurant Ordering for Canadian Restaurants',
-    description: "Canadian restaurants' own ordering website, app and POS with 0% commission. Online ordering, delivery, QR menus, POS, kitchen display and loyalty. CAD pricing. Migrate from GloriaFood, DoorDash or SkipTheDishes.",
+    description: "Canadian restaurants' own ordering website, app and POS with 0% commission. Online ordering, delivery, QR menus, POS, kitchen display and loyalty. PKR pricing. Migrate from GloriaFood, DoorDash or SkipTheDishes.",
   },
   '/pakistan': {
     title: 'OrderFlow Pakistan — Commission-Free Restaurant Ordering for Pakistani Restaurants',

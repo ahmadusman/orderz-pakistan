@@ -27,6 +27,7 @@ import { sanitizePaymentMethods } from '@/lib/sanitizePaymentMethods';
 import { gatewayById, isGatewayAvailable, marketForCurrency } from '@/lib/paymentGateways';
 import GatewayOffBanner from '@/components/settings/GatewayOffBanner';
 import { useToast } from '@/components/ui/use-toast';
+import { formatPKR } from '@/lib/plans';
 import CheckoutStep from '@/components/onboarding/CheckoutStep';
 
 // Fix Leaflet default marker icons
@@ -250,49 +251,31 @@ const ONBOARDING_STEPS = [
 
 const FALLBACK_PACKAGES = [
   {
-    name: "Starter",
+    name: "Orderz Light",
     key: "starter",
-    price_monthly: 19.99,
-    price_yearly: 191.88,
-    description: "Perfect for getting started",
+    yearly_only: true,
+    price_monthly: null,
+    price_yearly: 15000,
+    description: "Front-end app, Design Studio & WhatsApp ordering",
     badge: "",
     is_popular: false,
     features: [
-      { text: "30 Days Free Trial", included: true },
-      { text: "Digital Menu with QR Code", included: true },
-      { text: "Unlimited Menu Items", included: true },
-      { text: "Unlimited Orders", included: true },
-      { text: "WhatsApp Integration", included: true },
-      { text: "Free Menu Migration from GloriaFood to OrderFlow", included: true }
-    ]
-  },
-  {
-    name: "Standard",
-    key: "standard",
-    price_monthly: 59.99,
-    price_yearly: 479.88,
-    description: "For restaurants ready to accept online orders",
-    badge: "",
-    is_popular: false,
-    features: [
-      { text: "Everything in Starter", included: true },
-      { text: "Customer CRM", included: true },
+      { text: "Front-end app (PWA + Play Store)", included: true },
       { text: "Design Studio", included: true },
-      { text: "Branded Ordering Website", included: true },
-      { text: "PWA Mobile App", included: true },
-      { text: "Order Management System", included: true },
-      { text: "Online Payments", included: true },
-      { text: "Delivery zone management", included: true }
+      { text: "WhatsApp ordering", included: true },
+      { text: "Digital Menu with QR Code", included: true },
+      { text: "0% commission", included: true },
+      { text: "No POS, order management, loyalty or gift cards", included: false }
     ]
   },
   {
-    name: "All in One Package",
+    name: "All-in-One",
     key: "all_in_one",
-    price_monthly: 99.99,
-    price_yearly: 959.88,
-    description: "For growing businesses",
-    badge: "",
-    is_popular: false,
+    price_monthly: 5000,
+    price_yearly: 36000,
+    description: "Everything for a single restaurant",
+    badge: "Best value",
+    is_popular: true,
     features: [
       { text: "Everything in Starter and Standard", included: true },
       { text: "POS System", included: true },
@@ -1117,13 +1100,16 @@ ${locationData.vendor_location?.address ? `📌 *Address:* ${locationData.vendor
                     <span className={`absolute top-1 left-1 w-5 h-5 bg-white rounded-full transition-transform ${billingCycle === 'yearly' ? 'translate-x-7' : 'translate-x-0'}`} />
                   </button>
                   <span className={`text-sm font-medium ${billingCycle === 'yearly' ? 'text-blue-600' : 'text-gray-500'}`}>Yearly</span>
-                  <Badge className="bg-green-100 text-green-700 border border-green-200 text-xs">Save ~17%</Badge>
+                  <Badge className="bg-green-100 text-green-700 border border-green-200 text-xs">Best value</Badge>
                 </div>
 
                 <div className="grid md:grid-cols-3 gap-4">
                   {subscriptionPackages.map((pkg) => {
                     const isSelected = subscriptionData.subscription_package === pkg.key;
-                    const displayPrice = billingCycle === 'yearly' ? pkg.price_yearly : pkg.price_monthly;
+                    // Orderz Light is yearly-only: no monthly price to show.
+                    const pkgYearlyOnly = pkg.yearly_only === true || pkg.price_monthly == null;
+                    const pkgCycle = pkgYearlyOnly ? 'yearly' : billingCycle;
+                    const displayPrice = pkgCycle === 'yearly' ? pkg.price_yearly : pkg.price_monthly;
                     return (
                       <Card
                         key={pkg.key}
@@ -1132,7 +1118,10 @@ ${locationData.vendor_location?.address ? `📌 *Address:* ${locationData.vendor
                             ? 'ring-2 ring-offset-2 ring-blue-500 border-blue-400'
                             : 'border-gray-200 hover:border-gray-300'
                         }`}
-                        onClick={() => setSubscriptionData({ subscription_package: pkg.key })}
+                        onClick={() => {
+                          setSubscriptionData({ subscription_package: pkg.key });
+                          if (pkgYearlyOnly) setBillingCycle('yearly');
+                        }}
                       >
                         {pkg.badge && (
                           <Badge className="absolute -top-2 right-2 bg-blue-500">
@@ -1146,20 +1135,20 @@ ${locationData.vendor_location?.address ? `📌 *Address:* ${locationData.vendor
                               <p className="text-xs text-gray-500 mb-1">{pkg.description}</p>
                               <div className="flex items-baseline gap-1">
                                 <span className="text-2xl font-bold">
-                                  ${displayPrice.toLocaleString()}
+                                  {formatPKR(displayPrice)}
                                 </span>
                                 <span className="text-sm text-gray-500">
-                                  {billingCycle === 'yearly' ? '/year' : '/month'}
+                                  {pkgCycle === 'yearly' ? '/year' : '/month'}
                                 </span>
                               </div>
-                              {billingCycle === 'yearly' && (
+                              {pkgCycle === 'yearly' && pkg.price_monthly != null && pkg.price_monthly * 12 > pkg.price_yearly && (
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                  ${(pkg.price_monthly * 12 - pkg.price_yearly).toLocaleString()} saved vs monthly
+                                  {formatPKR(pkg.price_monthly * 12 - pkg.price_yearly)} saved vs monthly
                                 </p>
                               )}
-                              {billingCycle === 'monthly' && (
+                              {pkgCycle === 'monthly' && (
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                  ${pkg.price_yearly.toLocaleString()}/year if billed annually
+                                  {formatPKR(pkg.price_yearly)}/year if billed annually
                                 </p>
                               )}
                             </div>
@@ -1189,7 +1178,7 @@ ${locationData.vendor_location?.address ? `📌 *Address:* ${locationData.vendor
 
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <p className="text-sm text-blue-900">
-                    <strong>💡 Tip:</strong> Start with the Starter plan (30-day free trial) and upgrade anytime as your business grows!
+                    <strong>💡 Tip:</strong> Start with Orderz Light (Rs 15,000/year) or All-in-One and upgrade anytime as your business grows!
                   </p>
                 </div>
 

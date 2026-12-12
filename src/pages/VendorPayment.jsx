@@ -122,8 +122,10 @@ export default function VendorPayment() {
   }, []);
 
   const currentPkg = getPackage(selectedPackage) || PACKAGES.find(p => p.key === selectedPackage);
-  const price = billingCycle === 'yearly' ? currentPkg.yearly_cad : currentPkg.monthly_cad;
-  const monthlyEquivalent = billingCycle === 'yearly' ? currentPkg.yearly_cad / 12 : currentPkg.monthly_cad;
+  // Orderz Light is yearly-only (no monthly price), so its cycle is forced.
+  const effectiveCycle = currentPkg.yearlyOnly ? 'yearly' : billingCycle;
+  const price = effectiveCycle === 'yearly' ? currentPkg.yearly_cad : currentPkg.monthly_cad;
+  const monthlyEquivalent = effectiveCycle === 'yearly' ? currentPkg.yearly_cad / 12 : currentPkg.monthly_cad;
 
   // Remaining free-trial days counted from the vendor's original subscription
   // start. A vendor who signed up 3 days ago gets 27 free days on the new plan.
@@ -135,7 +137,9 @@ export default function VendorPayment() {
     return Math.max(0, 30 - daysUsed);
   }, [user]);
   const hasTrial = remainingTrialDays > 0;
-  const yearlySavings = (currentPkg.monthly_cad * 12) - currentPkg.yearly_cad;
+  const yearlySavings = currentPkg.monthly_cad
+    ? (currentPkg.monthly_cad * 12) - currentPkg.yearly_cad
+    : 0;
 
   const handleStripePayment = async () => {
     setProcessing(true);
@@ -146,7 +150,7 @@ export default function VendorPayment() {
         try {
           const trialRes = await base44.functions.invoke('startFreeTrial', {
             package_type: selectedPackage,
-            billing_cycle: billingCycle
+            billing_cycle: effectiveCycle
           });
           if (trialRes.data?.success) {
             navigate(createPageUrl('VendorDashboard'));
@@ -164,7 +168,7 @@ export default function VendorPayment() {
 
       const response = await base44.functions.invoke('createStripeCheckout', {
         package_type: selectedPackage,
-        billing_cycle: billingCycle
+        billing_cycle: effectiveCycle
       });
 
       if (response.data?.url) {
@@ -217,9 +221,10 @@ export default function VendorPayment() {
           <div className="inline-flex items-center gap-1 bg-gray-800 rounded-xl p-1 mt-6">
             <button
               onClick={() => setBillingCycle('monthly')}
-              className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${
-                billingCycle === 'monthly' 
-                  ? 'bg-white text-gray-900' 
+              disabled={currentPkg.yearlyOnly}
+              className={`px-5 py-2 rounded-lg text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                effectiveCycle === 'monthly'
+                  ? 'bg-white text-gray-900'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
@@ -228,13 +233,13 @@ export default function VendorPayment() {
             <button
               onClick={() => setBillingCycle('yearly')}
               className={`px-5 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
-                billingCycle === 'yearly' 
-                  ? 'bg-white text-gray-900' 
+                effectiveCycle === 'yearly'
+                  ? 'bg-white text-gray-900'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
               Yearly
-              <span className="bg-green-500 text-white text-xs px-2 py-0.5 rounded-full font-semibold">Save 20%</span>
+              <span className="bg-green-500 text-white text-xs px-2 py-0.5 rounded-full font-semibold">Best value</span>
             </button>
           </div>
         </div>
@@ -243,14 +248,18 @@ export default function VendorPayment() {
           {PACKAGES.map((base) => {
             const pkg = getPackage(base.key);
             const isSelected = selectedPackage === pkg.key;
-            const pkgMonthlyEq = billingCycle === 'yearly' ? pkg.yearly_cad / 12 : pkg.monthly_cad;
-            const pkgTotal = billingCycle === 'yearly' ? pkg.yearly_cad : pkg.monthly_cad;
-            const yearlySave = (pkg.monthly_cad * 12) - pkg.yearly_cad;
+            const pkgCycle = pkg.yearlyOnly ? 'yearly' : billingCycle;
+            const pkgMonthlyEq = pkgCycle === 'yearly' ? pkg.yearly_cad / 12 : pkg.monthly_cad;
+            const pkgTotal = pkgCycle === 'yearly' ? pkg.yearly_cad : pkg.monthly_cad;
+            const yearlySave = pkg.monthly_cad ? (pkg.monthly_cad * 12) - pkg.yearly_cad : 0;
 
             return (
               <div
                 key={pkg.key}
-                onClick={() => setSelectedPackage(pkg.key)}
+                onClick={() => {
+                  setSelectedPackage(pkg.key);
+                  if (pkg.yearlyOnly) setBillingCycle('yearly');
+                }}
                 className={`relative rounded-2xl border-2 p-8 transition-all cursor-pointer ${
                   isSelected
                     ? 'border-green-500 bg-gray-800 ring-2 ring-green-500/40'
@@ -280,8 +289,10 @@ export default function VendorPayment() {
                     <span className="text-5xl font-bold text-white">{formatPKR(pkgMonthlyEq)}</span>
                     <span className="text-gray-400 text-lg mb-2">/month</span>
                   </div>
-                  {billingCycle === 'yearly' ? (
-                    <p className="text-green-400 text-sm">{formatPKR(pkgTotal)} billed annually — save {formatPKR(yearlySave)}/year</p>
+                  {pkgCycle === 'yearly' ? (
+                    <p className="text-green-400 text-sm">
+                      {formatPKR(pkgTotal)} billed annually{yearlySave > 0 ? ` — save ${formatPKR(yearlySave)}/year` : ''}
+                    </p>
                   ) : (
                     <p className="text-gray-500 text-sm">Billed monthly · cancel anytime</p>
                   )}
@@ -312,17 +323,17 @@ export default function VendorPayment() {
               <div className="mb-5 -mt-3 flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-xl p-3">
                 <Zap className="w-4 h-4 text-green-400 flex-shrink-0" />
                 <p className="text-sm text-green-300">
-                  You're on a free trial — upgrade now and pay <strong>0</strong> for the next {remainingTrialDays} day{remainingTrialDays === 1 ? '' : 's'}, then <strong>CA{formatPKR(monthlyEquivalent)}/{billingCycle === 'yearly' ? 'year' : 'month'}</strong>.
+                  You're on a free trial — upgrade now and pay <strong>0</strong> for the next {remainingTrialDays} day{remainingTrialDays === 1 ? '' : 's'}, then <strong>{formatPKR(price)}/{effectiveCycle === 'yearly' ? 'year' : 'month'}</strong>.
                 </p>
               </div>
             )}
 
             <div className="space-y-3 mb-6">
               <div className="flex justify-between text-gray-400">
-                <span>{currentPkg.name} ({billingCycle === 'yearly' ? 'Annual' : 'Monthly'})</span>
+                <span>{currentPkg.name} ({effectiveCycle === 'yearly' ? 'Annual' : 'Monthly'})</span>
                 <span className="text-white">{formatPKR(price)}</span>
               </div>
-              {billingCycle === 'yearly' && (
+              {effectiveCycle === 'yearly' && yearlySavings > 0 && (
                 <div className="flex justify-between text-green-400 text-sm">
                   <span>Annual savings</span>
                   <span>-{formatPKR(yearlySavings)}</span>
@@ -330,12 +341,12 @@ export default function VendorPayment() {
               )}
               <div className="border-t border-gray-700 pt-3 flex justify-between font-bold text-lg">
                 <span>Total due today</span>
-                <span>{hasTrial ? '0.00' : `{formatPKR(price)}`}</span>
+                <span>{hasTrial ? formatPKR(0) : formatPKR(price)}</span>
               </div>
               <p className="text-gray-500 text-xs">
-                {billingCycle === 'yearly'
-                  ? `{formatPKR(monthlyEquivalent)}/month × 12 — billed annually`
-                  : `{formatPKR(monthlyEquivalent)}/month — billed monthly`}
+                {effectiveCycle === 'yearly'
+                  ? `${formatPKR(monthlyEquivalent)}/month × 12 — billed annually`
+                  : `${formatPKR(monthlyEquivalent)}/month — billed monthly`}
               </p>
             </div>
 
@@ -370,7 +381,7 @@ export default function VendorPayment() {
                   <CreditCard className="w-5 h-5 mr-2" />
                   {hasTrial
                     ? `Upgrade — ${remainingTrialDays} Days Free`
-                    : `Pay {formatPKR(price)} ${billingCycle === 'yearly' ? '(Annual)' : '(Monthly)'} Securely`}
+                    : `Pay ${formatPKR(price)} ${effectiveCycle === 'yearly' ? '(Annual)' : '(Monthly)'} Securely`}
                   <ChevronRight className="w-5 h-5 ml-2" />
                 </>
               )}
