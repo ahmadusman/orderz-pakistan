@@ -62,7 +62,7 @@ export default function CaseStudyRestaurant() {
             </Card>
             <Card className="bg-white/10 border-purple-500/30 p-6 text-center">
               <ShoppingBag className="w-8 h-8 text-purple-400 mx-auto mb-3" />
-              <p className="text-4xl font-bold text-white mb-2">CA$2K</p>
+              <p className="text-4xl font-bold text-white mb-2">Rs 600K</p>
               <p className="text-gray-300">Monthly Revenue</p>
             </Card>
             <Card className="bg-white/10 border-purple-500/30 p-6 text-center">

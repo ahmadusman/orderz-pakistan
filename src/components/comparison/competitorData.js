@@ -1,6 +1,6 @@
 // Shared comparison feature rows — OrderFlow column is the same for every competitor.
 export const comparisonFeatures = [
-  { key: 'pricing', label: 'Pricing', orderflow: 'One unified price — $79/mo (billed yearly). Every module included, no add-ons.' },
+  { key: 'pricing', label: 'Pricing', orderflow: 'One unified price — Rs 5,000/mo or Rs 36,000/year. Every module included, no add-ons.' },
   { key: 'online_ordering', label: 'Online Ordering', orderflow: 'Unlimited — pickup, delivery, dine-in, WhatsApp checkout.' },
   { key: 'pos', label: 'POS System', orderflow: 'Built-in POS with barcode scanning & token system.' },
   { key: 'kitchen', label: 'Kitchen Display', orderflow: 'Section-based KDS with live prep status.' },

@@ -89,7 +89,7 @@ function HeroMockup() {
             <span className="text-xs bg-white/20 px-2 py-1 rounded-full">Today</span>
           </div>
           <div className="grid grid-cols-3 gap-2 text-white text-center">
-            {[['24', 'Orders'], ['$1,842', 'Revenue'], ['97%', 'Fulfilment']].map(([v, l]) => (
+            {[['24', 'Orders'], ['Rs 184K', 'Revenue'], ['97%', 'Fulfilment']].map(([v, l]) => (
               <div key={l} className="bg-white/10 rounded-xl p-3">
                 <p className="font-black text-lg">{v}</p>
                 <p className="text-xs opacity-80">{l}</p>

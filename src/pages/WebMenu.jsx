@@ -1284,7 +1284,7 @@ export default function WebMenu({ previewMode, previewData } = {}) {
                 {orderType === 'delivery' && calculateDeliveryFee() === 0 ? (
                   <div className="flex items-center gap-1 text-green-600 font-semibold">
                     <Check className="w-4 h-4" />
-                    <span>$0 delivery fee</span>
+                    <span>Free delivery</span>
                   </div>
                 ) : (
                   <div className="text-gray-600">

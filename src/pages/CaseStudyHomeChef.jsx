@@ -63,7 +63,7 @@ export default function CaseStudyHomeChef() {
             </Card>
             <Card className="bg-white/10 border-pink-500/30 p-6 text-center">
               <ShoppingBag className="w-8 h-8 text-pink-400 mx-auto mb-3" />
-              <p className="text-4xl font-bold text-white mb-2">CA$500</p>
+              <p className="text-4xl font-bold text-white mb-2">Rs 150K</p>
               <p className="text-gray-300">Monthly Revenue</p>
             </Card>
             <Card className="bg-white/10 border-pink-500/30 p-6 text-center">

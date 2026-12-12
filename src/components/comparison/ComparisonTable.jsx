@@ -7,8 +7,8 @@ import { CheckCircle, X, ArrowRight } from 'lucide-react';
 export default function ComparisonTable({ onGetStarted }) {
   const features = [
     { category: "Pricing", items: [
-      { name: "Free Plan", orderflow: "Forever Free", ordrz: "30 orders/month only" },
-      { name: "Standard Plus Plan", orderflow: "PKR 2,000/mo (Unlimited Orders)", ordrz: "PKR 4,999/mo (150 orders)" },
+      { name: "Light Plan", orderflow: "PKR 15,000/year (front-end app)", ordrz: "30 orders/month only" },
+      { name: "All-in-One Plan", orderflow: "PKR 5,000/mo (Unlimited Orders)", ordrz: "PKR 4,999/mo (150 orders)" },
       { name: "Extra Order Charges", orderflow: "PKR 0", ordrz: "PKR 30/order after limit" },
       { name: "Commission", orderflow: "0%", ordrz: "0%" }
     ]},
