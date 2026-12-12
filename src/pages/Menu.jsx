@@ -22,6 +22,9 @@ export default function Menu() {
       const urlParams = new URLSearchParams(window.location.search);
       const slug = urlParams.get('s');
       const tableId = urlParams.get('table');
+      // The per-table QR secret. Forwarded untouched: dropping it leaves the
+      // guest with a table link that can only browse, never order.
+      const tableToken = urlParams.get('t');
       const lat = urlParams.get('lat');
       const lng = urlParams.get('lng');
 
@@ -41,6 +44,7 @@ export default function Menu() {
           let redirectUrl = `${createPageUrl('CustomerMenu')}?vendor=${mapping.vendor_id}`;
           
           if (tableId) redirectUrl += `&table=${tableId}`;
+          if (tableId && tableToken) redirectUrl += `&t=${encodeURIComponent(tableToken)}`;
           if (lat && lng) redirectUrl += `&lat=${lat}&lng=${lng}`;
 
           window.location.href = redirectUrl;
@@ -76,6 +80,7 @@ export default function Menu() {
         
         if (tableId) {
           redirectUrl += `&table=${tableId}`;
+          if (tableToken) redirectUrl += `&t=${encodeURIComponent(tableToken)}`;
         }
         if (lat && lng) {
           redirectUrl += `&lat=${lat}&lng=${lng}`;

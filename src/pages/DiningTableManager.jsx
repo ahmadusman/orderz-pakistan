@@ -78,6 +78,9 @@ export default function DiningTableManager() {
   // null = auto: floor plan once the vendor has positioned tables, grid before.
   const [viewMode, setViewMode] = useState(null);
   const [floorEdit, setFloorEdit] = useState(false);
+  // Table whose QR is being prepared (secret fetch in flight) — its print
+  // button is disabled so a token-less code can never be produced.
+  const [qrBusyId, setQrBusyId] = useState(null);
   const [formData, setFormData] = useState({
     table_number: '',
     capacity: 4,
@@ -294,12 +297,34 @@ export default function DiningTableManager() {
     setShowDialog(true);
   };
 
-  const handleGenerateQR = (table) => {
-    const menuUrl = `${getPublicOrigin()}${createPageUrl('CustomerMenu')}?vendor=${user.id}&table=${table.id}`;
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(menuUrl)}`;
-    
+  // A printed table QR must carry that table's secret (?t=<qr_token>): the guest
+  // session token is HMAC-signed with it, so a code without it can only browse
+  // the menu and the guest is told the QR is out of date. Secrets are minted
+  // lazily server-side, so fetch and AWAIT them — never print a token-less QR.
+  const handleGenerateQR = async (table) => {
+    // Open the print window inside the click gesture, before awaiting: a window
+    // opened after an await is eaten by the browser's popup blocker.
     const printWindow = window.open('', '_blank');
-    printWindow.document.write(`
+    if (!printWindow) {
+      toast.error('Allow pop-ups to print the QR code');
+      return;
+    }
+    setQrBusyId(table.id);
+    try {
+      const res = await base44.functions.invoke('managePOSTerminal', {
+        action: 'get_table_qr_codes',
+        vendor_id: user.id,
+      });
+      const token = (res.data?.tables || []).find((t) => t.id === table.id)?.token;
+      if (!token) {
+        printWindow.close();
+        toast.error("Could not prepare this table's QR code — nothing was printed. Please try again.");
+        return;
+      }
+      const menuUrl = `${getPublicOrigin()}${createPageUrl('CustomerMenu')}?vendor=${user.id}&table=${table.id}&t=${token}`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(menuUrl)}`;
+
+      printWindow.document.write(`
       <html>
         <head>
           <title>QR Code - Table ${table.table_number}</title>
@@ -308,17 +333,22 @@ export default function DiningTableManager() {
             h1 { margin-bottom: 20px; }
             img { border: 4px solid #ccc; padding: 20px; }
             p { margin-top: 20px; font-size: 18px; color: #666; }
+            .url { font-size: 11px; color: #999; word-break: break-all; max-width: 80vw; text-align: center; }
           </style>
         </head>
         <body>
           <h1>Table ${table.table_number}</h1>
           <img src="${qrUrl}" />
           <p>Scan to view menu and order</p>
+          <p class="url">${menuUrl}</p>
         </body>
       </html>
     `);
-    printWindow.document.close();
-    setTimeout(() => printWindow.print(), 500);
+      printWindow.document.close();
+      setTimeout(() => printWindow.print(), 500);
+    } finally {
+      setQrBusyId(null);
+    }
   };
 
   if (!user) {
@@ -685,9 +715,12 @@ export default function DiningTableManager() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleGenerateQR(table)}
+                          disabled={qrBusyId === table.id}
                           className="flex-1 h-8"
                         >
-                          <QrCode className="w-3 h-3" />
+                          {qrBusyId === table.id
+                            ? <Loader2 className="w-3 h-3 animate-spin" />
+                            : <QrCode className="w-3 h-3" />}
                         </Button>
                         <Button
                           variant="ghost"

@@ -47,7 +47,12 @@ export default function QRCodeDesigner() {
   // Table QR secrets — lazily minted server-side on first ask. The secret in
   // the printed URL (?table=<id>&t=<token>) is what lets a scan open a guest
   // session; a table link without it can only browse the menu.
-  const { data: qrTokenTables = [] } = useQuery({
+  const {
+    data: qrTokenTables = [],
+    isLoading: qrTokensLoading,
+    isError: qrTokensError,
+    refetch: refetchQrTokens,
+  } = useQuery({
     queryKey: ['table-qr-tokens', user?.id],
     queryFn: async () => {
       const res = await base44.functions.invoke('managePOSTerminal', {
@@ -60,6 +65,9 @@ export default function QRCodeDesigner() {
     staleTime: 5 * 60 * 1000,
   });
   const qrTokenByTable = Object.fromEntries(qrTokenTables.map((t) => [t.id, t.token]));
+  // Table URLs are built ONLY once the secrets have resolved: a QR without
+  // ?t=<token> opens no guest session, so it must never be rendered or saved.
+  const qrTokensReady = !qrTokensLoading && !qrTokensError;
 
   const [newTableNumber, setNewTableNumber] = useState('');
   // Standard-plan vendors get QR tableside ordering but NOT the full Table
@@ -127,10 +135,13 @@ export default function QRCodeDesigner() {
   };
 
   const handleDownloadAllTables = async () => {
+    if (!qrTokensReady) return;
     setDownloading(true);
     try {
       for (const table of tables) {
-        const url = `${menuUrl}&table=${table.id}${qrTokenByTable[table.id] ? `&t=${qrTokenByTable[table.id]}` : ''}`;
+        const token = qrTokenByTable[table.id];
+        if (!token) continue; // never emit a token-less table QR
+        const url = `${menuUrl}&table=${table.id}&t=${token}`;
         await downloadQRCode({ qrUrl: url, fgColor: design.fgColor, bgColor: design.bgColor, logoUrl, showLogo: design.showLogo, logoSize: design.logoSize, frameStyle: design.frameStyle, labelText: `Table ${table.table_number}`, downloadSize: design.downloadSize, fileName: `table-${table.table_number}-qr` });
       }
     } finally {
@@ -168,7 +179,7 @@ export default function QRCodeDesigner() {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-base"><Table2 className="w-5 h-5" /> Table QR Codes</CardTitle>
             {tables.length > 0 && (
-              <Button size="sm" variant="outline" onClick={handleDownloadAllTables} disabled={downloading}>
+              <Button size="sm" variant="outline" onClick={handleDownloadAllTables} disabled={downloading || !qrTokensReady}>
                 {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Download All
               </Button>
             )}
@@ -193,11 +204,39 @@ export default function QRCodeDesigner() {
                 </Button>
               </div>
             </div>
+          ) : !qrTokensReady ? (
+            <div className="py-8 text-center space-y-2">
+              {qrTokensLoading ? (
+                <>
+                  <Loader2 className="w-6 h-6 text-blue-500 animate-spin mx-auto" />
+                  <p className="text-sm text-gray-500">Preparing each table's secure link…</p>
+                </>
+              ) : (
+                <>
+                  <AlertCircle className="w-6 h-6 text-red-500 mx-auto" />
+                  <p className="text-sm text-gray-500">The table links could not be prepared, so no QR code was generated.</p>
+                  <Button size="sm" variant="outline" onClick={() => refetchQrTokens()} className="mx-auto">
+                    <RefreshCw className="w-4 h-4 mr-1" /> Retry
+                  </Button>
+                </>
+              )}
+            </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {tables.map(table => {
-                const tableUrl = `${menuUrl}&table=${table.id}${qrTokenByTable[table.id] ? `&t=${qrTokenByTable[table.id]}` : ''}`;
+                const token = qrTokenByTable[table.id];
                 const tableLabel = `Table ${table.table_number}`;
+                // No secret, no QR — a code without ?t= can only browse the menu.
+                if (!token) {
+                  return (
+                    <div key={table.id} className="flex flex-col items-center justify-center gap-2 p-4 bg-amber-50 rounded-xl border border-amber-200 text-center">
+                      <AlertCircle className="w-5 h-5 text-amber-600" />
+                      <p className="text-sm font-semibold text-amber-900">{tableLabel}</p>
+                      <p className="text-xs text-amber-700">This table's secure link is not ready, so its QR code is withheld.</p>
+                    </div>
+                  );
+                }
+                const tableUrl = `${menuUrl}&table=${table.id}&t=${token}`;
                 return (
                   <div key={table.id} className="flex flex-col items-center gap-3 p-4 bg-gray-50 rounded-xl border border-gray-100">
                     <QRCodePreview qrUrl={tableUrl} fgColor={design.fgColor} bgColor={design.bgColor} logoUrl={logoUrl} logoSize={design.logoSize} frameStyle={design.frameStyle} labelText={tableLabel} />

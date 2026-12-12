@@ -2,7 +2,11 @@
 // from entry.ts to keep that file within the platform size limit. base44 is
 // passed in explicitly; the logic is identical to the code it replaced.
 
-import { verifyGuestSession, isAbandonedGuestTable } from '../../shared/tablesideAuth.ts';
+import {
+  classifyGuestSession,
+  parseGuestSession,
+  isAbandonedGuestTable,
+} from '../../shared/tablesideAuth.ts';
 
 // Resolves a guest session token into its table + vendor. The token is
 // HMAC-signed with the table's own qr_token_hash, so verification needs
@@ -19,16 +23,69 @@ export async function resolveGuestContext(base44: any, session_token: string, ta
         { status: 404 }
       ),
     };
-  const session = await verifyGuestSession(session_token, table);
-  if (!session)
+  // Distinct reasons so a failed scan is debuggable: an expired TTL is a normal
+  // re-scan, a stale epoch means the party's bill was settled or staff freed the
+  // table, a rotated hash means the QR was reissued, and a wrong table means the
+  // guest scanned another table's code. `reason` is a stable code for support.
+  const parsed = parseGuestSession(session_token);
+  if (!parsed)
     return {
       error: true,
       response: Response.json(
-        { error: 'Your session has expired. Please scan the table QR code again.' },
+        {
+          error: 'This link is not a valid table session. Please scan the table QR code again.',
+          reason: 'malformed_token',
+        },
         { status: 401 }
       ),
     };
-  return { error: false, table, vendorId: table.vendor_id, session };
+  if (parsed.table_id !== table.id)
+    return {
+      error: true,
+      response: Response.json(
+        {
+          error: "This session belongs to a different table. Please scan this table's QR code.",
+          reason: 'wrong_table',
+        },
+        { status: 401 }
+      ),
+    };
+
+  const cls = await classifyGuestSession(session_token, table);
+  if (cls.status === 'expired')
+    return {
+      error: true,
+      response: Response.json(
+        {
+          error: 'Your session has expired. Please scan the table QR code again.',
+          reason: 'expired',
+        },
+        { status: 401 }
+      ),
+    };
+  if (cls.status === 'stale')
+    return {
+      error: true,
+      response: Response.json(
+        {
+          error: "This table's session has ended — please scan the table QR code again.",
+          reason: 'stale_session',
+        },
+        { status: 401 }
+      ),
+    };
+  if (cls.status !== 'valid')
+    return {
+      error: true,
+      response: Response.json(
+        {
+          error: "This table's QR code has been reissued. Please scan the new QR code.",
+          reason: 'invalid_signature',
+        },
+        { status: 401 }
+      ),
+    };
+  return { error: false, table, vendorId: table.vendor_id, session: (cls as any).session };
 }
 
 export async function findOpenCheck(base44: any, vendorId: string, tableId: string) {
