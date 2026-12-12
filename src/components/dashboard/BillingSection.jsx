@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl, formatPackageName } from '@/utils';
 import { normalizePackage } from '@/lib/packageTier';
-import { PLANS } from '@/lib/plans';
+import { PLANS, formatPKR } from '@/lib/plans';
 import { getTrialEndDate } from '@/lib/trialStatus';
 import SubscriptionStatusCard from './SubscriptionStatusCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,8 +29,8 @@ export default function BillingSection({ user }) {
 
   const nextChargeLabel = plan
     ? isYearly
-      ? `CA$ ${plan.annualTotal.toFixed(2)} / year`
-      : `CA$ ${plan.priceMonthly.toFixed(2)} / month`
+      ? `${formatPKR(plan.annualTotal)} / year`
+      : `${formatPKR(plan.priceMonthly)} / month`
     : '—';
 
   return (

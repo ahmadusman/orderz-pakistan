@@ -13,47 +13,42 @@ import {
   Calendar, Package, Zap, Shield, Star, Rocket, ChevronRight
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { formatPKR } from '@/lib/plans';
 
 const PACKAGES = [
   {
-    key: 'standard',
-    name: 'Standard',
-    tagline: 'Accept online orders & grow',
-    monthly_cad: 59.99,   // CA$59.99/month (billed monthly)
-    yearly_cad: 479.88,   // CA$39.99/month × 12 = CA$479.88/year (billed annually, save 33%)
+    key: 'starter',
+    name: 'Orderz Light',
+    tagline: 'Front-end app, Design Studio & WhatsApp ordering',
+    yearlyOnly: true,
+    monthly_cad: null,
+    yearly_cad: 15000,    // Rs 15,000/year
     color: 'from-indigo-500 to-blue-600',
     badge: null,
     features: [
-      'Everything in Starter',
-      'Customer CRM',
+      'Front-end app (PWA + Google Play Store)',
       'Design Studio',
-      'Branded Ordering Website',
-      'PWA Mobile App',
-      'Order Management System',
-      'Online Payments',
-      'QR tableside ordering',
-      'Table booking / reservations',
-      'Delivery zone management',
-      'Pause Ordering with countdown timer',
-      'Coupons & Promo Codes',
-      'Basic order analytics',
+      'WhatsApp ordering',
+      'Digital menu with QR code',
+      '0% commission — you keep 100% of every order',
+      'No POS, order management, loyalty or gift cards',
     ]
   },
   {
     key: 'all_in_one',
-    name: 'All in One Package',
-    tagline: 'Everything you need to run your restaurant',
-    monthly_cad: 99.99,   // CA$99.99/month (billed monthly)
-    yearly_cad: 959.88,   // CA$79.99/month × 12 = CA$959.88/year (billed annually, save 20%)
+    name: 'All-in-One',
+    tagline: 'Everything for a single restaurant',
+    monthly_cad: 5000,    // Rs 5,000/month
+    yearly_cad: 36000,    // Rs 36,000/year
     color: 'from-green-500 to-emerald-600',
-    badge: 'POPULAR',
+    badge: 'BEST VALUE',
     features: [
-      'Everything in Starter & Standard',
+      'Everything in Orderz Light',
       'POS System',
       'Kitchen Display System',
       'Floor & Table Management',
       'Staff Management & Roles',
-      'Loyalty Program',
+      'Loyalty Program & gift cards',
       'Sales Analytics & Insights',
       'Delivery Management',
       'Rider Cash Reconciliation',
@@ -103,7 +98,7 @@ export default function VendorPayment() {
     };
   };
 
-  const formatCAD = (n) => (n % 1 === 0 ? n.toString() : n.toFixed(2));
+  // Prices are whole rupees — formatPKR() from the shared plan definition.
 
   useEffect(() => {
     // Pre-select package from URL param if provided
@@ -282,11 +277,11 @@ export default function VendorPayment() {
                 {/* Pricing highlight */}
                 <div className="bg-gray-900 rounded-xl p-5 mb-6 border border-gray-700">
                   <div className="flex items-end gap-2 mb-1">
-                    <span className="text-5xl font-bold text-white">CA${formatCAD(pkgMonthlyEq)}</span>
+                    <span className="text-5xl font-bold text-white">{formatPKR(pkgMonthlyEq)}</span>
                     <span className="text-gray-400 text-lg mb-2">/month</span>
                   </div>
                   {billingCycle === 'yearly' ? (
-                    <p className="text-green-400 text-sm">CA${formatCAD(pkgTotal)} billed annually — save CA${formatCAD(yearlySave)}/year</p>
+                    <p className="text-green-400 text-sm">{formatPKR(pkgTotal)} billed annually — save {formatPKR(yearlySave)}/year</p>
                   ) : (
                     <p className="text-gray-500 text-sm">Billed monthly · cancel anytime</p>
                   )}
@@ -317,7 +312,7 @@ export default function VendorPayment() {
               <div className="mb-5 -mt-3 flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-xl p-3">
                 <Zap className="w-4 h-4 text-green-400 flex-shrink-0" />
                 <p className="text-sm text-green-300">
-                  You're on a free trial — upgrade now and pay <strong>CA$0</strong> for the next {remainingTrialDays} day{remainingTrialDays === 1 ? '' : 's'}, then <strong>CA{formatCAD(monthlyEquivalent)}/{billingCycle === 'yearly' ? 'year' : 'month'}</strong>.
+                  You're on a free trial — upgrade now and pay <strong>0</strong> for the next {remainingTrialDays} day{remainingTrialDays === 1 ? '' : 's'}, then <strong>CA{formatPKR(monthlyEquivalent)}/{billingCycle === 'yearly' ? 'year' : 'month'}</strong>.
                 </p>
               </div>
             )}
@@ -325,22 +320,22 @@ export default function VendorPayment() {
             <div className="space-y-3 mb-6">
               <div className="flex justify-between text-gray-400">
                 <span>{currentPkg.name} ({billingCycle === 'yearly' ? 'Annual' : 'Monthly'})</span>
-                <span className="text-white">CA${formatCAD(price)}</span>
+                <span className="text-white">{formatPKR(price)}</span>
               </div>
               {billingCycle === 'yearly' && (
                 <div className="flex justify-between text-green-400 text-sm">
                   <span>Annual savings</span>
-                  <span>-CA${formatCAD(yearlySavings)}</span>
+                  <span>-{formatPKR(yearlySavings)}</span>
                 </div>
               )}
               <div className="border-t border-gray-700 pt-3 flex justify-between font-bold text-lg">
                 <span>Total due today</span>
-                <span>{hasTrial ? 'CA$0.00' : `CA${formatCAD(price)}`}</span>
+                <span>{hasTrial ? '0.00' : `{formatPKR(price)}`}</span>
               </div>
               <p className="text-gray-500 text-xs">
                 {billingCycle === 'yearly'
-                  ? `CA${formatCAD(monthlyEquivalent)}/month × 12 — billed annually`
-                  : `CA${formatCAD(monthlyEquivalent)}/month — billed monthly`}
+                  ? `{formatPKR(monthlyEquivalent)}/month × 12 — billed annually`
+                  : `{formatPKR(monthlyEquivalent)}/month — billed monthly`}
               </p>
             </div>
 
@@ -375,7 +370,7 @@ export default function VendorPayment() {
                   <CreditCard className="w-5 h-5 mr-2" />
                   {hasTrial
                     ? `Upgrade — ${remainingTrialDays} Days Free`
-                    : `Pay CA${formatCAD(price)} ${billingCycle === 'yearly' ? '(Annual)' : '(Monthly)'} Securely`}
+                    : `Pay {formatPKR(price)} ${billingCycle === 'yearly' ? '(Annual)' : '(Monthly)'} Securely`}
                   <ChevronRight className="w-5 h-5 ml-2" />
                 </>
               )}

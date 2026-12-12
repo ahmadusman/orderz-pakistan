@@ -669,7 +669,7 @@ export default function AdminSalesPanel() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-emerald-600 font-medium">Won Value</p>
-                <p className="text-2xl font-bold text-emerald-900">CAD {stats.totalValue.toLocaleString()}</p>
+                <p className="text-2xl font-bold text-emerald-900">PKR {stats.totalValue.toLocaleString()}</p>
               </div>
               <DollarSign className="w-8 h-8 text-emerald-500 opacity-50" />
             </div>
@@ -681,7 +681,7 @@ export default function AdminSalesPanel() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-indigo-600 font-medium">Pipeline</p>
-                <p className="text-2xl font-bold text-indigo-900">CAD {stats.pipelineValue.toLocaleString()}</p>
+                <p className="text-2xl font-bold text-indigo-900">PKR {stats.pipelineValue.toLocaleString()}</p>
               </div>
               <TrendingUp className="w-8 h-8 text-indigo-500 opacity-50" />
             </div>
@@ -982,7 +982,7 @@ export default function AdminSalesPanel() {
             </div>
 
             <div className="space-y-2">
-              <Label>Estimated Value (CAD)</Label>
+              <Label>Estimated Value (PKR)</Label>
               <Input
                 type="number"
                 value={leadForm.estimated_value}
@@ -1560,7 +1560,7 @@ function LeadRow({ lead, onEdit, onDelete, onStatusChange, onAddActivity }) {
             {lead.estimated_value > 0 && (
               <span className="flex items-center gap-1 text-green-600 font-medium">
                 <DollarSign className="w-3 h-3" />
-                CAD {lead.estimated_value.toLocaleString()}
+                PKR {lead.estimated_value.toLocaleString()}
               </span>
             )}
           </div>
@@ -1645,7 +1645,7 @@ function KanbanColumn({ status, config, leads, onEdit, onStatusChange, onAddActi
                 </Badge>
                 {lead.estimated_value > 0 && (
                   <span className="text-xs text-green-600 font-medium">
-                    CAD {(lead.estimated_value / 1000).toFixed(0)}K
+                    PKR {(lead.estimated_value / 1000).toFixed(0)}K
                   </span>
                 )}
               </div>

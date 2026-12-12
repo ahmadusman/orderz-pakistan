@@ -394,7 +394,7 @@ export default function AdminDashboard() {
               <div className="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
                 <div className="flex justify-between"><span className="text-gray-600">Vendor:</span><span className="font-semibold">{selectedPayment.vendor_name}</span></div>
                 <div className="flex justify-between"><span className="text-gray-600">Package:</span><span className="font-semibold">{selectedPayment.package_type?.replace('_', ' ').toUpperCase()}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">Amount:</span><span className="font-semibold text-green-600">CAD {selectedPayment.amount}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Amount:</span><span className="font-semibold text-green-600">Rs {selectedPayment.amount}</span></div>
               </div>
               <div className="space-y-2">
                 <Label>{approvalAction === 'approve' ? 'Approval Notes (optional)' : 'Rejection Reason'}</Label>
@@ -661,7 +661,7 @@ function PendingPaymentsTab({ pendingPayments, processingPayment, handleApproveR
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                 <div><p className="text-gray-400 text-xs">Package</p><p className="text-gray-800 font-semibold">{payment.package_type?.replace('_', ' ').toUpperCase()}</p></div>
                 <div><p className="text-gray-400 text-xs">Cycle</p><p className="text-gray-800 font-semibold">{payment.billing_cycle?.toUpperCase()}</p></div>
-                <div><p className="text-gray-400 text-xs">Amount</p><p className="text-green-600 font-bold text-lg">CAD {payment.amount}</p></div>
+                <div><p className="text-gray-400 text-xs">Amount</p><p className="text-green-600 font-bold text-lg">Rs {payment.amount}</p></div>
                 <div><p className="text-gray-400 text-xs">Requested</p><p className="text-gray-800 font-semibold">{new Date(payment.initiated_date || payment.created_date).toLocaleDateString()}</p></div>
               </div>
               {payment.vendor_email && <p className="text-gray-400 text-xs">📧 {payment.vendor_email}</p>}

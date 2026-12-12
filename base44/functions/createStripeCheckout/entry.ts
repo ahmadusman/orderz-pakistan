@@ -12,11 +12,14 @@ Deno.serve(async (req) => {
 
     const { package_type, billing_cycle } = await req.json();
 
-    // Package pricing in CAD cents (Stripe uses smallest currency unit).
-    // Must match the advertised prices on the Pricing page (PlatformSettings.packages).
+    // Package pricing in PKR (Stripe uses the smallest currency unit; PKR is a
+    // 2-decimal currency, so 1500000 = Rs 15,000). Must match the advertised
+    // prices on the Pricing page (src/lib/plans.js). Orderz Light is yearly
+    // only, so its monthly entry is the yearly charge (never offered monthly).
     const pricing = {
-      standard:   { monthly: 5999, yearly: 47988 },  // CA$59.99/mo, CA$479.88/yr (CA$39.99/mo annual)
-      all_in_one: { monthly: 9999, yearly: 95988 },   // CA$99.99/mo, CA$959.88/yr (CA$79.99/mo annual)
+      starter:    { monthly: 1500000, yearly: 1500000 }, // Rs 15,000/yr
+      standard:   { monthly: 500000,  yearly: 3600000 }, // legacy key → All-in-One pricing
+      all_in_one: { monthly: 500000,  yearly: 3600000 }, // Rs 5,000/mo, Rs 36,000/yr
     };
 
     if (!pricing[package_type]) {
@@ -66,7 +69,7 @@ Deno.serve(async (req) => {
         line_items: [
           {
             price_data: {
-              currency: 'cad',
+              currency: 'pkr',
               recurring: { interval },
               product_data: {
                 name: `OrderFlow ${packageLabel} — ${cycleLabel} Plan`,
@@ -113,7 +116,7 @@ Deno.serve(async (req) => {
       line_items: [
         {
           price_data: {
-            currency: 'cad',
+            currency: 'pkr',
             product_data: {
               name: `OrderFlow ${packageLabel} — ${cycleLabel} Plan`,
               description: `Subscription for ${user.vendor_store_name || user.full_name || user.email}`,

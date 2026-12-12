@@ -14,6 +14,7 @@ import { createPageUrl } from '@/utils';
 import { planSelectOptions, packageDisplayName } from '@/lib/planOptions';
 import { normalizePackage } from '@/lib/packageTier';
 import { getPlanByTier } from '@/lib/vendorNav';
+import { formatPKR } from '@/lib/plans';
 import {
   Store, Search, Eye, EyeOff, MessageCircle, Mail, Phone,
   CheckCircle, XCircle, Loader2, Filter, DollarSign, ShoppingBag, AlertCircle, Clock, Plus, BarChart3, Trash2,
@@ -61,7 +62,7 @@ export default function AdminVendorManagement() {
     {
       id: 'upgrade_to_all_in_one',
       name: 'Upgrade to All-in-One',
-      message: `Hi {vendor_name}! ⭐\n\nUpgrade to *All-in-One* and unlock:\n\n✨ Design Studio - Customize your menu\n📦 Unlimited Products\n🚀 Order Management System\n📱 PWA Mobile App\n🍽️ POS, Kitchen Display & Delivery Management\n\nSpecial Offer: *Save on yearly billing!*\n\n💰 Billed monthly: CAD ${aioPlan?.monthlyBillingPrice ?? aioPlan?.priceMonthly}/mo\n💰 Billed yearly: CAD ${aioPlan?.annualTotal}/yr (≈ CAD ${aioPlan?.annualBillingMonthlyEquivalent ?? (aioPlan?.annualTotal ? (aioPlan.annualTotal / 12).toFixed(2) : '79.99')}/mo)\n\nUpgrade now and take your business to the next level! 🎯`
+      message: `Hi {vendor_name}! ⭐\n\nUpgrade to *All-in-One* and unlock:\n\n✨ Design Studio - Customize your menu\n📦 Unlimited Products\n🚀 Order Management System\n📱 PWA Mobile App\n🍽️ POS, Kitchen Display & Delivery Management\n\nSpecial Offer: *Save on yearly billing!*\n\n💰 Billed monthly: ${formatPKR(aioPlan?.monthlyBillingPrice ?? aioPlan?.priceMonthly)}/mo\n💰 Billed yearly: ${formatPKR(aioPlan?.annualTotal)}/yr (≈ ${formatPKR(aioPlan?.annualTotal ? aioPlan.annualTotal / 12 : null)}/mo)\n\nUpgrade now and take your business to the next level! 🎯`
     },
     {
       id: 'renewal',
@@ -91,7 +92,7 @@ export default function AdminVendorManagement() {
     {
       id: 'payment_approved',
       name: 'Payment Approved',
-      message: `Hi {vendor_name}! ✅\n\n*Great news!* Your payment has been approved and verified.\n\n✅ Amount: CAD {amount}\n✅ Package: {package_name}\n✅ Valid until: {expiry_date}\n\nYour subscription is now active. Thank you for your payment! 🙏`
+      message: `Hi {vendor_name}! ✅\n\n*Great news!* Your payment has been approved and verified.\n\n✅ Amount: Rs {amount}\n✅ Package: {package_name}\n✅ Valid until: {expiry_date}\n\nYour subscription is now active. Thank you for your payment! 🙏`
     },
     {
       id: 'welcome',
@@ -648,7 +649,7 @@ export default function AdminVendorManagement() {
                           <p className="text-xs font-semibold text-blue-900">💳 Payment Details:</p>
                           <p className="text-xs text-blue-700">Method: {vendor.payment_method}</p>
                           {vendor.payment_reference && <p className="text-xs text-blue-700">Ref: {vendor.payment_reference}</p>}
-                          {vendor.payment_amount > 0 && <p className="text-xs text-blue-700">Amount: CAD {vendor.payment_amount}</p>}
+                          {vendor.payment_amount > 0 && <p className="text-xs text-blue-700">Amount: Rs {vendor.payment_amount}</p>}
                           {vendor.payment_verified_date && (
                             <p className="text-xs text-green-700">✓ Verified: {new Date(vendor.payment_verified_date).toLocaleDateString()}</p>
                           )}
@@ -666,7 +667,7 @@ export default function AdminVendorManagement() {
                       </div>
                       <div>
                         <p className="text-lg font-bold text-green-600">
-                          {vendor.vendor_currency || 'CAD'} {stats.totalRevenue.toLocaleString()}
+                          {vendor.vendor_currency || 'PKR'} {stats.totalRevenue.toLocaleString()}
                         </p>
                         <p className="text-xs text-gray-500">Revenue</p>
                       </div>
@@ -1236,7 +1237,7 @@ export default function AdminVendorManagement() {
 
               {/* Payment Amount */}
               <div className="space-y-2">
-                <Label>Payment Amount Received (CAD)</Label>
+                <Label>Payment Amount Received (PKR)</Label>
                 <Input
                   type="number"
                   placeholder="Enter amount received"

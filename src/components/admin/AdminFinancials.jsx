@@ -33,7 +33,7 @@ export default function AdminFinancials() {
     expense_category: 'operations',
     description: '',
     amount: 0,
-    currency: 'CAD',
+    currency: 'PKR',
     payment_method: 'bank_transfer',
     reference_number: '',
     vendor_name: '',
@@ -48,7 +48,7 @@ export default function AdminFinancials() {
     revenue_type: 'subscription',
     package: 'all_in_one',
     amount: 0,
-    currency: 'CAD',
+    currency: 'PKR',
     payment_method: 'bank_transfer',
     payment_reference: '',
     payment_date: new Date().toISOString().split('T')[0],
@@ -60,7 +60,7 @@ export default function AdminFinancials() {
     bank_name: '',
     account_number: '',
     iban: '',
-    currency: 'CAD',
+    currency: 'PKR',
     initial_balance: 0,
     current_balance: 0,
     is_active: true,
@@ -70,7 +70,7 @@ export default function AdminFinancials() {
     from_account_id: '',
     to_account_id: '',
     amount: 0,
-    currency: 'CAD',
+    currency: 'PKR',
     transfer_date: new Date().toISOString().split('T')[0],
     reference_number: '',
     description: '',
@@ -221,7 +221,7 @@ export default function AdminFinancials() {
       expense_category: 'operations',
       description: '',
       amount: 0,
-      currency: 'CAD',
+      currency: 'PKR',
       payment_method: 'bank_transfer',
       reference_number: '',
       vendor_name: '',
@@ -239,7 +239,7 @@ export default function AdminFinancials() {
       revenue_type: 'subscription',
       package: 'all_in_one',
       amount: 0,
-      currency: 'CAD',
+      currency: 'PKR',
       payment_method: 'bank_transfer',
       payment_reference: '',
       payment_date: new Date().toISOString().split('T')[0],
@@ -254,7 +254,7 @@ export default function AdminFinancials() {
       bank_name: '',
       account_number: '',
       iban: '',
-      currency: 'CAD',
+      currency: 'PKR',
       initial_balance: 0,
       current_balance: 0,
       is_active: true,
@@ -267,7 +267,7 @@ export default function AdminFinancials() {
       from_account_id: '',
       to_account_id: '',
       amount: 0,
-      currency: 'CAD',
+      currency: 'PKR',
       transfer_date: new Date().toISOString().split('T')[0],
       reference_number: '',
       description: '',
@@ -377,7 +377,7 @@ export default function AdminFinancials() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-green-700">CAD {totalRevenue.toLocaleString()}</p>
+            <p className="text-3xl font-bold text-green-700">PKR {totalRevenue.toLocaleString()}</p>
             <p className="text-xs text-green-600 mt-1">{filteredRevenues.length} transactions</p>
           </CardContent>
         </Card>
@@ -390,7 +390,7 @@ export default function AdminFinancials() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-red-700">CAD {totalExpenses.toLocaleString()}</p>
+            <p className="text-3xl font-bold text-red-700">PKR {totalExpenses.toLocaleString()}</p>
             <p className="text-xs text-red-600 mt-1">{filteredExpenses.length} expenses</p>
           </CardContent>
         </Card>
@@ -404,7 +404,7 @@ export default function AdminFinancials() {
           </CardHeader>
           <CardContent>
             <p className={`text-3xl font-bold ${netProfit >= 0 ? 'text-blue-700' : 'text-orange-700'}`}>
-              CAD {netProfit.toLocaleString()}
+              PKR {netProfit.toLocaleString()}
             </p>
             <p className={`text-xs mt-1 ${netProfit >= 0 ? 'text-blue-600' : 'text-orange-600'}`}>
               {netProfit >= 0 ? 'Profit' : 'Loss'} • {((netProfit / (totalRevenue || 1)) * 100).toFixed(1)}% margin
@@ -458,7 +458,7 @@ export default function AdminFinancials() {
                 </div>
               </div>
               <p className="text-2xl font-bold text-purple-700">
-                CAD {filteredRevenues
+                PKR {filteredRevenues
                   .filter(r => r.payment_method === 'keenu' || r.payment_method === 'other')
                   .reduce((sum, r) => sum + (r.amount || 0), 0)
                   .toLocaleString()}
@@ -480,7 +480,7 @@ export default function AdminFinancials() {
                 </div>
               </div>
               <p className="text-2xl font-bold text-green-700">
-                CAD {filteredRevenues
+                PKR {filteredRevenues
                   .filter(r => r.payment_method === 'sadapay')
                   .reduce((sum, r) => sum + (r.amount || 0), 0)
                   .toLocaleString()}
@@ -502,7 +502,7 @@ export default function AdminFinancials() {
                 </div>
               </div>
               <p className="text-2xl font-bold text-blue-700">
-                CAD {filteredRevenues
+                PKR {filteredRevenues
                   .filter(r => r.payment_method === 'nayapay')
                   .reduce((sum, r) => sum + (r.amount || 0), 0)
                   .toLocaleString()}
@@ -524,7 +524,7 @@ export default function AdminFinancials() {
                 </div>
               </div>
               <p className="text-2xl font-bold text-indigo-700">
-                CAD {filteredRevenues
+                PKR {filteredRevenues
                   .filter(r => r.payment_method === 'stripe' || r.payment_method === 'card')
                   .reduce((sum, r) => sum + (r.amount || 0), 0)
                   .toLocaleString()}
@@ -576,7 +576,7 @@ export default function AdminFinancials() {
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => `CAD ${value.toLocaleString()}`} />
+                  <Tooltip formatter={(value) => `PKR ${value.toLocaleString()}`} />
                 </RePieChart>
               </ResponsiveContainer>
             ) : (
@@ -610,7 +610,7 @@ export default function AdminFinancials() {
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => `CAD ${value.toLocaleString()}`} />
+                  <Tooltip formatter={(value) => `PKR ${value.toLocaleString()}`} />
                 </RePieChart>
               </ResponsiveContainer>
             ) : (
@@ -653,7 +653,7 @@ export default function AdminFinancials() {
         <CardContent>
           <div className="mb-4 bg-white rounded-lg p-4 border-2 border-indigo-200">
             <p className="text-sm text-gray-600 mb-1">Total Cash in Accounts</p>
-            <p className="text-3xl font-bold text-indigo-700">CAD {totalCash.toLocaleString()}</p>
+            <p className="text-3xl font-bold text-indigo-700">PKR {totalCash.toLocaleString()}</p>
           </div>
           
           <div className="grid md:grid-cols-2 gap-4">
@@ -666,7 +666,7 @@ export default function AdminFinancials() {
                       <Badge className="mt-1">{account.account_type}</Badge>
                     </div>
                     <p className="text-2xl font-bold text-indigo-700">
-                      CAD {(account.current_balance || 0).toLocaleString()}
+                      PKR {(account.current_balance || 0).toLocaleString()}
                     </p>
                   </div>
                   
@@ -712,7 +712,7 @@ export default function AdminFinancials() {
                         <p className="text-xs text-gray-500">{new Date(transfer.transfer_date).toLocaleDateString()}</p>
                       </div>
                     </div>
-                    <p className="font-bold text-indigo-600">CAD {transfer.amount.toLocaleString()}</p>
+                    <p className="font-bold text-indigo-600">PKR {transfer.amount.toLocaleString()}</p>
                   </div>
                 ))}
               </div>
@@ -770,7 +770,7 @@ export default function AdminFinancials() {
                       )}
                     </div>
                     <div className="text-right ml-4">
-                      <p className="text-2xl font-bold text-red-600">CAD {expense.amount.toLocaleString()}</p>
+                      <p className="text-2xl font-bold text-red-600">PKR {expense.amount.toLocaleString()}</p>
                       <div className="flex gap-1 mt-2">
                         <Button size="sm" variant="ghost" onClick={() => handleEditExpense(expense)}>
                           <Edit2 className="w-3 h-3" />
@@ -835,7 +835,7 @@ export default function AdminFinancials() {
                       )}
                     </div>
                     <div className="text-right ml-4">
-                      <p className="text-2xl font-bold text-green-600">CAD {revenue.amount.toLocaleString()}</p>
+                      <p className="text-2xl font-bold text-green-600">PKR {revenue.amount.toLocaleString()}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -892,7 +892,7 @@ export default function AdminFinancials() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Amount (CAD)</Label>
+                <Label>Amount (PKR)</Label>
                 <Input type="number" placeholder="0" value={expenseForm.amount} onChange={(e) => setExpenseForm({...expenseForm, amount: parseFloat(e.target.value) || 0})} />
               </div>
 
@@ -907,7 +907,7 @@ export default function AdminFinancials() {
                     <SelectItem value={null}>None (Manual)</SelectItem>
                     {activeAccounts.map(acc => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        {acc.account_name} (CAD {acc.current_balance.toLocaleString()})
+                        {acc.account_name} (PKR {acc.current_balance.toLocaleString()})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1024,7 +1024,7 @@ export default function AdminFinancials() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Amount (CAD)</Label>
+                <Label>Amount (PKR)</Label>
                 <Input type="number" placeholder="0" value={revenueForm.amount} onChange={(e) => setRevenueForm({...revenueForm, amount: parseFloat(e.target.value) || 0})} />
               </div>
 
@@ -1128,12 +1128,12 @@ export default function AdminFinancials() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Initial Balance (CAD)</Label>
+                <Label>Initial Balance (PKR)</Label>
                 <Input type="number" placeholder="0" value={accountForm.initial_balance} onChange={(e) => setAccountForm({...accountForm, initial_balance: parseFloat(e.target.value) || 0, current_balance: editingAccount ? accountForm.current_balance : parseFloat(e.target.value) || 0})} />
               </div>
 
               <div className="space-y-2">
-                <Label>Current Balance (CAD)</Label>
+                <Label>Current Balance (PKR)</Label>
                 <Input type="number" placeholder="0" value={accountForm.current_balance} onChange={(e) => setAccountForm({...accountForm, current_balance: parseFloat(e.target.value) || 0})} />
               </div>
             </div>
@@ -1180,7 +1180,7 @@ export default function AdminFinancials() {
                   <SelectContent>
                     {activeAccounts.map(acc => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        {acc.account_name} (CAD {acc.current_balance.toLocaleString()})
+                        {acc.account_name} (PKR {acc.current_balance.toLocaleString()})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1197,7 +1197,7 @@ export default function AdminFinancials() {
                   <SelectContent>
                     {activeAccounts.filter(a => a.id !== transferForm.from_account_id).map(acc => (
                       <SelectItem key={acc.id} value={acc.id}>
-                        {acc.account_name} (CAD {acc.current_balance.toLocaleString()})
+                        {acc.account_name} (PKR {acc.current_balance.toLocaleString()})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1207,7 +1207,7 @@ export default function AdminFinancials() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Amount (CAD)</Label>
+                <Label>Amount (PKR)</Label>
                 <Input type="number" placeholder="0" value={transferForm.amount} onChange={(e) => setTransferForm({...transferForm, amount: parseFloat(e.target.value) || 0})} />
               </div>
 
@@ -1236,8 +1236,8 @@ export default function AdminFinancials() {
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <p className="text-sm text-blue-900 font-semibold mb-2">Transfer Summary:</p>
                 <div className="text-xs text-blue-800 space-y-1">
-                  <p>• {bankAccounts.find(a => a.id === transferForm.from_account_id)?.account_name}: CAD {(bankAccounts.find(a => a.id === transferForm.from_account_id)?.current_balance - transferForm.amount).toLocaleString()}</p>
-                  <p>• {bankAccounts.find(a => a.id === transferForm.to_account_id)?.account_name}: CAD {(bankAccounts.find(a => a.id === transferForm.to_account_id)?.current_balance + transferForm.amount).toLocaleString()}</p>
+                  <p>• {bankAccounts.find(a => a.id === transferForm.from_account_id)?.account_name}: PKR {(bankAccounts.find(a => a.id === transferForm.from_account_id)?.current_balance - transferForm.amount).toLocaleString()}</p>
+                  <p>• {bankAccounts.find(a => a.id === transferForm.to_account_id)?.account_name}: PKR {(bankAccounts.find(a => a.id === transferForm.to_account_id)?.current_balance + transferForm.amount).toLocaleString()}</p>
                 </div>
               </div>
             )}
@@ -1255,7 +1255,7 @@ export default function AdminFinancials() {
                 disabled={!transferForm.from_account_id || !transferForm.to_account_id || transferForm.amount <= 0 || transferForm.from_account_id === transferForm.to_account_id}
               >
                 <ArrowLeftRight className="w-4 h-4 mr-2" />
-                Transfer CAD {transferForm.amount.toLocaleString()}
+                Transfer PKR {transferForm.amount.toLocaleString()}
               </Button>
             </div>
           </div>

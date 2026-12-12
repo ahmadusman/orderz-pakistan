@@ -7,7 +7,7 @@ import {
   Tag, MessageSquare, Receipt, QrCode, Layout as LayoutIcon,
   Wallet, Settings, ArrowRight
 } from 'lucide-react';
-import { PLANS, planForGridFeature, PLAN_BADGE_META } from '@/lib/plans';
+import { PUBLIC_PLANS, planForGridFeature, PLAN_BADGE_META, formatPKR } from '@/lib/plans';
 
 const ROWS = [
   {
@@ -175,7 +175,7 @@ function BentoRow({ row, rowIndex }) {
 
 export default function BentoFeatures({ platformSettings }) {
   const featuresTitle = platformSettings?.features_section_title || 'Everything you need to run your restaurant';
-  const minPrice = PLANS[0].priceMonthlyAnnual;
+  const minPrice = PUBLIC_PLANS[0].annualTotal;
 
   return (
     <section id="features" className="py-20 px-6 bg-gradient-to-br from-slate-50 via-white to-blue-50 relative overflow-hidden">
@@ -189,7 +189,7 @@ export default function BentoFeatures({ platformSettings }) {
           <Badge className="mb-4 bg-blue-100 text-blue-600 border border-blue-200">Features</Badge>
           <h2 className="text-4xl md:text-5xl font-bold mb-3 text-slate-900">{featuresTitle}</h2>
           <p className="text-lg text-gray-500 max-w-2xl mx-auto">
-            Choose the plan that fits — from CAD${minPrice}/month, billed yearly.
+            Choose the plan that fits — from {formatPKR(minPrice)}/year.
           </p>
           <a href="#pricing" className="inline-flex items-center gap-1 mt-3 text-blue-600 font-semibold hover:text-blue-700">
             Compare all plans <ArrowRight className="w-4 h-4" />
@@ -198,8 +198,7 @@ export default function BentoFeatures({ platformSettings }) {
 
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 mb-8 text-xs text-gray-500">
           <span className="font-semibold text-gray-600">Lowest plan that includes each feature:</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-gray-400" />Starter</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />Standard</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-gray-400" />Orderz Light</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />All-in-One</span>
         </div>
 
