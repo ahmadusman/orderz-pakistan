@@ -10,6 +10,7 @@ import ClassicDesign1WelcomeStrip from './ClassicDesign1WelcomeStrip';
 
 export default function ClassicDesign1Header({
   profile, address, locating = false, saved, onToggleSaved, design = {}, onOpenDirections, onOpenLocation,
+  user, vendorId,
 }) {
   const storeName = profile?.vendor_store_name || 'Restaurant';
   const monogram = storeName.trim().charAt(0).toUpperCase() || 'R';
@@ -109,7 +110,7 @@ export default function ClassicDesign1Header({
       {/* Vendor welcome strip — sits between the address row and the search
           bar, inside the brand gradient, so it follows the theme and the
           header's own side gutter. Hides itself when off/empty. */}
-      <ClassicDesign1WelcomeStrip design={design} />
+      <ClassicDesign1WelcomeStrip design={design} user={user} vendorId={vendorId} />
     </div>
   );
 }

@@ -44,7 +44,7 @@ const ANCHOR_OFFSET = 116; // search strip + chips when jumping to a category
 export default function ClassicDesign1Menu({
   profile, categories = [], menuItems = [], design = {}, currency = 'USD',
   isStoreOpen = true, featuredItems = [], offerItems = [],
-  cart = [], customerAddress = '', vendorId,
+  cart = [], customerAddress = '', vendorId, user,
   onAddItem, onOpenItem, onShowCheckout, orderingDisabled = false,
 }) {
   const tokens = useMemo(() => buildBrandTokens(design?.primary_color), [design?.primary_color]);
@@ -172,6 +172,8 @@ export default function ClassicDesign1Menu({
         saved={isSavedStore}
         onToggleSaved={() => toggleSavedStore(storeId)}
         design={design}
+        user={user}
+        vendorId={storeId}
         onOpenDirections={() => setDirectionsOpen(true)}
         onOpenLocation={() => setLocationOpen(true)}
       />

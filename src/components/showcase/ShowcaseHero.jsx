@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock, MapPin, ShieldCheck } from 'lucide-react';
+import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 
 // Readable text colour for a hex background (white on dark brands).
 function readableFg(hex) {
@@ -11,7 +12,7 @@ function readableFg(hex) {
 
 // Showcase web layout: the thin promo bar + the full-width hero (logo, store
 // name, tagline, open status, address) and the optional payment badge row.
-export default function ShowcaseHero({ profile, design, isStoreOpen, hoursText }) {
+export default function ShowcaseHero({ profile, design, isStoreOpen, hoursText, user }) {
   const d = design || {};
   const primary = d.primary_color || '#111827';
   const promoFg = readableFg(primary);
@@ -80,6 +81,11 @@ export default function ShowcaseHero({ profile, design, isStoreOpen, hoursText }
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">
               {profile?.vendor_store_name || 'Our Menu'}
             </h1>
+            <CustomerWelcomeLine
+              user={user}
+              vendorId={profile?.vendor_id}
+              style={{ color: '#FFFFFF', opacity: 0.95 }}
+            />
             {tagline ? <p className="text-sm sm:text-lg text-white/85 max-w-2xl">{tagline}</p> : null}
 
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm text-white/85">

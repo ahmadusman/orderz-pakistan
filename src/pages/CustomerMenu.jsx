@@ -63,6 +63,7 @@ import ClassicStoriesMenu from '@/components/classic/ClassicDesignStoriesMenu';
 import ClassicMenuCardMenu from '@/components/classic/ClassicDesignMenuCardMenu';
 import ClassicCarouselMenu from '@/components/classic/ClassicDesignCarouselMenu';
 import SeasonalBanner from '@/components/webmenu/SeasonalBanner';
+import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 import OrderTypeSelector from '@/components/menu/OrderTypeSelector';
 import OrderTypeIndicator, { OrderTypeIndicatorSpacer } from '@/components/menu/OrderTypeIndicator';
 import useSharedOrderType from '@/hooks/useSharedOrderType';
@@ -1396,6 +1397,7 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
             addToCart(item, null, [], qty);
           }}
           onOpenCheckout={() => openCheckout()}
+          user={currentUser}
         />
         <CustomerCheckoutDialog
           open={showCheckout}
@@ -1449,6 +1451,7 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
             setShowItemDialog(true);
           }}
           previewMode={previewMode}
+          user={currentUser}
         />
         {selectedItem && (
           <ItemDetailDialog
@@ -1526,6 +1529,7 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
           orderForm={orderForm}
           setOrderForm={setOrderForm}
           orderingDisabled={isUnclaimed}
+          user={currentUser}
           onAddItem={(item) => {
             if (!isStoreOpen) { toast.error('⏰ Store is currently closed. Please come back during our operating hours!'); return; }
             addToCart(item, null, [], 1);
@@ -2013,29 +2017,23 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
           />
         )}
 
-        {/* Welcome Message Section */}
-        {!tableId && design.show_welcome_message !== false && design.welcome_message && (
-          <div
-            className="py-6 px-4 mb-6"
-            style={{
-              backgroundColor: design.welcome_bg_color || design.primary_color || '#3B82F6'
-            }}
-          >
+        {/* Welcome message + the signed-in customer's own greeting. The greeting
+            is personal, so it renders even when the vendor has no welcome message
+            (or turned it off); both are suppressed on table-QR links. */}
+        {!tableId && (design.show_welcome_message !== false && design.welcome_message ? (
+          <div className="py-6 px-4 mb-6" style={{ backgroundColor: design.welcome_bg_color || design.primary_color || '#3B82F6' }}>
             <div className="container mx-auto text-center">
-              <h2
-                className="leading-tight"
-                style={{
-                  color: design.welcome_text_color || '#FFFFFF',
-                  fontSize: `${design.welcome_message_size || 20}px`,
-                  fontWeight: design.welcome_message_weight || 600,
-                  fontFamily: design.welcome_message_font || design.font_family
-                }}
-              >
+              <h2 className="leading-tight" style={{ color: design.welcome_text_color || '#FFFFFF', fontSize: `${design.welcome_message_size || 20}px`, fontWeight: design.welcome_message_weight || 600, fontFamily: design.welcome_message_font || design.font_family }}>
                 {design.welcome_message}
               </h2>
+              <CustomerWelcomeLine user={currentUser} vendorId={vendorId} className="mt-2" style={{ color: design.welcome_text_color || '#FFFFFF', opacity: 0.92 }} />
             </div>
           </div>
-        )}
+        ) : (
+          <div className="container mx-auto px-4 pt-4">
+            <CustomerWelcomeLine user={currentUser} vendorId={vendorId} />
+          </div>
+        ))}
 
         {/* Banner Carousel Section */}
         {!tableId && design.show_banner_carousel !== false && activeBanners.length > 0 && (

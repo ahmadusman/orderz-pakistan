@@ -47,7 +47,7 @@ export default function DrillInMenuLayout({
   isStoreOpen, nextOpenTime, tableId, vendorId, vertical,
   orderTypes, activeOrderType, onOrderTypeChange, tabsStyle, scheduleEnabled,
   cart, onOpenCheckout, onOpenItem, popularItems = [], previewMode,
-  orderingDisabled = false, outsideDeliveryArea = false,
+  orderingDisabled = false, outsideDeliveryArea = false, user,
 }) {
   const [screen, setScreen] = useState(() => (previewMode ? { view: 'home', categoryId: null } : readUrlView(categories)));
 
@@ -126,6 +126,7 @@ export default function DrillInMenuLayout({
           previewMode={previewMode}
           orderingDisabled={orderingDisabled}
           outsideDeliveryArea={outsideDeliveryArea}
+          user={user}
         />
       )}
 

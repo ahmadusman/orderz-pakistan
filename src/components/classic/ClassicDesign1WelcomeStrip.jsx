@@ -2,6 +2,7 @@ import React from 'react';
 import {
   welcomeStripContent, welcomeStripTextStyle, WELCOME_IMAGE_HEIGHT,
 } from '@/lib/welcomeStrip';
+import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 
 // Classic Design 1 — vendor welcome strip.
 //
@@ -16,14 +17,26 @@ import {
 // "auto": Design 1 leaves it as --on-brand (the header's derived on-brand
 // colour), while Classic Design 2 renders the same strip on its white area and
 // passes a dark ink so an auto-coloured message stays readable there.
-export default function ClassicDesign1WelcomeStrip({ design = {}, ink }) {
+export default function ClassicDesign1WelcomeStrip({ design = {}, ink, user, vendorId }) {
   const { text, image, visible } = welcomeStripContent(design);
-  if (!visible) return null;
   const explicitColor = String(design?.welcome_strip_color || '').trim();
   const textStyle = {
     ...welcomeStripTextStyle(design),
     color: explicitColor || ink || 'var(--on-brand)',
   };
+
+  // The customer's own greeting is personal, so it does not depend on the
+  // vendor's strip being enabled: with the strip off it still renders on its
+  // own at the same spot.
+  if (!visible) {
+    return (
+      <CustomerWelcomeLine
+        user={user}
+        vendorId={vendorId}
+        style={{ marginTop: 12, color: textStyle.color }}
+      />
+    );
+  }
 
   // Row direction is set inline (never via a utility or an inherited rule) so the
   // image is ALWAYS the leading element and the message always sits to its right:
@@ -53,7 +66,7 @@ export default function ClassicDesign1WelcomeStrip({ design = {}, ink }) {
           }}
         />
       )}
-      {text && (
+      {(text || user) && (
         <p
           style={{
             ...textStyle,
@@ -67,6 +80,14 @@ export default function ClassicDesign1WelcomeStrip({ design = {}, ink }) {
           }}
         >
           {text}
+          {/* The signed-in customer's greeting, under the vendor's message.
+              A span, because a <p> cannot nest inside a <p>. */}
+          <CustomerWelcomeLine
+            as="span"
+            user={user}
+            vendorId={vendorId}
+            style={{ marginTop: text ? 4 : 0, color: textStyle.color }}
+          />
         </p>
       )}
     </div>

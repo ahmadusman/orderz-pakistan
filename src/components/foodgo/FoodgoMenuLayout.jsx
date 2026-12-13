@@ -4,6 +4,7 @@ import { Search, SlidersHorizontal, Star, Heart, Home, User, ShoppingCart, Messa
 import FoodgoProductDetail from './FoodgoProductDetail';
 import OrderTypeSelector from '@/components/menu/OrderTypeSelector';
 import { menuGridClassMobile } from '@/lib/menuGrid';
+import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 
 /**
  * Foodgo-style premium menu layout.
@@ -13,7 +14,7 @@ import { menuGridClassMobile } from '@/lib/menuGrid';
  *
  * Tapping a product opens the FoodgoProductDetail page.
  */
-export default function FoodgoMenuLayout({ profile, categories, menuItems, currency, isStoreOpen, cart, onAddToCart, onOpenCheckout, previewMode = false, storeOpenNow = true, distance = null, deliveryRadius = 5, customerHasLocation = false, orderingDisabled = false }) {
+export default function FoodgoMenuLayout({ profile, categories, menuItems, currency, isStoreOpen, cart, onAddToCart, onOpenCheckout, previewMode = false, storeOpenNow = true, distance = null, deliveryRadius = 5, customerHasLocation = false, orderingDisabled = false, user }) {
   const design = profile?.design_config || {};
   const primary = design.primary_color || '#EF3A47';
   const storeName = profile?.vendor_store_name || 'Foodgo';
@@ -86,6 +87,12 @@ export default function FoodgoMenuLayout({ profile, categories, menuItems, curre
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-3xl font-bold leading-none" style={{ color: '#212121' }}>{storeName}</h1>
+            <CustomerWelcomeLine
+              user={user}
+              vendorId={profile?.vendor_id}
+              className="mt-2"
+              style={{ color: '#212121' }}
+            />
             <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${storeOpenNow ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${storeOpenNow ? 'bg-green-500' : 'bg-red-500'}`} />

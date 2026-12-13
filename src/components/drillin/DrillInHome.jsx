@@ -6,6 +6,7 @@ import DrillInRewardsBlock from './DrillInRewardsBlock';
 import DrillInLocationRow from './DrillInLocationRow';
 import WebBannerCarousel from '@/components/webmenu/WebBannerCarousel';
 import { resolveDrillinHomeBlocks } from '@/lib/drillinHomeBlocks';
+import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 
 // Drill-In screen 1 — promotional landing (NOT the menu). The Hero card is
 // always first; below it, the vendor arranges their home blocks in the Design
@@ -14,7 +15,7 @@ import { resolveDrillinHomeBlocks } from '@/lib/drillinHomeBlocks';
 // featured, popular, what's new, rewards, about) hide themselves when there
 // is nothing to show, so the page never renders empty sections.
 // webMode renders the same landing at web width above the classic WebMenu.
-export default function DrillInHome({ profile, design, menuItems = [], currency, isStoreOpen, onStartOrder, onOpenItem, onOpenCategory, popularItems = [], webMode = false, vendorId, previewMode = false, orderingDisabled = false, outsideDeliveryArea = false }) {
+export default function DrillInHome({ profile, design, menuItems = [], currency, isStoreOpen, onStartOrder, onOpenItem, onOpenCategory, popularItems = [], webMode = false, vendorId, previewMode = false, orderingDisabled = false, outsideDeliveryArea = false, user }) {
   const storeName = profile?.vendor_store_name || 'Restaurant';
   // Hero card media: 'default' (header image / brand gradient), 'image'
   // (vendor's own background) or 'video' (uploaded or AI-generated).
@@ -172,6 +173,13 @@ export default function DrillInHome({ profile, design, menuItems = [], currency,
               {design.drillin_hero_headline}
             </p>
           )}
+          {/* Greeting only — the rewards block below already shows the balance. */}
+          <CustomerWelcomeLine
+            user={user}
+            vendorId={vendorId}
+            showPoints={false}
+            style={{ color: '#fff', marginBottom: 4, textShadow: '0 1px 4px rgba(0,0,0,0.4)' }}
+          />
           <div className="flex items-end gap-3">
             {design.show_logo !== false && profile?.vendor_logo_url && (
               <img src={profile.vendor_logo_url} alt={storeName} className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-lg" />

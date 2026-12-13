@@ -1,11 +1,12 @@
 import React from 'react';
+import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 
 // Web counterpart of the mobile welcome-message section (CustomerMenu ~L1727).
 // Opt-in on web (show_welcome_message === true, gated at the call site) so an
 // existing vendor's live website is unchanged until they — or an applied preset
 // that sets the flag — turns it on. Styling mirrors mobile, widened to the
 // content column (the parent already constrains width).
-export default function WebWelcomeBanner({ designConfig }) {
+export default function WebWelcomeBanner({ designConfig, user, vendorId }) {
   const d = designConfig || {};
   if (!d.welcome_message) return null;
   return (
@@ -25,6 +26,14 @@ export default function WebWelcomeBanner({ designConfig }) {
         >
           {d.welcome_message}
         </h2>
+        {/* The signed-in customer's own greeting + points — personal, so it
+            shows regardless of the vendor's welcome-message toggle. */}
+        <CustomerWelcomeLine
+          user={user}
+          vendorId={vendorId}
+          className="mt-2"
+          style={{ color: d.welcome_text_color || '#FFFFFF', opacity: 0.92 }}
+        />
       </div>
     </div>
   );

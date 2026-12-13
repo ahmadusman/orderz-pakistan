@@ -25,6 +25,7 @@ export default function ShowcaseMenu({
   onOpenItem,
   onOpenCheckout,
   previewMode = false,
+  user,
 }) {
   const [query, setQuery] = useState('');
   const [activeCat, setActiveCat] = useState('all');
@@ -80,7 +81,7 @@ export default function ShowcaseMenu({
       ) : null}
 
       <div className="relative">
-        <ShowcaseHero profile={profile} design={design} isStoreOpen={isStoreOpen} hoursText={hoursText} />
+        <ShowcaseHero profile={profile} design={design} isStoreOpen={isStoreOpen} hoursText={hoursText} user={user} />
 
         <ShowcaseDeliveryMap profile={profile} zones={deliveryZones} />
 

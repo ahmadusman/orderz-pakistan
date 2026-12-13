@@ -12,6 +12,7 @@ import ClassicShellMedia from './shell/ClassicShellMedia';
 import ClassicShellOrderTypes from './shell/ClassicShellOrderTypes';
 import ClassicShellLocationBlock from './shell/ClassicShellLocationBlock';
 import { EmptyMenu } from './shell/classicBodyParts';
+import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 
 // ONE shared shell for the Shell-based Classic designs (spotlight, compact,
 // gallery, rail, magazine, stories, menucard, carousel).
@@ -33,6 +34,9 @@ export default function ClassicDesignShell({
   // An unclaimed listing can be browsed but never ordered from: every add
   // button in the design bodies renders disabled (same path as a closed store).
   orderingDisabled = false,
+  // The signed-in customer (already resolved by CustomerMenu) — never fetched
+  // again here.
+  user,
 }) {
   const navigate = useNavigate();
   const tokens = useMemo(() => buildBrandTokens(design?.primary_color), [design?.primary_color]);
@@ -117,6 +121,14 @@ export default function ClassicDesignShell({
         storeName={storeName}
         isStoreOpen={isStoreOpen}
       />
+
+      {/* The signed-in customer's greeting, directly under the store name in
+          the header media. Guests render nothing. */}
+      {user && (
+        <div style={{ padding: '8px 16px 0' }}>
+          <CustomerWelcomeLine user={user} vendorId={storeId} style={{ color: 'var(--c1-ink)' }} />
+        </div>
+      )}
 
       {!orderingDisabled && (
         <div style={{ padding: '10px 16px 0' }}>

@@ -798,6 +798,7 @@ export default function WebMenu({ previewMode, previewData } = {}) {
           }}
           onOpenCheckout={() => orderingDisabled ? toast.info('🔒 Ordering is disabled for this menu.') : setShowCheckout(true)}
           previewMode={previewMode}
+          user={customerUser}
         />
         {selectedItem && (
           <ItemDetailDialog
@@ -862,6 +863,7 @@ export default function WebMenu({ previewMode, previewData } = {}) {
           distance={distance}
           deliveryRadius={profile?.vendor_delivery_radius || 5}
           customerHasLocation={!!customerLocation}
+          user={customerUser}
         />
         <WebMenuCheckoutDialog
           open={showCheckout}
@@ -931,6 +933,7 @@ export default function WebMenu({ previewMode, previewData } = {}) {
           previewMode={previewMode}
           orderingDisabled={orderingDisabled}
           outsideDeliveryArea={outsideDeliveryArea}
+          user={customerUser}
         />
         {selectedItem && (
           <ItemDetailDialog
@@ -1052,7 +1055,7 @@ export default function WebMenu({ previewMode, previewData } = {}) {
             {/* Welcome message — web opt-in (show_welcome_message === true) so
                 existing live sites stay unchanged until a preset enables it. */}
             {dconf.show_welcome_message === true && (
-              <WebWelcomeBanner designConfig={dconf} />
+              <WebWelcomeBanner designConfig={dconf} user={customerUser} vendorId={vendorId} />
             )}
             {/* Banner carousel — web opt-in; reads the same vendor_banners the
                 mobile carousel uses. carousel_interval (s) drives autoplay on

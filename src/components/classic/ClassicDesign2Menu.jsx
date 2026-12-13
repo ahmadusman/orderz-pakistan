@@ -43,7 +43,7 @@ const ANCHOR_OFFSET = 96;
 export default function ClassicDesign2Menu({
   profile, categories = [], menuItems = [], design = {}, currency = 'USD',
   isStoreOpen = true, featuredItems = [], offerItems = [],
-  cart = [], customerAddress = '', vendorId,
+  cart = [], customerAddress = '', vendorId, user,
   onAddItem, onOpenItem, onShowCheckout, orderingDisabled = false,
 }) {
   const navigate = useNavigate();
@@ -194,7 +194,7 @@ export default function ClassicDesign2Menu({
         onOpenLocation={() => setLocationOpen(true)}
         onOpenDirections={() => setDirectionsOpen(true)}
         onOpenNotifications={() => navigate(`/CustomerOrderHistory?vendor=${storeId || ''}`)}
-        welcome={isBrowsing ? <ClassicDesign1WelcomeStrip design={design} ink="#fff" /> : null}
+        welcome={isBrowsing ? <ClassicDesign1WelcomeStrip design={design} ink="#fff" user={user} vendorId={storeId} /> : null}
       />
 
       <style>{`
