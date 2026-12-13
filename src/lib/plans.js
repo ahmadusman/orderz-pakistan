@@ -97,21 +97,128 @@ export const PLANS = [
     gradient: 'from-purple-600 to-indigo-600',
     features: [],
   },
-].map((p) => ({
-  ...p,
-  // Cadence-explicit fields — the canonical names every surface should read.
-  //   monthlyBillingPrice : month-to-month rate (null = yearly only / custom)
-  //   annualTotal         : the yearly subscription charge (null = custom)
-  // NB: the two are DIFFERENT cadences. Always label the cadence on screen —
-  // planPrice() below does exactly that.
-  monthlyBillingPrice: p.priceMonthly,
-  annualBillingMonthlyEquivalent:
-    p.annualTotal != null ? Math.round((p.annualTotal / 12) * 100) / 100 : null,
-  // Legacy aliases so older markup keeps working.
-  price_monthly: p.priceMonthly,
-  price_yearly: p.annualTotal,
-  is_popular: p.isPopular,
-}));
+].map(normalizePlan);
+
+// ── The ONE normalizer ───────────────────────────────────────────────────
+// PlatformSettings.packages (setting_key 'main') is the source of truth. This
+// function is the only place a stored row — or one of the defaults above — is
+// turned into the shape the app reads, so a CMS row and a built-in default
+// always expose the exact same keys. Every surface reads through getPlans().
+function toNumberOrNull(value) {
+  if (value === '' || value == null) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Declared inside normalizePlan on purpose: PLANS is normalized at module load
+// (below), so a module-level const here would still be in its temporal dead zone
+// when the normalizer first runs.
+function planIdForKey(key) {
+  const ID_BY_KEY = {
+    starter: 'starter',
+    standard: 'standard',
+    standard_paid: 'standard',
+    allinone: 'allinone',
+    all_in_one: 'allinone',
+    all_in_one_package: 'allinone',
+    multibranch: 'multibranch',
+    multi_branch: 'multibranch',
+  };
+  return ID_BY_KEY[key];
+}
+
+export function normalizePlan(raw = {}, index = 0) {
+  const key = raw.key || raw.id || `plan_${index + 1}`;
+  const id = raw.id || planIdForKey(key) || String(key).toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  const priceMonthly = toNumberOrNull(raw.price_monthly ?? raw.priceMonthly ?? raw.monthlyBillingPrice);
+  const annualTotal = toNumberOrNull(raw.price_yearly ?? raw.annualTotal);
+  const isCustom = raw.is_custom === true || raw.isCustom === true;
+  const isPopular = raw.is_highlighted === true || raw.is_popular === true || raw.isPopular === true;
+  const isHidden = raw.is_hidden === true || raw.hidden === true;
+  const isActive = raw.is_active !== false;
+  // Yearly only: explicitly flagged, or implied by having no monthly rate.
+  const yearlyOnly =
+    raw.yearly_only === true || raw.yearlyOnly === true ||
+    (!isCustom && priceMonthly == null && annualTotal != null);
+  const orderRaw = raw.display_order ?? raw.displayOrder;
+  const displayOrder = Number.isFinite(Number(orderRaw)) ? Number(orderRaw) : index;
+  const features = (raw.features || []).map((f) =>
+    typeof f === 'string'
+      ? { text: f, included: true, module_id: '' }
+      : { text: f.text || '', included: f.included !== false, module_id: f.module_id || '' }
+  );
+  const gradient =
+    raw.gradient ||
+    (isPopular
+      ? 'from-emerald-500 to-teal-600'
+      : id === 'multibranch' || id === 'standard'
+        ? 'from-purple-600 to-indigo-600'
+        : 'from-blue-600 to-cyan-500');
+  const monthlyEquivalent =
+    annualTotal != null ? Math.round((annualTotal / 12) * 100) / 100 : null;
+
+  return {
+    id,
+    key,
+    name: raw.name || key,
+    description: raw.description || '',
+    currency: raw.currency || PLATFORM_CURRENCY,
+    // Canonical cadence-explicit prices.
+    priceMonthly,
+    annualTotal,
+    monthlyBillingPrice: priceMonthly,
+    annualBillingMonthlyEquivalent: monthlyEquivalent,
+    yearlyOnly,
+    isCustom,
+    isPopular,
+    isHighlighted: isPopular,
+    isActive,
+    isHidden,
+    bestValue: raw.bestValue === true || raw.best_value === true,
+    badge: raw.badge || '',
+    gradient,
+    displayOrder,
+    features,
+    includedModules: Array.isArray(raw.included_modules) ? raw.included_modules.filter(Boolean) : [],
+    // Legacy aliases — same values as the canonical fields, so the older card
+    // markup and /Pricing can never read a different number.
+    price_monthly: priceMonthly,
+    price_yearly: annualTotal,
+    priceMonthlyAnnual: monthlyEquivalent,
+    is_popular: isPopular,
+    is_custom: isCustom,
+    is_hidden: isHidden,
+    display_order: displayOrder,
+  };
+}
+
+// Serializes a plan back into the stored PlatformSettings.packages shape. The
+// admin Packages & Pricing editor is the only caller.
+export function toStoredPackage(plan) {
+  const p = normalizePlan(plan);
+  return {
+    key: p.key,
+    name: p.name,
+    description: p.description,
+    price_monthly: p.priceMonthly,
+    price_yearly: p.annualTotal,
+    currency: p.currency,
+    yearly_only: p.yearlyOnly,
+    is_custom: p.isCustom,
+    features: p.features,
+    included_modules: p.includedModules,
+    display_order: p.displayOrder,
+    badge: p.badge,
+    is_highlighted: p.isPopular,
+    is_active: p.isActive,
+    is_hidden: p.isHidden,
+  };
+}
+
+// Seed rows for an install that has never saved packages — never blank.
+export function seedPackages() {
+  return PLANS.map((p, i) => toStoredPackage({ ...p, displayOrder: i }));
+}
 
 export const PLANS_BY_ID = PLANS.reduce((acc, p) => {
   acc[p.id] = p;
@@ -119,7 +226,7 @@ export const PLANS_BY_ID = PLANS.reduce((acc, p) => {
 }, {});
 
 // The plans actually offered for sale, in display order.
-export const PUBLIC_PLANS = PLANS.filter((p) => !p.hidden);
+export const PUBLIC_PLANS = PLANS.filter((p) => !p.isHidden);
 
 // Headline price, cadence and note for one plan at a billing cycle. Covers the
 // three shapes the lineup has: yearly-only (Orderz Light), monthly or yearly
@@ -191,64 +298,25 @@ export function planForGridFeature(title) {
   return id ? PLANS_BY_ID[id] : null;
 }
 
-// Returns the effective plans list: CMS-managed packages (normalized) when
-// present, otherwise the canonical public plans above. Both shapes expose the
-// same fields plus legacy aliases for the existing card markup.
+// THE read path for pricing. PlatformSettings.packages when present (the source
+// of truth the admin editor writes), otherwise the built-in defaults above.
+// Every returned plan is normalized, so all surfaces read identical keys;
+// inactive and hidden packages never reach a pricing surface, and display_order
+// drives the order everywhere.
 export function getPlans(platformSettings) {
   const cms = platformSettings?.packages;
-  if (!Array.isArray(cms) || cms.length === 0) return PUBLIC_PLANS;
-  return cms
-    .filter((p) => !(p.is_enterprise || p.name === 'Enterprise'))
-    .map((p) => {
-      const id =
-        p.id ||
-        (p.key === 'standard_paid'
-          ? 'standard'
-          : p.key === 'all_in_one_package' || p.is_popular
-            ? 'allinone'
-            : 'starter');
-      const annualTotal = p.price_yearly != null ? p.price_yearly : undefined;
-      const priceMonthlyAnnual =
-        p.priceMonthlyAnnual != null
-          ? p.priceMonthlyAnnual
-          : p.price_yearly != null
-            ? Math.round((p.price_yearly / 12) * 100) / 100
-            : undefined;
-      const features = (p.features || [])
-        .filter((f) => typeof f === 'string' || f.included)
-        .map((f) => (typeof f === 'string' ? { text: f, included: true } : f));
-      return {
-        id,
-        name: p.name,
-        key: p.key || (p.name ? p.name.toLowerCase().replace(/\s+/g, '_') : id),
-        // Cadence-explicit fields (see PLANS above for definitions).
-        monthlyBillingPrice: p.price_monthly ?? null,
-        annualBillingMonthlyEquivalent: priceMonthlyAnnual,
-        annualTotal,
-        priceMonthly: p.price_monthly ?? null,
-        priceMonthlyAnnual,
-        description: p.description,
-        badge: p.badge || '',
-        isCustom: p.is_custom === true,
-        isPopular: !!p.is_popular,
-        gradient: p.is_popular
-          ? 'from-emerald-500 to-teal-600'
-          : p.key === 'standard_paid'
-            ? 'from-purple-600 to-indigo-600'
-            : 'from-blue-600 to-cyan-500',
-        features,
-        // legacy aliases
-        price_monthly: p.price_monthly ?? null,
-        price_yearly: p.price_yearly != null ? p.price_yearly : annualTotal,
-        is_popular: !!p.is_popular,
-      };
-    });
+  const rows = Array.isArray(cms) && cms.length > 0 ? cms : PLANS;
+  return rows
+    .map(normalizePlan)
+    .filter((p) => p.isActive && !p.isHidden && p.name !== 'Enterprise')
+    .sort((a, b) => a.displayOrder - b.displayOrder);
 }
 
 // Generates the FAQ "What pricing plans does OrderFlow offer?" answer from
 // PLANS so the FAQ can never contradict the pricing cards.
-export function pricingFaqAnswer() {
-  const parts = PUBLIC_PLANS.map((p) => {
+export function pricingFaqAnswer(platformSettings) {
+  const plans = getPlans(platformSettings);
+  const parts = plans.map((p) => {
     const feats = p.features
       .filter((f) => f.included && !/^Everything in/.test(f.text))
       .map((f) => f.text.replace(/^\*+\s*/, ''))
@@ -256,10 +324,12 @@ export function pricingFaqAnswer() {
       .join(', ');
     const price = p.isCustom
       ? 'Custom pricing (contact us)'
-      : p.monthlyBillingPrice != null
-        ? `${formatPKR(p.monthlyBillingPrice)}/month or ${formatPKR(p.annualTotal)}/year`
-        : `${formatPKR(p.annualTotal)}/year`;
+      : p.priceMonthly != null && p.annualTotal != null
+        ? `${formatPKR(p.priceMonthly)}/month or ${formatPKR(p.annualTotal)}/year`
+        : p.annualTotal != null
+          ? `${formatPKR(p.annualTotal)}/year`
+          : `${formatPKR(p.priceMonthly)}/month`;
     return `${p.name} at ${price} with ${feats}`;
   });
-  return `OrderFlow offers ${PUBLIC_PLANS.length} plans: ${parts.join('; ')}. All plans include 0% commission and no hidden fees — you keep 100% of every order. Yearly billing is the best value.`;
+  return `OrderFlow offers ${plans.length} plans: ${parts.join('; ')}. All plans include 0% commission and no hidden fees — you keep 100% of every order. Yearly billing is the best value.`;
 }

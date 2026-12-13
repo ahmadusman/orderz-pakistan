@@ -43,6 +43,7 @@ import BulkRestaurantCreator from '../components/admin/BulkRestaurantCreator';
 import AdminPaymentMethods from '../components/admin/AdminPaymentMethods';
 import CustomerPaymentGateways from '../components/admin/CustomerPaymentGateways';
 import TrialHealthConsole from '../components/admin/TrialHealthConsole';
+import AdminPackagesPricing from '../components/admin/AdminPackagesPricing';
 
 const NAV_SECTIONS = [
   {
@@ -73,6 +74,7 @@ const NAV_SECTIONS = [
     label: 'Platform',
     items: [
       { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+      { id: 'packages-pricing', label: 'Packages & Pricing', icon: Crown },
       { id: 'features', label: 'Feature Control', icon: Wrench },
       { id: 'custom-pages', label: 'Custom Pages', icon: FileCode },
       { id: 'products', label: 'Product Library', icon: Package },
@@ -231,6 +233,7 @@ export default function AdminDashboard() {
       case 'sales': return <AdminSalesPanel />;
       case 'analytics': return <AdminAnalyticsPanel />;
       case 'features': return <FeatureControlPanel />;
+      case 'packages-pricing': return <AdminPackagesPricing />;
       case 'products': return <AdminBulkProducts />;
       case 'whatsapp': return <WhatsAppBulkCampaign />;
       case 'canada': return <CanadaWaitlistAdmin />;

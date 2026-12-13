@@ -8,10 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { CheckCircle, Star, ArrowRight } from 'lucide-react';
 import LandingLayout from '@/components/landing/LandingLayout';
-import { PUBLIC_PLANS, planPrice } from '@/lib/plans';
-
-// Plans come from the shared PKR plan definition; only the CMS overrides them.
-const FALLBACK_PACKAGES = PUBLIC_PLANS;
+import { getPlans, planPrice } from '@/lib/plans';
 
 export default function Pricing() {
   const [user, setUser] = useState(null);
@@ -50,13 +47,10 @@ export default function Pricing() {
     }
   };
 
-  const packages = (platformSettings?.packages?.length ? platformSettings.packages : FALLBACK_PACKAGES)
-    .filter(p => !(p.is_enterprise || p.name === 'Enterprise'))
-    .map(p => ({
-      ...p,
-      is_popular: p.is_popular ?? false,
-      badge: p.badge || ''
-    }));
+  // One read path: getPlans() normalizes PlatformSettings.packages (the source
+  // of truth) so this page shows exactly what the admin editor saved — the same
+  // keys and numbers Home uses.
+  const packages = getPlans(platformSettings);
 
   return (
     <LandingLayout>
@@ -107,7 +101,7 @@ export default function Pricing() {
                 className={`border-2 border-gray-200 bg-white hover:border-blue-500 transition-all shadow-sm hover:shadow-md`}>
                 <CardContent className="p-8">
                   <div className={`w-14 h-14 rounded-xl bg-gradient-to-r ${
-                    pkg.key === 'standard' ? 'from-indigo-500 to-blue-500' : (pkg.key === 'all_in_one' ? 'from-blue-600 to-blue-500' : 'from-gray-400 to-gray-500')
+                    pkg.is_popular ? 'from-blue-600 to-blue-500' : 'from-gray-400 to-gray-500'
                   } flex items-center justify-center mb-6`}>
                     <Star className="w-7 h-7 text-white" />
                   </div>

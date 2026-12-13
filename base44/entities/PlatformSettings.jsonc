@@ -103,8 +103,106 @@
     },
     "packages": {
       "type": "array",
+      "description": "THE single source of truth for platform packages & pricing. Written only by the admin Packages & Pricing editor (src/components/admin/AdminPackagesPricing.jsx) and read everywhere through getPlans() in src/lib/plans.js, which normalizes every row. Do not add a parallel pricing system.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Stable identifier used by checkout, onboarding and plan gating (e.g. starter, all_in_one_package, multi_branch)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name shown on every pricing surface."
+          },
+          "description": {
+            "type": "string",
+            "description": "One-line summary under the package name."
+          },
+          "price_monthly": {
+            "type": "number",
+            "description": "Month-to-month price in `currency`, whole units. Null = not offered monthly (yearly only or custom)."
+          },
+          "price_yearly": {
+            "type": "number",
+            "description": "Yearly subscription price in `currency`, whole units. Null = no yearly price (custom quote)."
+          },
+          "currency": {
+            "type": "string",
+            "default": "PKR",
+            "description": "ISO currency code the two prices are denominated in. The platform sells in PKR."
+          },
+          "yearly_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "True when the package has no monthly cadence \u2014 pricing surfaces label it yearly."
+          },
+          "is_custom": {
+            "type": "boolean",
+            "default": false,
+            "description": "True for 'Contact us' packages: prices are ignored and the card reads Custom."
+          },
+          "features": {
+            "type": "array",
+            "default": [],
+            "description": "Ordered feature bullets for the package card. `included: false` renders as a crossed-out/absent line.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "included": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "module_id": {
+                  "type": "string",
+                  "description": "Optional vendor module id (see src/lib/vendorNav.js) this bullet corresponds to."
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "included_modules": {
+            "type": "array",
+            "default": [],
+            "description": "Vendor module ids this package unlocks. Stored here as the package's access definition; the gating maps still own enforcement until they read this field.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "display_order": {
+            "type": "number",
+            "default": 0,
+            "description": "Ordering on every pricing surface (lower first). Set from the editor's drag order."
+          },
+          "badge": {
+            "type": "string",
+            "description": "Short ribbon text (e.g. BEST VALUE). Empty = no badge."
+          },
+          "is_highlighted": {
+            "type": "boolean",
+            "default": false,
+            "description": "Emphasise this package (highlighted card + emerald gradient)."
+          },
+          "is_active": {
+            "type": "boolean",
+            "default": true,
+            "description": "False = the package is not offered; getPlans() omits it from every surface."
+          },
+          "is_hidden": {
+            "type": "boolean",
+            "default": false,
+            "description": "True = kept for legacy subscribers (name/price still resolve) but never shown on a pricing surface."
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ]
       }
     },
     "facebook_pixel_id": {
