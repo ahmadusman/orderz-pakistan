@@ -12,19 +12,32 @@ import {
   Palette, Smartphone, QrCode, Globe, CreditCard, ExternalLink, Settings,
   CalendarCheck, ArrowRightLeft, Printer, ShieldAlert,
 } from 'lucide-react';
-import { PLANS_BY_ID } from '@/lib/plans';
+import { getLiveCatalog } from '@/lib/plans';
 
 // Matches normalizePackage() output from src/lib/packageTier.js.
 export const TIER_RANK = { starter: 0, standard: 1, all_in_one: 2 };
 
 const planIdByTier = { starter: 'starter', standard: 'standard', all_in_one: 'allinone' };
 
-export function getPlanByTier(tier) {
-  return PLANS_BY_ID[planIdByTier[tier] || 'starter'] || null;
+// Resolves a tier against the LIVE package catalog (PlatformSettings.packages
+// through getPlans/getPlanCatalog). `catalog` may be passed explicitly by a
+// component that already holds the settings; otherwise the last resolved
+// catalog is used, so no caller falls back to a hardcoded plan table.
+export function getPlanByTier(tier, catalog) {
+  const list = catalog || getLiveCatalog();
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const id = planIdByTier[tier] || 'starter';
+  return (
+    list.find((p) => p.id === id) ||
+    list.find((p) => p.key === tier) ||
+    list.find((p) => p.id === 'allinone') ||
+    list[0] ||
+    null
+  );
 }
 
-export function planLabel(tier) {
-  const p = getPlanByTier(tier);
+export function planLabel(tier, catalog) {
+  const p = getPlanByTier(tier, catalog);
   return p ? p.name : '';
 }
 
@@ -44,11 +57,15 @@ export const MODULE_ADMIN_FLAG = {
 
 // Monthly price gap from the vendor's current tier up to the tier that unlocks
 // `item`. Always positive for locked items, 0 when already included.
-export function priceDeltaFrom(currentTier, targetTier) {
-  const cur = getPlanByTier(currentTier);
-  const tgt = getPlanByTier(targetTier);
+export function priceDeltaFrom(currentTier, targetTier, catalog) {
+  const cur = getPlanByTier(currentTier, catalog);
+  const tgt = getPlanByTier(targetTier, catalog);
   if (!cur || !tgt) return 0;
-  return Math.max(0, Math.round((tgt.priceMonthly - cur.priceMonthly) * 100) / 100);
+  // Compare on a monthly footing: a yearly-only plan has no monthly price, so
+  // its yearly total is divided down instead of reading as "no price".
+  const monthlyOf = (p) =>
+    p.priceMonthly != null ? p.priceMonthly : p.annualTotal != null ? p.annualTotal / 12 : 0;
+  return Math.max(0, Math.round((monthlyOf(tgt) - monthlyOf(cur)) * 100) / 100);
 }
 
 // Label for the collapsed "locked items" sub-section within a group.

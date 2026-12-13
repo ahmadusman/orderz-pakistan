@@ -7,6 +7,7 @@ import { ArrowLeft, Lock } from 'lucide-react';
 import { NAV_ITEMS_BY_ID, getPlanByTier } from '@/lib/vendorNav';
 import { formatPKR } from '@/lib/plans';
 import { effectivePlanTier } from '@/lib/trialStatus';
+import usePlans from '@/hooks/usePlans';
 
 // Shared plan-gate screen. The required plan, plan names and prices all come
 // from the shared plan definition (src/lib/plans via vendorNav) — never a
@@ -15,11 +16,12 @@ import { effectivePlanTier } from '@/lib/trialStatus';
 // the exact same source of truth.
 export default function FeatureGateScreen({ moduleId, user, backPath = 'VendorDashboard' }) {
   const navigate = useNavigate();
+  const { catalog } = usePlans();
   const item = NAV_ITEMS_BY_ID[moduleId];
   const currentTier = effectivePlanTier(user);
   const requiredTier = item?.minPlan || 'all_in_one';
-  const currentPlan = getPlanByTier(currentTier);
-  const targetPlan = getPlanByTier(requiredTier);
+  const currentPlan = getPlanByTier(currentTier, catalog);
+  const targetPlan = getPlanByTier(requiredTier, catalog);
   const curPrice = currentPlan ? formatPKR(currentPlan.monthlyBillingPrice ?? currentPlan.annualTotal) : '';
   const tgtPrice = targetPlan ? formatPKR(targetPlan.monthlyBillingPrice ?? targetPlan.annualTotal) : '';
 

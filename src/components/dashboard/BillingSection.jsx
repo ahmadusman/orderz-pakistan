@@ -2,7 +2,9 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl, formatPackageName } from '@/utils';
 import { normalizePackage } from '@/lib/packageTier';
-import { PLANS, formatPKR } from '@/lib/plans';
+import { planPrice } from '@/lib/plans';
+import { getPlanByTier } from '@/lib/vendorNav';
+import usePlans from '@/hooks/usePlans';
 import { getTrialEndDate } from '@/lib/trialStatus';
 import SubscriptionStatusCard from './SubscriptionStatusCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,14 +14,15 @@ import { CreditCard, Crown, FileText, Calendar, DollarSign } from 'lucide-react'
 // used to live on the Dashboard (plan, trial, billing dates) lives here now.
 export default function BillingSection({ user }) {
   const navigate = useNavigate();
+  // The plan and its price come from PlatformSettings.packages, so a price the
+  // admin edits is the price this vendor's billing summary shows.
+  const { catalog } = usePlans();
   if (!user) return null;
 
   const pkg = normalizePackage(user.subscription_package);
   const isUnclaimed = !!user._is_unclaimed_listing;
   const effectivePackage = isUnclaimed ? 'standard' : pkg;
-  const plan = PLANS.find(
-    (p) => p.id === effectivePackage || (effectivePackage === 'all_in_one' && p.id === 'allinone')
-  );
+  const plan = getPlanByTier(effectivePackage, catalog);
   const isYearly = !!user.is_yearly_subscriber;
 
   const trialEnd = getTrialEndDate(user);
@@ -28,9 +31,10 @@ export default function BillingSection({ user }) {
     : null;
 
   const nextChargeLabel = plan
-    ? isYearly
-      ? `${formatPKR(plan.annualTotal)} / year`
-      : `${formatPKR(plan.priceMonthly)} / month`
+    ? (() => {
+        const p = planPrice(plan, isYearly ? 'yearly' : 'monthly');
+        return `${p.main}${p.period ? ` ${p.period}` : ''}`;
+      })()
     : '—';
 
   return (
@@ -44,7 +48,7 @@ export default function BillingSection({ user }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Row label="Current plan" value={formatPackageName(effectivePackage)} />
+          <Row label="Current plan" value={plan?.name || formatPackageName(effectivePackage)} />
           <Row label="Billing cycle" value={isYearly ? 'Yearly' : 'Monthly'} />
           <Row label="Next charge" value={nextChargeLabel} />
           {firstChargeStr && (

@@ -7,6 +7,8 @@
 // PKR, whole rupees, and every surface formats it through formatPKR() so no
 // "$", "CAD" or "C$" can ever reach the screen again.
 
+import { normalizePackage } from '@/lib/packageTier';
+
 export const PLATFORM_CURRENCY = 'PKR';
 
 // "Rs 36,000" — whole rupees with a thousands separator, never decimals.
@@ -298,18 +300,44 @@ export function planForGridFeature(title) {
   return id ? PLANS_BY_ID[id] : null;
 }
 
-// THE read path for pricing. PlatformSettings.packages when present (the source
-// of truth the admin editor writes), otherwise the built-in defaults above.
-// Every returned plan is normalized, so all surfaces read identical keys;
-// inactive and hidden packages never reach a pricing surface, and display_order
-// drives the order everywhere.
-export function getPlans(platformSettings) {
+// THE catalog: every stored package (hidden ones included, because a legacy
+// subscriber's name and price must still resolve), normalized and ordered.
+// getPlans() is the same list minus what a pricing surface must never show.
+let LIVE_CATALOG = PLANS;
+
+export function getPlanCatalog(platformSettings) {
   const cms = platformSettings?.packages;
   const rows = Array.isArray(cms) && cms.length > 0 ? cms : PLANS;
-  return rows
+  const catalog = rows
     .map(normalizePlan)
-    .filter((p) => p.isActive && !p.isHidden && p.name !== 'Enterprise')
+    .filter((p) => p.isActive)
     .sort((a, b) => a.displayOrder - b.displayOrder);
+  // Keep the module-level cache current so the synchronous helpers that have no
+  // settings at hand (vendorNav plan names, price deltas, plan select options)
+  // read the admin's live config instead of the built-in defaults.
+  LIVE_CATALOG = catalog;
+  return catalog;
+}
+
+// The last catalog resolved anywhere in the app (defaults until settings load).
+export function getLiveCatalog() {
+  return LIVE_CATALOG;
+}
+
+// THE read path for pricing surfaces: active, non-hidden packages in display
+// order.
+export function getPlans(platformSettings) {
+  return getPlanCatalog(platformSettings).filter(
+    (p) => !p.isHidden && p.name !== 'Enterprise'
+  );
+}
+
+// The tier id the checkout functions speak ('starter' | 'standard' |
+// 'all_in_one') for a configured package — startFreeTrial and
+// createStripeCheckout accept only these.
+export function planCheckoutTier(plan) {
+  const p = normalizePackage(plan?.key || plan?.id || '');
+  return p;
 }
 
 // Generates the FAQ "What pricing plans does OrderFlow offer?" answer from

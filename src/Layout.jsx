@@ -6,8 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Shield, ArrowLeft } from 'lucide-react';
 import VendorShell from '@/components/dashboard/VendorShell';
 import { VENDOR_SHELL_PAGES } from '@/lib/vendorNavModules';
+import usePlans from '@/hooks/usePlans';
 
 export default function Layout({ children, currentPageName }) {
+  // Keeps the shared package catalog (PlatformSettings.packages) warm for every
+  // page under the layout, so plan names/prices anywhere in the app read the
+  // admin's live config rather than the built-in defaults.
+  usePlans();
   const [user, setUser] = useState(null);
   const [isAdminViewing, setIsAdminViewing] = useState(false);
   const [viewingVendorName, setViewingVendorName] = useState('');

@@ -2,15 +2,20 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl, formatPackageName } from '@/utils';
 import { normalizePackage } from '@/lib/packageTier';
+import { getPlanByTier } from '@/lib/vendorNav';
+import usePlans from '@/hooks/usePlans';
 import { Crown, Calendar, CreditCard, Settings, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export default function SubscriptionStatusCard({ user }) {
   const navigate = useNavigate();
+  // Plan name from the live package config (admin Packages & Pricing).
+  const { catalog } = usePlans();
   if (!user) return null;
 
   const pkg = normalizePackage(user.subscription_package);
   const isUnclaimed = !!user._is_unclaimed_listing;
   const effectivePackage = isUnclaimed ? 'standard' : pkg;
+  const planName = getPlanByTier(effectivePackage, catalog)?.name || formatPackageName(effectivePackage);
 
   const trialActive = !!user.is_trial_active;
 
@@ -43,7 +48,7 @@ export default function SubscriptionStatusCard({ user }) {
         <div className="min-w-0 flex-1">
           <p className="text-vd-meta text-xs font-medium uppercase tracking-wide">Current Plan</p>
           <p className="text-vd-accentText font-bold text-lg leading-tight truncate">
-            {formatPackageName(effectivePackage).toUpperCase()}
+            {planName.toUpperCase()}
           </p>
         </div>
         <span className="text-xs font-semibold text-vd-accentText bg-vd-card px-3 py-1 rounded-vd-pill shrink-0">

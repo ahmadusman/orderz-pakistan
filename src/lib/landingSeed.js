@@ -153,41 +153,13 @@ export const LANDING_SEED_BLOCKS = [
     type: 'pricing',
     visible: true,
     data: {
+      // The plan cards are NOT stored here: PricingBlock renders them from
+      // PlatformSettings.packages (via getPlans) so a price or feature edited in
+      // the admin Packages & Pricing editor changes this block too. Only the
+      // section's own copy lives in the CMS.
       eyebrow: 'Transparent Pricing',
       heading: 'Plans for Every Stage',
       note: 'Start free. Scale as you grow. No hidden fees.',
-      plans: [
-        {
-          name: 'Orderz Light',
-          price: 'Rs 15,000',
-          period: '/year',
-          desc: 'Front-end app, Design Studio and WhatsApp ordering.',
-          color: '#6B7280',
-          features: ['Front-end app (PWA + Play Store)', 'Design Studio', 'WhatsApp ordering', 'Digital menu with QR code', '0% commission'],
-          cta: { label: 'Start Free Trial', href: '/VendorOnboarding' },
-          highlighted: false,
-        },
-        {
-          name: 'All-in-One',
-          price: 'Rs 5,000',
-          period: '/mo',
-          desc: 'Everything for a single restaurant.',
-          color: '#22C55E',
-          features: ['Everything in Orderz Light', 'POS System', 'Kitchen Display', 'Table management', 'Staff management', 'Loyalty program & gift cards', 'Delivery management'],
-          cta: { label: 'Start Free Trial', href: '/VendorOnboarding' },
-          highlighted: true,
-        },
-        {
-          name: 'Multi-Branch & Chains',
-          price: 'Custom',
-          period: '',
-          desc: 'For groups running several locations.',
-          color: '#8B5CF6',
-          features: ['Everything in All-in-One', 'Multi-location management', 'Restaurant groups', 'Consolidated reporting', 'Priority support', 'Custom integrations'],
-          cta: { label: 'Contact Us', href: '/VendorOnboarding' },
-          highlighted: false,
-        },
-      ],
     },
   },
   {

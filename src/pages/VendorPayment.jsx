@@ -12,49 +12,9 @@ import {
   CreditCard, Check, Crown, ArrowLeft, Loader2, CheckCircle, 
   Calendar, Package, Zap, Shield, Star, Rocket, ChevronRight
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { formatPKR } from '@/lib/plans';
-
-const PACKAGES = [
-  {
-    key: 'starter',
-    name: 'Orderz Light',
-    tagline: 'Front-end app, Design Studio & WhatsApp ordering',
-    yearlyOnly: true,
-    monthly_cad: null,
-    yearly_cad: 15000,    // Rs 15,000/year
-    color: 'from-indigo-500 to-blue-600',
-    badge: null,
-    features: [
-      'Front-end app (PWA + Google Play Store)',
-      'Design Studio',
-      'WhatsApp ordering',
-      'Digital menu with QR code',
-      '0% commission — you keep 100% of every order',
-      'No POS, order management, loyalty or gift cards',
-    ]
-  },
-  {
-    key: 'all_in_one',
-    name: 'All-in-One',
-    tagline: 'Everything for a single restaurant',
-    monthly_cad: 5000,    // Rs 5,000/month
-    yearly_cad: 36000,    // Rs 36,000/year
-    color: 'from-green-500 to-emerald-600',
-    badge: 'BEST VALUE',
-    features: [
-      'Everything in Orderz Light',
-      'POS System',
-      'Kitchen Display System',
-      'Floor & Table Management',
-      'Staff Management & Roles',
-      'Loyalty Program & gift cards',
-      'Sales Analytics & Insights',
-      'Delivery Management',
-      'Rider Cash Reconciliation',
-    ]
-  }
-];
+import { formatPKR, planCheckoutTier, getPlans } from '@/lib/plans';
+import { normalizePackage } from '@/lib/packageTier';
+import usePlans from '@/hooks/usePlans';
 
 export default function VendorPayment() {
   const [user, setUser] = useState(null);
@@ -65,48 +25,37 @@ export default function VendorPayment() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Pull advertised prices from PlatformSettings so the upgrade page always
-  // matches the public Pricing page. Falls back to the hard-coded PACKAGES.
-  const { data: platformSettings } = useQuery({
-    queryKey: ['vendor-payment-platform-settings'],
-    queryFn: async () => {
-      const results = await base44.entities.PlatformSettings.filter({ setting_key: 'main' });
-      return results[0] || null;
-    },
-    staleTime: 60 * 1000
-  });
+  // Plans and prices come from PlatformSettings.packages (the admin Packages &
+  // Pricing editor) — the same source as the public Pricing page and the amount
+  // createStripeCheckout charges. Nothing is hardcoded here.
+  const { settings } = usePlans();
 
-  // Build a name -> { monthly, yearly } map from the advertised packages.
-  const advertisedPrices = React.useMemo(() => {
-    const map = {};
-    (platformSettings?.packages || []).forEach(p => {
-      const key = (p.key || p.name || '').toLowerCase().replace(/\s+/g, '_');
-      map[p.name?.toLowerCase?.()] = { monthly: p.price_monthly, yearly: p.price_yearly };
-      map[key] = { monthly: p.price_monthly, yearly: p.price_yearly };
-    });
-    return map;
-  }, [platformSettings]);
+  const cards = React.useMemo(() => (getPlans(settings))
+    .filter(p => !p.isCustom && (p.priceMonthly != null || p.annualTotal != null))
+    .map(p => ({
+      key: planCheckoutTier(p),
+      name: p.name,
+      tagline: p.description,
+      yearlyOnly: p.yearlyOnly || p.priceMonthly == null,
+      monthly_cad: p.priceMonthly,
+      yearly_cad: p.annualTotal,
+      color: p.gradient,
+      badge: p.badge,
+      features: p.features.filter(f => f.included).map(f => f.text),
+    })), [settings]);
 
-  const getPackage = (key) => {
-    const base = PACKAGES.find(p => p.key === key);
-    if (!base) return null;
-    const adv = advertisedPrices[base.name.toLowerCase()];
-    return {
-      ...base,
-      monthly_cad: adv?.monthly ?? base.monthly_cad,
-      yearly_cad: adv?.yearly ?? base.yearly_cad
-    };
-  };
+  const getPackage = (key) => cards.find(p => p.key === key) || null;
 
   // Prices are whole rupees — formatPKR() from the shared plan definition.
 
   useEffect(() => {
-    // Pre-select package from URL param if provided
+    // Pre-select package from URL param if provided (accepts a tier id or a
+    // stored package key such as all_in_one_package).
     const pkg = searchParams.get('package');
-    if (pkg && PACKAGES.find(p => p.key === pkg)) {
-      setSelectedPackage(pkg);
-    }
-  }, [searchParams]);
+    if (!pkg) return;
+    const match = cards.find(p => p.key === pkg || p.key === normalizePackage(pkg));
+    if (match) setSelectedPackage(match.key);
+  }, [searchParams, cards]);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -121,11 +70,13 @@ export default function VendorPayment() {
     loadUser();
   }, []);
 
-  const currentPkg = getPackage(selectedPackage) || PACKAGES.find(p => p.key === selectedPackage);
-  // Orderz Light is yearly-only (no monthly price), so its cycle is forced.
-  const effectiveCycle = currentPkg.yearlyOnly ? 'yearly' : billingCycle;
-  const price = effectiveCycle === 'yearly' ? currentPkg.yearly_cad : currentPkg.monthly_cad;
-  const monthlyEquivalent = effectiveCycle === 'yearly' ? currentPkg.yearly_cad / 12 : currentPkg.monthly_cad;
+  const currentPkg = getPackage(selectedPackage) || cards[0] || null;
+  // A yearly-only package (no monthly price) forces its cycle.
+  const effectiveCycle = currentPkg?.yearlyOnly ? 'yearly' : billingCycle;
+  const price = currentPkg ? (effectiveCycle === 'yearly' ? currentPkg.yearly_cad : currentPkg.monthly_cad) : null;
+  const monthlyEquivalent = currentPkg
+    ? (effectiveCycle === 'yearly' ? currentPkg.yearly_cad / 12 : currentPkg.monthly_cad)
+    : null;
 
   // Remaining free-trial days counted from the vendor's original subscription
   // start. A vendor who signed up 3 days ago gets 27 free days on the new plan.
@@ -137,7 +88,7 @@ export default function VendorPayment() {
     return Math.max(0, 30 - daysUsed);
   }, [user]);
   const hasTrial = remainingTrialDays > 0;
-  const yearlySavings = currentPkg.monthly_cad
+  const yearlySavings = currentPkg?.monthly_cad && currentPkg?.yearly_cad
     ? (currentPkg.monthly_cad * 12) - currentPkg.yearly_cad
     : 0;
 
@@ -187,6 +138,23 @@ export default function VendorPayment() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-950">
         <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+      </div>
+    );
+  }
+
+  // No package currently carries a payable price (every plan is custom or
+  // switched off) — nothing can be charged, so say so instead of guessing.
+  if (!currentPkg) {
+    return (
+      <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-6">
+        <div className="text-center max-w-md">
+          <Crown className="w-10 h-10 mx-auto mb-4 text-purple-400" />
+          <h1 className="text-2xl font-bold mb-2">Plans are being updated</h1>
+          <p className="text-gray-400 mb-6">There is no self-serve plan available right now. Please contact us and we will set up your subscription.</p>
+          <Button onClick={() => navigate(createPageUrl('VendorDashboard'))} className="bg-white text-gray-900">
+            Back to dashboard
+          </Button>
+        </div>
       </div>
     );
   }
@@ -245,8 +213,7 @@ export default function VendorPayment() {
         </div>
 
         <div className="max-w-lg mx-auto mb-10 space-y-4">
-          {PACKAGES.map((base) => {
-            const pkg = getPackage(base.key);
+          {cards.map((pkg) => {
             const isSelected = selectedPackage === pkg.key;
             const pkgCycle = pkg.yearlyOnly ? 'yearly' : billingCycle;
             const pkgMonthlyEq = pkgCycle === 'yearly' ? pkg.yearly_cad / 12 : pkg.monthly_cad;
