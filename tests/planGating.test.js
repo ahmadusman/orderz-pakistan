@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-import { isItemLocked, NAV_ITEMS_BY_ID, MODULE_ADMIN_FLAG } from '@/lib/vendorNav';
+import { isItemLocked, NAV_ITEMS_BY_ID, MODULE_ADMIN_FLAG, minPlanFor } from '@/lib/vendorNav';
 import { normalizePackage } from '@/lib/packageTier';
-import { PLANS, PLANS_BY_ID } from '@/lib/plans';
+import { PLANS, PLANS_BY_ID, getModulePlanMap } from '@/lib/plans';
 import { packageDisplayName, isValidSubscriptionPackage, CANONICAL_PACKAGE_IDS } from '@/lib/planOptions';
 import { resolveModuleGate } from '@/lib/moduleGate';
 import { effectivePlanTier } from '@/lib/trialStatus';
@@ -11,6 +11,8 @@ import {
   MODULE_ADMIN_FLAG as BACKEND_ADMIN_FLAG,
   isEntitled as beIsEntitled,
   isAdminDisabled as beIsAdminDisabled,
+  deriveModuleMinPlan,
+  moduleMinPlanMap,
 } from '../base44/shared/planGating.ts';
 
 const allItems = Object.values(NAV_ITEMS_BY_ID);
@@ -49,6 +51,58 @@ describe('plan gating', () => {
         expect(isItemLocked(item, 'standard')).toBe(false);
       }
     }
+  });
+
+  // ── Config drives access ────────────────────────────────────────────────
+  // included_modules[] (admin Packages & Pricing) IS the access definition;
+  // the hardcoded maps are only the seeded default. Both sides derive the SAME
+  // map from the same config, so frontend and backend cannot drift.
+  const seedFromDefaults = () => {
+    const keys = { starter: 'starter', standard: 'standard_paid', all_in_one: 'all_in_one_package' };
+    return Object.entries(keys).map(([tier, key]) => ({
+      key,
+      is_active: true,
+      included_modules: Object.entries(BACKEND_MIN_PLAN)
+        .filter(([, t]) => t === tier)
+        .map(([id]) => id),
+    }));
+  };
+
+  it('frontend and backend derive the same module map from the package config', () => {
+    const packages = seedFromDefaults();
+    expect(getModulePlanMap({ packages })).toEqual(deriveModuleMinPlan(packages));
+    // The seeded config reproduces today's gating exactly.
+    for (const item of allItems) {
+      const derived = deriveModuleMinPlan(packages)[item.id];
+      if (derived) expect(derived).toBe(item.minPlan);
+    }
+  });
+
+  it('moving a module onto a cheaper package unlocks it on both sides', () => {
+    const packages = seedFromDefaults();
+    const starter = packages.find((p) => p.key === 'starter');
+    starter.included_modules = [...starter.included_modules, 'kitchen'];
+
+    expect(getModulePlanMap({ packages }).kitchen).toBe('starter');
+    expect(moduleMinPlanMap({ packages }).kitchen).toBe('starter');
+
+    const kitchen = NAV_ITEMS_BY_ID.kitchen;
+    expect(minPlanFor(kitchen)).toBe('starter');
+    expect(isItemLocked(kitchen, 'starter')).toBe(false);
+    expect(beIsEntitled('starter', 'kitchen', { packages })).toBe(true);
+
+    // Moving it back removes the access again.
+    const back = seedFromDefaults();
+    expect(moduleMinPlanMap({ packages: back }).kitchen).toBe('all_in_one');
+    expect(beIsEntitled('starter', 'kitchen', { packages: back })).toBe(false);
+
+    // Leave the live cache as the seeded defaults for the other tests.
+    getModulePlanMap({ packages: back });
+  });
+
+  it('a module no package lists keeps its seeded default', () => {
+    expect(moduleMinPlanMap({ packages: [] }).kitchen).toBe('all_in_one');
+    expect(moduleMinPlanMap({ packages: [] }).loyalty).toBe('standard');
   });
 
   it('normalizePackage maps legacy tiers onto the 3-tier model', () => {

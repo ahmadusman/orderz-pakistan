@@ -4,7 +4,7 @@ import { createPageUrl } from '@/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Lock } from 'lucide-react';
-import { NAV_ITEMS_BY_ID, getPlanByTier } from '@/lib/vendorNav';
+import { NAV_ITEMS_BY_ID, getPlanByTier, minPlanFor } from '@/lib/vendorNav';
 import { formatPKR } from '@/lib/plans';
 import { effectivePlanTier } from '@/lib/trialStatus';
 import usePlans from '@/hooks/usePlans';
@@ -19,7 +19,7 @@ export default function FeatureGateScreen({ moduleId, user, backPath = 'VendorDa
   const { catalog } = usePlans();
   const item = NAV_ITEMS_BY_ID[moduleId];
   const currentTier = effectivePlanTier(user);
-  const requiredTier = item?.minPlan || 'all_in_one';
+  const requiredTier = minPlanFor(item);
   const currentPlan = getPlanByTier(currentTier, catalog);
   const targetPlan = getPlanByTier(requiredTier, catalog);
   const curPrice = currentPlan ? formatPKR(currentPlan.monthlyBillingPrice ?? currentPlan.annualTotal) : '';

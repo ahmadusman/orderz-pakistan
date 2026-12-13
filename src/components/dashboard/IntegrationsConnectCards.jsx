@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
 import { Truck, Receipt, MapPin, CreditCard } from 'lucide-react';
-import { NAV_ITEMS_BY_ID, isItemLocked, planLabel } from '@/lib/vendorNav';
+import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, minPlanFor } from '@/lib/vendorNav';
 import SetupCard from './SetupCard';
 
 // ROW 1 — "Set up & integrations". Four cards, each one click from the
@@ -52,7 +52,7 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
   const gate = (itemId) => {
     const item = NAV_ITEMS_BY_ID[itemId];
     const locked = !!item && isItemLocked(item, effectiveTier);
-    return { locked, lockedLabel: locked ? planLabel(item.minPlan) : undefined };
+    return { locked, lockedLabel: locked ? planLabel(minPlanFor(item)) : undefined };
   };
   const open = (itemId, path) => {
     if (gate(itemId).locked) { navigate(`/FeaturePreview/${itemId}`); return; }

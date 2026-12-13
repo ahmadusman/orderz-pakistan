@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPageUrl } from '@/utils';
 import { Gift, Grid2x2, Star } from 'lucide-react';
-import { NAV_ITEMS_BY_ID, isItemLocked, planLabel } from '@/lib/vendorNav';
+import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, minPlanFor } from '@/lib/vendorNav';
 import SetupCard from './SetupCard';
 
 // ROW 2 — "Shortcuts": the three tools vendors reach for most often after the
@@ -50,7 +50,7 @@ export default function ShortcutsRow({ navigate, effectiveTier }) {
               description={description}
               actionLabel={actionLabel}
               locked={locked}
-              lockedLabel={locked ? planLabel(item.minPlan) : undefined}
+              lockedLabel={locked ? planLabel(minPlanFor(item)) : undefined}
               onOpen={() =>
                 locked ? navigate(`/FeaturePreview/${id}`) : navigate(createPageUrl(item.path))
               }

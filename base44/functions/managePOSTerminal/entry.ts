@@ -77,7 +77,8 @@ Deno.serve(async (req) => {
           ok: false,
           response: Response.json({ error: 'Vendor not found' }, { status: 404 }),
         };
-      if (!isEntitledCapped(vendor.subscription_package, 'pos', vendor.is_claimed_listing))
+      const ps = await getPlatformSettings();
+      if (!isEntitledCapped(vendor.subscription_package, 'pos', vendor.is_claimed_listing, ps))
         return {
           ok: false,
           response: Response.json(
@@ -85,7 +86,6 @@ Deno.serve(async (req) => {
             { status: 403 },
           ),
         };
-      const ps = await getPlatformSettings();
       if (isAdminDisabled(ps, terminal.vendor_id, 'pos'))
         return {
           ok: false,
@@ -103,13 +103,13 @@ Deno.serve(async (req) => {
       if (!user)
         return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
+      const psGen = await getPlatformSettings();
       // A vendor whose plan does not include POS cannot create a terminal.
-      if (!isEntitledCapped(user.subscription_package, 'pos', user.is_claimed_listing))
+      if (!isEntitledCapped(user.subscription_package, 'pos', user.is_claimed_listing, psGen))
         return Response.json(
           { error: 'Your plan does not include the POS system. Upgrade to All-in-One to create a POS terminal.' },
           { status: 403 },
         );
-      const psGen = await getPlatformSettings();
       if (isAdminDisabled(psGen, user.id, 'pos'))
         return Response.json(
           { error: 'The POS system is switched off for this restaurant by your platform administrator. Ask your admin to turn it back on under Admin → Feature Control.' },
@@ -1669,7 +1669,8 @@ Deno.serve(async (req) => {
       const vendor = await getVendor(terminal.vendor_id);
       if (!vendor)
         return { ok: false, response: Response.json({ error: 'Vendor not found' }, { status: 404 }) };
-      if (!isEntitledCapped(vendor.subscription_package, 'waiter', vendor.is_claimed_listing))
+      const ps = await getPlatformSettings();
+      if (!isEntitledCapped(vendor.subscription_package, 'waiter', vendor.is_claimed_listing, ps))
         return {
           ok: false,
           response: Response.json(

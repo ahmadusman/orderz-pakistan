@@ -316,6 +316,7 @@ export function getPlanCatalog(platformSettings) {
   // settings at hand (vendorNav plan names, price deltas, plan select options)
   // read the admin's live config instead of the built-in defaults.
   LIVE_CATALOG = catalog;
+  LIVE_MODULE_PLANS = deriveModulePlans(catalog);
   return catalog;
 }
 
@@ -336,8 +337,44 @@ export function getPlans(platformSettings) {
 // 'all_in_one') for a configured package — startFreeTrial and
 // createStripeCheckout accept only these.
 export function planCheckoutTier(plan) {
-  const p = normalizePackage(plan?.key || plan?.id || '');
-  return p;
+  const raw = String(plan?.key || plan?.id || '').toLowerCase();
+  // The retired Standard package keeps its own stored key; it is the Standard
+  // tier, not Starter.
+  if (raw === 'standard_paid') return 'standard';
+  return normalizePackage(raw);
+}
+
+// ── Module access derived from the config ────────────────────────────────
+// Each package's included_modules[] (admin Packages & Pricing) IS the access
+// definition: a module is unlocked by the CHEAPEST package that lists it. The
+// hardcoded minPlan in vendorNav.js and MODULE_MIN_PLAN in planGating.ts are
+// the seeded defaults, used only for a module no package lists.
+const TIER_ORDER = { starter: 0, standard: 1, all_in_one: 2 };
+
+let LIVE_MODULE_PLANS = {};
+
+function deriveModulePlans(catalog) {
+  const map = {};
+  for (const p of catalog) {
+    const tier = planCheckoutTier(p);
+    for (const id of p.includedModules || []) {
+      const prev = map[id];
+      if (!prev || (TIER_ORDER[tier] ?? 0) < (TIER_ORDER[prev] ?? 0)) map[id] = tier;
+    }
+  }
+  return map;
+}
+
+// The module→tier map for a given settings object (and the live cache).
+export function getModulePlanMap(platformSettings) {
+  getPlanCatalog(platformSettings);
+  return LIVE_MODULE_PLANS;
+}
+
+// The last module map resolved anywhere in the app ({} until settings load, so
+// every gate falls back to its hardcoded default).
+export function getLiveModulePlanMap() {
+  return LIVE_MODULE_PLANS;
 }
 
 // Generates the FAQ "What pricing plans does OrderFlow offer?" answer from

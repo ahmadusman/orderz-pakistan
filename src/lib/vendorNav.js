@@ -12,7 +12,7 @@ import {
   Palette, Smartphone, QrCode, Globe, CreditCard, ExternalLink, Settings,
   CalendarCheck, ArrowRightLeft, Printer, ShieldAlert,
 } from 'lucide-react';
-import { getLiveCatalog } from '@/lib/plans';
+import { getLiveCatalog, getLiveModulePlanMap } from '@/lib/plans';
 
 // Matches normalizePackage() output from src/lib/packageTier.js.
 export const TIER_RANK = { starter: 0, standard: 1, all_in_one: 2 };
@@ -41,8 +41,16 @@ export function planLabel(tier, catalog) {
   return p ? p.name : '';
 }
 
+// The tier that unlocks a module RIGHT NOW: the admin's package config
+// (included_modules, via getPlans) first, the hardcoded minPlan otherwise. So
+// ticking a module onto Orderz Light in Packages & Pricing really unlocks it.
+export function minPlanFor(item) {
+  if (!item) return 'all_in_one';
+  return getLiveModulePlanMap()[item.id] || item.minPlan;
+}
+
 export function isItemLocked(item, tier) {
-  return TIER_RANK[item.minPlan] > TIER_RANK[tier];
+  return TIER_RANK[minPlanFor(item)] > TIER_RANK[tier];
 }
 
 // moduleId -> PlatformSettings.feature_flags key. Only POS / Kitchen / Tables

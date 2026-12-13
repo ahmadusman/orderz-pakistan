@@ -45,13 +45,13 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'generate_token') {
+      const ps = await getPlatformSettings(base44);
       // A vendor whose plan does not include POS cannot create a terminal.
-      if (!isEntitledCapped(vendor.subscription_package, 'pos', vendor.is_claimed_listing))
+      if (!isEntitledCapped(vendor.subscription_package, 'pos', vendor.is_claimed_listing, ps))
         return Response.json(
           { error: 'Your plan does not include the POS system. Upgrade to All-in-One to create a POS terminal.' },
           { status: 403 },
         );
-      const ps = await getPlatformSettings(base44);
       if (isAdminDisabled(ps, vendor.id, 'pos'))
         return Response.json(
           { error: 'The POS system is switched off for this restaurant by your platform administrator. Ask your admin to turn it back on under Admin → Feature Control.' },

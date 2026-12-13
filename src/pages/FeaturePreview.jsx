@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { capClaimedPackage } from '@/lib/packageTier';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
-import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, priceDeltaFrom, getPlanByTier } from '@/lib/vendorNav';
+import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, priceDeltaFrom, getPlanByTier, minPlanFor } from '@/lib/vendorNav';
 import { formatPKR } from '@/lib/plans';
 import usePlans from '@/hooks/usePlans';
 import { createPageUrl } from '@/utils';
@@ -58,8 +58,9 @@ export default function FeaturePreview() {
   }
 
   const Icon = item.icon;
-  const targetPlan = getPlanByTier(item.minPlan, catalog);
-  const delta = priceDeltaFrom(effectiveTier, item.minPlan, catalog);
+  const requiredTier = minPlanFor(item);
+  const targetPlan = getPlanByTier(requiredTier, catalog);
+  const delta = priceDeltaFrom(effectiveTier, requiredTier, catalog);
 
   return (
     <div className="min-h-screen bg-[#F1F5F9]">
@@ -87,7 +88,7 @@ export default function FeaturePreview() {
 
         <div className="flex items-center gap-2 mb-2">
           <Lock className="w-4 h-4 text-gray-400" />
-          <span className="text-sm text-gray-500">Included in {planLabel(item.minPlan, catalog)}</span>
+          <span className="text-sm text-gray-500">Included in {planLabel(requiredTier, catalog)}</span>
         </div>
         <h2 className="text-2xl font-bold text-gray-900 mb-2">{item.label}</h2>
         <p className="text-gray-600 mb-6">{item.description}</p>
@@ -119,7 +120,7 @@ export default function FeaturePreview() {
 
         <div className="flex items-center gap-3">
           <Button onClick={() => navigate(createPageUrl('VendorPayment'))}>
-            Upgrade to {planLabel(item.minPlan, catalog)}
+            Upgrade to {planLabel(requiredTier, catalog)}
           </Button>
           <Button variant="outline" onClick={() => navigate(createPageUrl('VendorDashboard'))}>
             Back

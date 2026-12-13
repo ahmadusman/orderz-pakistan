@@ -15,10 +15,25 @@
 // because a lookup raced would be worse than granting them. A record that IS
 // found is judged strictly.
 
-import { isEntitledCapped } from './planGating.ts';
+import { isEntitledCapped, resolvePlatformSettings } from './planGating.ts';
 
 function rowsOf(res: any): any[] {
   return Array.isArray(res) ? res : (res?.items || []);
+}
+
+// The module map comes from the admin's Packages & Pricing config
+// (PlatformSettings.packages → included_modules), so moving loyalty between
+// packages changes enforcement here too. A settings lookup that fails must not
+// downgrade a paying vendor: null falls back to the seeded defaults.
+async function loadSettings(base44: any): Promise<any | null> {
+  try {
+    const rows = await base44.asServiceRole.entities.PlatformSettings.filter({
+      setting_key: 'main',
+    });
+    return resolvePlatformSettings(rowsOf(rows));
+  } catch (_) {
+    return null;
+  }
 }
 
 export const LOYALTY_PLAN_ERROR =
@@ -42,8 +57,9 @@ export async function loyaltyEntitled(base44: any, vendor_id: string): Promise<L
   if (!vendor) return { ok: true, vendor: null, package: null };
 
   const pkg = vendor.subscription_package || null;
+  const settings = await loadSettings(base44);
   return {
-    ok: isEntitledCapped(pkg, 'loyalty', vendor.is_claimed_listing),
+    ok: isEntitledCapped(pkg, 'loyalty', vendor.is_claimed_listing, settings),
     vendor,
     package: pkg,
   };

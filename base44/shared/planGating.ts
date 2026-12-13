@@ -14,9 +14,11 @@ export const TIER_RANK: Record<string, number> = {
   all_in_one: 2,
 };
 
-// moduleId -> lowest plan tier that includes it. Mirrors NAV_ITEMS_BY_ID minPlan
-// in src/lib/vendorNav.js. tests/planGating.test.js asserts every key here
-// matches the frontend map.
+// moduleId -> lowest plan tier that includes it. This is the SEEDED DEFAULT
+// only: at runtime access is derived from each package's included_modules[]
+// (admin Packages & Pricing, see moduleMinPlanMap below), so ticking a module
+// onto a package really unlocks it server-side. Mirrors NAV_ITEMS_BY_ID minPlan
+// in src/lib/vendorNav.js; tests/planGating.test.js asserts parity.
 export const MODULE_MIN_PLAN: Record<string, string> = {
   dashboard: "starter",
   orders: "starter",
@@ -91,12 +93,49 @@ export function normalizePackage(pkg?: string | null): string {
   return "starter";
 }
 
+// The tier a stored package key belongs to (the retired Standard package keeps
+// its own key but is the Standard tier, not Starter).
+function tierOfPackageKey(key: any): string {
+  const raw = String(key || "").toLowerCase();
+  if (raw === "standard_paid") return "standard";
+  return normalizePackage(raw);
+}
+
+// moduleId -> lowest tier that unlocks it, derived from the config's
+// included_modules[] — the same rule the frontend uses (getModulePlanMap).
+export function deriveModuleMinPlan(
+  packages: any[] | null | undefined,
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const p of Array.isArray(packages) ? packages : []) {
+    if (!p || p.is_active === false) continue;
+    const tier = tierOfPackageKey(p.key || p.id);
+    const rank = TIER_RANK[tier] ?? 0;
+    for (const id of Array.isArray(p.included_modules) ? p.included_modules : []) {
+      if (!id) continue;
+      const prev = map[id];
+      if (!prev || rank < (TIER_RANK[prev] ?? 0)) map[id] = tier;
+    }
+  }
+  return map;
+}
+
+// Defaults overlaid with the admin's config: a module no package lists keeps
+// its seeded tier rather than silently unlocking for everyone.
+export function moduleMinPlanMap(
+  settings: any | null | undefined,
+): Record<string, string> {
+  return { ...MODULE_MIN_PLAN, ...deriveModuleMinPlan(settings?.packages) };
+}
+
 export function isEntitled(
   pkg: string | null | undefined,
   moduleId: string,
+  settings?: any | null,
 ): boolean {
   const tier = normalizePackage(pkg);
-  const min = MODULE_MIN_PLAN[moduleId] || "all_in_one";
+  const map = settings ? moduleMinPlanMap(settings) : MODULE_MIN_PLAN;
+  const min = map[moduleId] || "all_in_one";
   return TIER_RANK[tier] >= TIER_RANK[min];
 }
 
@@ -113,8 +152,9 @@ export function isEntitledCapped(
   pkg: string | null | undefined,
   moduleId: string,
   isClaimed: boolean | undefined | null,
+  settings?: any | null,
 ): boolean {
-  return isEntitled(capClaimed(pkg, isClaimed), moduleId);
+  return isEntitled(capClaimed(pkg, isClaimed), moduleId, settings);
 }
 
 // PlatformSettings is a singleton keyed 'main', but several admin surfaces
