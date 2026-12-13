@@ -21,6 +21,7 @@ import { menuGridClass } from '@/lib/menuGrid';
 import { selectSpecialOffers } from '@/lib/specialOffers';
 import { invokeErrorMessage, orderErrorMessage } from '@/lib/orderErrorMessage';
 import { validateCustomerOrder } from '@/lib/validateOrder';
+import { prefillOrderForm, mergePrefill } from '@/lib/customerCheckoutPrefill';
 import { getBannerSize } from '@/lib/bannerSize';
 import { taxAmountFor } from '@/lib/taxCalc';
 import { vendorTaxFor } from '@/lib/taxAuthority';
@@ -268,21 +269,17 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
   }, [profile?.vendor_banners, profile?.design_config?.carousel_interval]);
 
   useEffect(() => {
-    if (previewMode || isWebSurface) return; // web visitors are always guests — no auth probe
+    // The auth probe runs on EVERY surface (a phone-width web visitor is often
+    // the same signed-in customer as in the app) — only a preview is skipped.
+    // Guests simply resolve to null, exactly as before.
+    if (previewMode) return;
     const checkAuth = async () => {
       try {
-        const isAuthenticated = await base44.auth.isAuthenticated();
-        if (isAuthenticated) {
-          const user = await base44.auth.me();
-          setCurrentUser(user);
-          setOrderForm(prev => ({
-            ...prev,
-            customer_name: user.full_name || '',
-            customer_phone: user.customer_phone || user.customer_whatsapp || ''
-          }));
-        } else {
-          setCurrentUser(null);
-        }
+        const user = await base44.auth.me();
+        setCurrentUser(user || null);
+        // Same prefill as the desktop web checkout: name, phone and the default
+        // saved address, merged so nothing the customer already typed is lost.
+        if (user) setOrderForm(prev => mergePrefill(prev, prefillOrderForm(user)));
       } catch (error) {
         setCurrentUser(null);
       }

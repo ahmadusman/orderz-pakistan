@@ -23,7 +23,7 @@ import { Minus, Plus, X, Check, AlertCircle, Truck, ShoppingCart, Home, MapPin, 
 import LoyaltyRedemptionDialog from './LoyaltyRedemptionDialog';
 import { releaseLoyaltyReservation } from '@/lib/loyaltyReservation';
 import GiftCardCheckout from '@/components/giftcard/GiftCardCheckout';
-import { rememberAddress } from '@/lib/customerAddresses';
+import { rememberCheckoutCustomer } from '@/lib/customerAddresses';
 import UnclaimedBanner from '@/components/menu/UnclaimedBanner';
 import { UNCLAIMED_ORDERING_MESSAGE } from '@/lib/claimStatus';
 import {
@@ -309,17 +309,19 @@ export default function CustomerCheckoutDialog({
     const decision = resolveSubmitDecision(validate(orderForm));
     if (decision.action !== 'place') { toast.error(decision.error); return; }
 
-    // A confirmed delivery address joins the customer's own saved list (newest
-    // first, five max, de-duped) so the profile and the next checkout both have
-    // it. Saving is a convenience: a failure here must never block the order.
-    if (orderForm.delivery_type === 'delivery' && orderForm.customer_address?.trim()) {
-      try {
-        await rememberAddress({
-          address: orderForm.customer_address,
-          lat: orderForm.delivery_location?.lat,
-          lng: orderForm.delivery_location?.lng,
-        });
-      } catch { /* address saving is best-effort — the order still goes through */ }
+    // Keep the signed-in customer's own record current — the SAME write-back the
+    // web checkout runs (rememberCheckoutCustomer): name, phone, and the
+    // delivery address actually used (newest first, five max, de-duped). This is
+    // what the next checkout pre-fills from. Best-effort and never awaited: a
+    // failure here must never block or delay the order.
+    if (currentUser) {
+      rememberCheckoutCustomer({
+        name: orderForm.customer_name,
+        phone: orderForm.customer_phone,
+        address: orderForm.delivery_type === 'delivery' ? orderForm.customer_address : '',
+        lat: orderForm.delivery_location?.lat,
+        lng: orderForm.delivery_location?.lng,
+      }).catch(() => {});
     }
 
     // Attach the loyalty reward HOLD (if any) to the order data. The server
