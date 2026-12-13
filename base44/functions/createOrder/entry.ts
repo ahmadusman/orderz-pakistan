@@ -175,6 +175,10 @@ export default async function(req: Request) {
     // reserves the points (LoyaltyReservation + wallet reserved_points); they
     // are deducted here, once, when the order is really placed.
     let loyaltyClaim: any = null;
+    // The authenticated customer who placed this order. Resolved from the
+    // SESSION on the customer path only (see below) — never from the request
+    // body, and never set for trusted POS/staff sales.
+    let sessionUser: any = null;
 
     const useTrusted = trusted === true;
     if (useTrusted) {
@@ -214,6 +218,13 @@ export default async function(req: Request) {
           { status: 403 }
         );
       }
+      // WHO PLACED THIS — derived from the session, never the request body.
+      // A signed-in customer's order is bound to their own account here, which
+      // is what makes it appear in their profile's order history; a guest stays
+      // unattributed (customer_user_id null). The client's customer_user_id is
+      // ignored outright: it could name anyone.
+      try { sessionUser = await base44.auth.me(); } catch { sessionUser = null; }
+
       // Customer path: compute everything from stored prices. Ignore client money.
       // Gateway availability is enforced the same way: the admin controls which
       // customer payment gateways exist per market, and a crafted request must
@@ -565,7 +576,9 @@ export default async function(req: Request) {
 
     const record: any = {
       vendor_id,
-      customer_user_id: customer_user_id || null,
+      // Session-derived on the customer path; trusted POS/staff sales carry no
+      // customer identity (the staff member is recorded in staff_id/staff_name).
+      customer_user_id: useTrusted ? null : (sessionUser?.id || null),
       order_number: finalNumber,
       order_token: finalToken,
       order_source: order_source || 'online',
@@ -694,7 +707,7 @@ export default async function(req: Request) {
         loyalty = await creditOrderPoints(base44, {
           vendor_id,
           customer_phone,
-          customer_user_id: customer_user_id || null,
+          customer_user_id: sessionUser?.id || null,
           customer_name,
           subtotal,
           order_id: order.id,

@@ -53,8 +53,36 @@ export function resolveCustomerOrderAccess(
   };
 }
 
+/** Digits only, so "+1 (555) 010-0100" and "15550100100" compare equal. */
+function phoneDigits(phone: any): string {
+  return String(phone || '').replace(/\D/g, "");
+}
+
+/** The customer's OWN account phone — the only phone this route trusts. */
+export function userAccountPhone(user: any): string {
+  return phoneDigits(user?.customer_phone);
+}
+
+/**
+ * True when an order carries the signed-in customer's own account phone.
+ * Used ONLY to recover orders created before the session bound the order to
+ * the account (older web/phone orders and guest orders placed with the same
+ * number) — an order already bound to a DIFFERENT account is never matched.
+ */
+export function orderMatchesUserPhone(order: any, user: any): boolean {
+  if (!order || order.customer_user_id) return false;
+  const mine = userAccountPhone(user);
+  const theirs = phoneDigits(order.customer_phone);
+  if (!mine || !theirs) return false;
+  if (mine === theirs) return true;
+  // Different country-code / formatting prefixes: compare the last 10 digits.
+  return mine.length >= 10 && theirs.length >= 10 && mine.slice(-10) === theirs.slice(-10);
+}
+
 // The single-order path: an authenticated customer may fetch an order only
-// when it is bound to their own account.
+// when it is bound to their own account, or when it is still unattributed and
+// carries their own account phone.
 export function isCustomerOwnOrder(order: any, user: any): boolean {
-  return !!order && !!user && order.customer_user_id === user.id;
+  if (!order || !user) return false;
+  return order.customer_user_id === user.id || orderMatchesUserPhone(order, user);
 }
