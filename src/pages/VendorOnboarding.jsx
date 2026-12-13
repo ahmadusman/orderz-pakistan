@@ -27,7 +27,7 @@ import { sanitizePaymentMethods } from '@/lib/sanitizePaymentMethods';
 import { gatewayById, isGatewayAvailable, marketForCurrency } from '@/lib/paymentGateways';
 import GatewayOffBanner from '@/components/settings/GatewayOffBanner';
 import { useToast } from '@/components/ui/use-toast';
-import { formatPKR } from '@/lib/plans';
+import { formatPKR, getPlans, planCheckoutTier } from '@/lib/plans';
 import CheckoutStep from '@/components/onboarding/CheckoutStep';
 
 // Fix Leaflet default marker icons
@@ -246,44 +246,6 @@ const ONBOARDING_STEPS = [
     title: 'Checkout',
     description: 'Set up your subscription — first month free',
     icon: Receipt
-  }
-];
-
-const FALLBACK_PACKAGES = [
-  {
-    name: "Orderz Light",
-    key: "starter",
-    yearly_only: true,
-    price_monthly: null,
-    price_yearly: 15000,
-    description: "Front-end app, Design Studio & WhatsApp ordering",
-    badge: "",
-    is_popular: false,
-    features: [
-      { text: "Front-end app (PWA + Play Store)", included: true },
-      { text: "Design Studio", included: true },
-      { text: "WhatsApp ordering", included: true },
-      { text: "Digital Menu with QR Code", included: true },
-      { text: "0% commission", included: true },
-      { text: "No POS, order management, loyalty or gift cards", included: false }
-    ]
-  },
-  {
-    name: "All-in-One",
-    key: "all_in_one",
-    price_monthly: 5000,
-    price_yearly: 36000,
-    description: "Everything for a single restaurant",
-    badge: "Best value",
-    is_popular: true,
-    features: [
-      { text: "Everything in Starter and Standard", included: true },
-      { text: "POS System", included: true },
-      { text: "Kitchen Display System", included: true },
-      { text: "Staff Management & Roles", included: true },
-      { text: "Loyalty Program", included: true },
-      { text: "Delivery Management", included: true }
-    ]
   }
 ];
 
@@ -514,11 +476,15 @@ export default function VendorOnboarding() {
     enabled: !!user?.id
   });
 
-  const subscriptionPackages = (platformSettings?.packages || FALLBACK_PACKAGES)
-    .filter(p => !(p.is_enterprise || p.name === 'Enterprise'))
+  // Plans and prices come from PlatformSettings.packages (the admin Packages &
+  // Pricing editor) through getPlans() — no local copy. The key is the checkout
+  // tier id ('starter' | 'all_in_one') that startFreeTrial and
+  // createStripeCheckout speak.
+  const subscriptionPackages = getPlans(platformSettings)
+    .filter(p => !p.isCustom)
     .map(p => ({
       ...p,
-      is_popular: p.is_popular ?? false,
+      key: planCheckoutTier(p),
       badge: p.badge || ''
     }));
 

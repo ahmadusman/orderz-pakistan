@@ -4,6 +4,7 @@ import { capClaimedPackage } from '@/lib/packageTier';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, priceDeltaFrom, getPlanByTier } from '@/lib/vendorNav';
 import { formatPKR } from '@/lib/plans';
+import usePlans from '@/hooks/usePlans';
 import { createPageUrl } from '@/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +19,9 @@ export default function FeaturePreview() {
   const navigate = useNavigate();
 
   const { effectiveUser: user, isLoading } = useEffectiveVendor();
+
+  // Plan names and the price gap come from the live package config.
+  const { catalog } = usePlans();
 
   const item = NAV_ITEMS_BY_ID[moduleId];
 
@@ -54,8 +58,8 @@ export default function FeaturePreview() {
   }
 
   const Icon = item.icon;
-  const targetPlan = getPlanByTier(item.minPlan);
-  const delta = priceDeltaFrom(effectiveTier, item.minPlan);
+  const targetPlan = getPlanByTier(item.minPlan, catalog);
+  const delta = priceDeltaFrom(effectiveTier, item.minPlan, catalog);
 
   return (
     <div className="min-h-screen bg-[#F1F5F9]">
@@ -83,7 +87,7 @@ export default function FeaturePreview() {
 
         <div className="flex items-center gap-2 mb-2">
           <Lock className="w-4 h-4 text-gray-400" />
-          <span className="text-sm text-gray-500">Included in {planLabel(item.minPlan)}</span>
+          <span className="text-sm text-gray-500">Included in {planLabel(item.minPlan, catalog)}</span>
         </div>
         <h2 className="text-2xl font-bold text-gray-900 mb-2">{item.label}</h2>
         <p className="text-gray-600 mb-6">{item.description}</p>
@@ -107,7 +111,7 @@ export default function FeaturePreview() {
             </div>
             {delta > 0 && (
               <Badge variant="secondary" className="text-sm">
-                {formatPKR(delta)}/month more than your {planLabel(effectiveTier)} plan
+                {formatPKR(delta)}/month more than your {planLabel(effectiveTier, catalog)} plan
               </Badge>
             )}
           </div>
@@ -115,7 +119,7 @@ export default function FeaturePreview() {
 
         <div className="flex items-center gap-3">
           <Button onClick={() => navigate(createPageUrl('VendorPayment'))}>
-            Upgrade to {planLabel(item.minPlan)}
+            Upgrade to {planLabel(item.minPlan, catalog)}
           </Button>
           <Button variant="outline" onClick={() => navigate(createPageUrl('VendorDashboard'))}>
             Back

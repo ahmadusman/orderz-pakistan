@@ -12,27 +12,48 @@ Deno.serve(async (req) => {
 
     const { package_type, billing_cycle } = await req.json();
 
-    // Package pricing in PKR (Stripe uses the smallest currency unit; PKR is a
-    // 2-decimal currency, so 1500000 = Rs 15,000). Must match the advertised
-    // prices on the Pricing page (src/lib/plans.js). Orderz Light is yearly
-    // only, so its monthly entry is the yearly charge (never offered monthly).
-    const pricing = {
-      starter:    { monthly: 1500000, yearly: 1500000 }, // Rs 15,000/yr
-      standard:   { monthly: 500000,  yearly: 3600000 }, // legacy key → All-in-One pricing
-      all_in_one: { monthly: 500000,  yearly: 3600000 }, // Rs 5,000/mo, Rs 36,000/yr
-    };
-
-    if (!pricing[package_type]) {
-      return Response.json({ error: 'Invalid package type' }, { status: 400 });
-    }
     if (!['monthly', 'yearly'].includes(billing_cycle)) {
       return Response.json({ error: 'Invalid billing cycle' }, { status: 400 });
     }
 
+    // The amount charged comes from the admin's Packages & Pricing config
+    // (PlatformSettings.packages, setting_key 'main') — the same source the
+    // pricing surfaces render from. A price edited there changes what is
+    // charged here; a missing or zero price refuses checkout rather than
+    // charging a wrong amount.
+    const settings = await base44.asServiceRole.entities.PlatformSettings.filter({ setting_key: 'main' });
+    const packages = settings?.[0]?.packages || [];
+
+    // The caller sends a tier id ('starter' | 'standard' | 'all_in_one'); the
+    // config stores its own package keys. Match the tier to its configured
+    // package (legacy keys included).
+    const KEYS_FOR_TIER = {
+      starter: ['starter'],
+      standard: ['standard_paid', 'standard', 'all_in_one_package'],
+      all_in_one: ['all_in_one_package', 'all_in_one', 'allinone'],
+    };
+    const aliases = KEYS_FOR_TIER[package_type] || [package_type];
+    const pkg = packages.find((p) => aliases.includes(p.key));
+
+    if (!pkg || pkg.is_active === false) {
+      return Response.json({ error: 'Invalid package type' }, { status: 400 });
+    }
+
+    const price = billing_cycle === 'yearly' ? pkg.price_yearly : pkg.price_monthly;
+    if (!price || Number(price) <= 0) {
+      return Response.json(
+        { error: 'This package has no price configured for the selected billing cycle' },
+        { status: 400 }
+      );
+    }
+
     const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 
-    const amountCents = pricing[package_type][billing_cycle];
-    const packageLabel = package_type.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+    // Stripe uses the smallest currency unit; PKR is a 2-decimal currency, so
+    // a config price of 5000 (Rs 5,000) becomes 500000.
+    const amountCents = Math.round(Number(price) * 100);
+    const currency = String(pkg.currency || 'PKR').toLowerCase();
+    const packageLabel = pkg.name || package_type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     const cycleLabel = billing_cycle === 'yearly' ? 'Annual' : 'Monthly';
     const origin = req.headers.get('origin') || 'https://app.orderz.ca';
     const interval = billing_cycle === 'yearly' ? 'year' : 'month';
@@ -69,7 +90,7 @@ Deno.serve(async (req) => {
         line_items: [
           {
             price_data: {
-              currency: 'pkr',
+              currency,
               recurring: { interval },
               product_data: {
                 name: `OrderFlow ${packageLabel} — ${cycleLabel} Plan`,
@@ -116,7 +137,7 @@ Deno.serve(async (req) => {
       line_items: [
         {
           price_data: {
-            currency: 'pkr',
+            currency,
             product_data: {
               name: `OrderFlow ${packageLabel} — ${cycleLabel} Plan`,
               description: `Subscription for ${user.vendor_store_name || user.full_name || user.email}`,
