@@ -6,19 +6,29 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Receipt, ChefHat, Users, Search, RefreshCw, Globe, User } from 'lucide-react';
+import { ChevronDown, ChevronRight, Globe, RefreshCw, Search, User } from 'lucide-react';
+import { FEATURE_REGISTRY } from '@/lib/featureRegistry';
+import { NAV_GROUPS } from '@/lib/vendorNav';
 import { packageDisplayName } from '@/lib/planOptions';
 import { normalizePackage } from '@/lib/packageTier';
 import { resolvePlatformSettings } from '@/lib/platformSettings';
 
-const FEATURES = [
-  { key: 'pos_system_enabled', label: 'POS System', icon: Receipt, color: '#3B82F6', description: 'Counter sales & order taking' },
-  { key: 'kitchen_display_enabled', label: 'Kitchen Display', icon: ChefHat, color: '#F59E0B', description: 'KDS screen for kitchen staff' },
-  { key: 'table_management_enabled', label: 'Table Management', icon: Users, color: '#06B6D4', description: 'Dine-in table control' },
-];
+// Everything an admin may switch off. Core modules (dashboard, orders,
+// menu_items, settings) carry toggleable: false in the registry and are never
+// rendered — nobody can lock a vendor out of their own store.
+const TOGGLEABLE = FEATURE_REGISTRY.filter((f) => f.toggleable);
+
+// Group order and labels come from the sidebar itself, so this panel can never
+// describe a rail that doesn't exist.
+const GROUPS = NAV_GROUPS
+  .map((g) => ({ id: g.id, label: g.label, modules: TOGGLEABLE.filter((f) => f.group === g.id) }))
+  .filter((g) => g.modules.length > 0);
 
 export default function FeatureControlPanel() {
-  const [search, setSearch] = useState('');
+  const [moduleSearch, setModuleSearch] = useState('');
+  const [vendorSearch, setVendorSearch] = useState('');
+  const [collapsed, setCollapsed] = useState(() => new Set());
+  const [openVendorId, setOpenVendorId] = useState(null);
   const queryClient = useQueryClient();
 
   // Load platform settings (keyed by 'main')
@@ -26,7 +36,7 @@ export default function FeatureControlPanel() {
     queryKey: ['platform-settings-features'],
     queryFn: async () => {
       const all = await base44.entities.PlatformSettings.filter({ setting_key: 'main' });
-      // Same effective settings the POS gate enforces — the switch here and the
+      // Same effective settings every gate enforces — the switch here and the
       // till can never disagree when duplicate 'main' records exist.
       return resolvePlatformSettings(all);
     },
@@ -37,54 +47,55 @@ export default function FeatureControlPanel() {
     queryKey: ['feature-control-vendors'],
     queryFn: async () => {
       const users = await base44.entities.User.filter({}, '', 500);
-      return users.filter(u => u.vendor_store_name || u.subscription_package);
+      return users.filter((u) => u.vendor_store_name || u.subscription_package);
     },
     staleTime: 2 * 60 * 1000,
   });
 
+  // The ONLY write path, and it carries exactly two fields: feature_flags and
+  // vendor_feature_overrides. Nothing else on PlatformSettings is touched.
   const saveSettingsMutation = useMutation({
-    mutationFn: async (newSettings) => {
+    mutationFn: async ({ feature_flags, vendor_feature_overrides }) => {
       if (settings?.id) {
-        return base44.entities.PlatformSettings.update(settings.id, newSettings);
-      } else {
-        return base44.entities.PlatformSettings.create({ setting_key: 'main', ...newSettings });
+        return base44.entities.PlatformSettings.update(settings.id, { feature_flags, vendor_feature_overrides });
       }
+      return base44.entities.PlatformSettings.create({ setting_key: 'main', feature_flags, vendor_feature_overrides });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['platform-settings-features'] }),
   });
 
-  const getSystemFlag = (key) => {
-    // Default to true if not set
-    return settings?.feature_flags?.[key] !== false;
+  // An ABSENT key reads as ON. Only an explicit false disables a module.
+  const getSystemFlag = (flagKey) => settings?.feature_flags?.[flagKey] !== false;
+  const getVendorOverride = (vendorId, flagKey) => settings?.vendor_feature_overrides?.[vendorId]?.[flagKey];
+
+  // Precedence, identical to moduleGate.js and base44/shared/planGating.ts:
+  // override false wins, then override true, then the system flag. Plan tier is
+  // NOT checked here — the route/server gates own that.
+  const effectiveValue = (vendorId, flagKey) => {
+    const override = getVendorOverride(vendorId, flagKey);
+    if (override === false) return false;
+    if (override === true) return true;
+    return getSystemFlag(flagKey);
   };
 
-  const getVendorOverride = (vendorId, key) => {
-    return settings?.vendor_feature_overrides?.[vendorId]?.[key];
-  };
-
-  const toggleSystemFlag = (key) => {
-    const current = getSystemFlag(key);
-    const newFlags = { ...(settings?.feature_flags || {}), [key]: !current };
+  const toggleSystemFlag = (flagKey) => {
+    const feature_flags = { ...(settings?.feature_flags || {}), [flagKey]: !getSystemFlag(flagKey) };
     saveSettingsMutation.mutate({
-      feature_flags: newFlags,
+      feature_flags,
       vendor_feature_overrides: settings?.vendor_feature_overrides || {},
     });
   };
 
   // A per-vendor click writes the value the admin just chose. When that value
-  // matches the system setting the override is dropped instead, so the vendor
-  // follows the global switch again. (The old code only ever ADDED an override
-  // — clicking an ON switch silently blocked the vendor, and clearing a stale
-  // override could be undone by an older duplicate settings record.)
-  const toggleVendorOverride = (vendorId, key, currentSystemValue) => {
-    const currentOverride = getVendorOverride(vendorId, key);
-    const currentEffective = currentOverride !== undefined ? currentOverride : currentSystemValue;
-    const nextValue = !currentEffective;
+  // matches the system setting the override is DELETED instead, so the vendor
+  // follows the global switch again.
+  const toggleVendorOverride = (vendorId, flagKey, systemValue) => {
+    const nextValue = !effectiveValue(vendorId, flagKey);
     const overrides = { ...(settings?.vendor_feature_overrides || {}) };
     const vendorObj = { ...(overrides[vendorId] || {}) };
 
-    if (nextValue === currentSystemValue) delete vendorObj[key];
-    else vendorObj[key] = nextValue;
+    if (nextValue === systemValue) delete vendorObj[flagKey];
+    else vendorObj[flagKey] = nextValue;
 
     if (Object.keys(vendorObj).length === 0) delete overrides[vendorId];
     else overrides[vendorId] = vendorObj;
@@ -95,20 +106,69 @@ export default function FeatureControlPanel() {
     });
   };
 
-  // Vendors the admin has explicitly blocked for a feature while the global
-  // switch is ON — the case where the panel reads "on" but the till is refused.
-  const blockedVendorsFor = (key) => {
-    if (getSystemFlag(key) !== true) return [];
+  // Vendors the admin explicitly blocked while the global switch is ON — the
+  // case where the panel reads "on" but that vendor's screen is refused.
+  const blockedVendorsFor = (flagKey) => {
+    if (!getSystemFlag(flagKey)) return [];
     const overrides = settings?.vendor_feature_overrides || {};
-    return allVendors.filter(v => overrides[v.id]?.[key] === false);
+    return allVendors.filter((v) => overrides[v.id]?.[flagKey] === false);
   };
 
-  const filteredVendors = allVendors.filter(v =>
-    (v.vendor_store_name || v.full_name || '').toLowerCase().includes(search.toLowerCase()) ||
-    v.email?.toLowerCase().includes(search.toLowerCase())
+  const query = moduleSearch.trim().toLowerCase();
+  const matchesModule = (f) =>
+    !query || f.label.toLowerCase().includes(query) || (f.description || '').toLowerCase().includes(query);
+
+  const toggleGroup = (id) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const filteredVendors = allVendors.filter(
+    (v) =>
+      (v.vendor_store_name || v.full_name || '').toLowerCase().includes(vendorSearch.toLowerCase()) ||
+      v.email?.toLowerCase().includes(vendorSearch.toLowerCase())
   );
 
   const isLoading = loadingSettings || loadingVendors;
+  const saving = saveSettingsMutation.isPending;
+
+  const renderSystemRow = (f) => {
+    const Icon = f.icon;
+    const enabled = getSystemFlag(f.flagKey);
+    const blocked = blockedVendorsFor(f.flagKey);
+    return (
+      <div key={f.id} className="bg-gray-700/50 border border-gray-600 rounded-xl p-3 flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${enabled ? 'bg-purple-600' : 'bg-gray-600'}`}>
+            <Icon className="w-4 h-4 text-white" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-semibold text-white text-sm">{f.label}</p>
+              <Badge variant="outline" className="border-gray-500 text-[10px] text-gray-300">
+                {packageDisplayName(f.minPlan)}
+              </Badge>
+            </div>
+            <p className="text-xs text-gray-400 leading-snug">{f.description}</p>
+            {blocked.length > 0 && (
+              <span className="text-[10px] text-yellow-400 block mt-1 leading-tight">
+                off for {blocked.map((v) => v.vendor_store_name || v.full_name || v.email).join(', ')}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-col items-center gap-1 shrink-0">
+          <Switch checked={enabled} onCheckedChange={() => toggleSystemFlag(f.flagKey)} disabled={saving} />
+          <Badge className={enabled ? 'bg-green-600 text-[10px]' : 'bg-red-600 text-[10px]'}>
+            {enabled ? 'ON' : 'OFF'}
+          </Badge>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -120,49 +180,53 @@ export default function FeatureControlPanel() {
             System-Wide Feature Flags
           </CardTitle>
           <CardDescription className="text-gray-400">
-            Globally enable or disable features for ALL vendors. Per-vendor overrides below still apply.
+            Globally enable or disable any module for ALL vendors. An absent flag reads as ON. Per-vendor overrides below still apply.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid md:grid-cols-3 gap-4">
-            {FEATURES.map(({ key, label, icon: Icon, color, description }) => {
-              const enabled = getSystemFlag(key);
+          <div className="relative mb-4">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <Input
+              placeholder="Search modules by name or description..."
+              value={moduleSearch}
+              onChange={(e) => setModuleSearch(e.target.value)}
+              className="pl-9 bg-gray-700 border-gray-600 text-white placeholder:text-gray-400"
+            />
+          </div>
+
+          <div className="space-y-3">
+            {GROUPS.map((group) => {
+              const modules = group.modules.filter(matchesModule);
+              if (modules.length === 0) return null;
+              const isCollapsed = !query && collapsed.has(group.id);
               return (
-                <div key={key} className="bg-gray-700/50 border border-gray-600 rounded-xl p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: enabled ? color : '#374151' }}>
-                      <Icon className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-white text-sm">{label}</p>
-                      <p className="text-xs text-gray-400">{description}</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-center gap-1">
-                    <Switch
-                      checked={enabled}
-                      onCheckedChange={() => toggleSystemFlag(key)}
-                      disabled={saveSettingsMutation.isPending}
-                    />
-                    <Badge className={enabled ? 'bg-green-600 text-xs' : 'bg-red-600 text-xs'}>
-                      {enabled ? 'ON' : 'OFF'}
-                    </Badge>
-                    {(() => {
-                      const blocked = blockedVendorsFor(key);
-                      if (blocked.length === 0) return null;
-                      return (
-                        <span className="text-[10px] text-yellow-400 text-center leading-tight">
-                          off for {blocked.map(v => v.vendor_store_name || v.full_name || v.email).join(', ')}
-                        </span>
-                      );
-                    })()}
-                  </div>
+                <div key={group.id} className="rounded-xl border border-gray-700/60 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    className="w-full flex items-center justify-between gap-2 px-4 py-2.5 bg-gray-700/40 hover:bg-gray-700/60 transition text-left"
+                  >
+                    <span className="flex items-center gap-2 text-white font-semibold text-sm">
+                      {isCollapsed ? <ChevronRight className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+                      {group.label}
+                    </span>
+                    <span className="text-xs text-gray-400">
+                      {modules.length} {modules.length === 1 ? 'module' : 'modules'}
+                    </span>
+                  </button>
+                  {!isCollapsed && <div className="grid md:grid-cols-3 gap-3 p-3">{modules.map(renderSystemRow)}</div>}
                 </div>
               );
             })}
+            {GROUPS.every((g) => g.modules.filter(matchesModule).length === 0) && (
+              <div className="text-center py-8 text-gray-500">No modules match "{moduleSearch}"</div>
+            )}
           </div>
-          {saveSettingsMutation.isPending && (
-            <p className="text-xs text-gray-400 mt-3 flex items-center gap-2"><RefreshCw className="w-3 h-3 animate-spin" /> Saving...</p>
+
+          {saving && (
+            <p className="text-xs text-gray-400 mt-3 flex items-center gap-2">
+              <RefreshCw className="w-3 h-3 animate-spin" /> Saving...
+            </p>
           )}
         </CardContent>
       </Card>
@@ -175,7 +239,7 @@ export default function FeatureControlPanel() {
             Per-Vendor Overrides
           </CardTitle>
           <CardDescription className="text-gray-400">
-            Override system settings for individual vendors. A toggle here overrides the global setting for that vendor only.
+            Override system settings for individual vendors. A toggle here overrides the global setting for that vendor only; matching the global value clears it.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -184,61 +248,111 @@ export default function FeatureControlPanel() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
                 placeholder="Search vendors..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                value={vendorSearch}
+                onChange={(e) => setVendorSearch(e.target.value)}
                 className="pl-9 bg-gray-700 border-gray-600 text-white placeholder:text-gray-400"
               />
             </div>
           </div>
 
           {isLoading ? (
-            <div className="flex items-center justify-center py-10"><RefreshCw className="w-6 h-6 animate-spin text-gray-400" /></div>
+            <div className="flex items-center justify-center py-10">
+              <RefreshCw className="w-6 h-6 animate-spin text-gray-400" />
+            </div>
           ) : (
-            <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-              {/* Header row */}
-              <div className="grid grid-cols-[1fr_repeat(3,_80px)] gap-2 px-4 pb-1 text-xs text-gray-500 font-semibold uppercase tracking-wide">
-                <span>Vendor</span>
-                {FEATURES.map(f => <span key={f.key} className="text-center">{f.label.split(' ')[0]}</span>)}
-              </div>
-
-              {filteredVendors.map((vendor) => (
-                <div key={vendor.id} className="grid grid-cols-[1fr_repeat(3,_80px)] gap-2 bg-gray-700/40 border border-gray-600/50 rounded-xl px-4 py-3 items-center hover:border-purple-500/40 transition">
-                  <div>
-                    <p className="font-medium text-white text-sm truncate">{vendor.vendor_store_name || vendor.full_name}</p>
-                    <p className="text-xs text-gray-400 truncate">{vendor.email}</p>
-                    <Badge className={`text-xs mt-1 ${
-                      normalizePackage(vendor.subscription_package) === 'all_in_one' ? 'bg-purple-600' :
-                      normalizePackage(vendor.subscription_package) === 'standard' ? 'bg-blue-600' : 'bg-gray-600'
-                    }`}>
-                      {packageDisplayName(vendor.subscription_package)}
-                    </Badge>
-                  </div>
-
-                  {FEATURES.map(({ key, color }) => {
-                    const systemVal = getSystemFlag(key);
-                    const override = getVendorOverride(vendor.id, key);
-                    const effectiveVal = override !== undefined ? override : systemVal;
-                    const hasOverride = override !== undefined;
-
-                    return (
-                      <div key={key} className="flex flex-col items-center gap-1">
-                        <Switch
-                          checked={effectiveVal}
-                          onCheckedChange={() => toggleVendorOverride(vendor.id, key, systemVal)}
-                          disabled={saveSettingsMutation.isPending}
-                        />
-                        <span className={`text-xs ${hasOverride ? 'text-yellow-400 font-semibold' : 'text-gray-500'}`}>
-                          {hasOverride ? 'custom' : 'system'}
-                        </span>
+            <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+              {filteredVendors.map((vendor) => {
+                const vendorOverrides = settings?.vendor_feature_overrides?.[vendor.id] || {};
+                const overrideCount = Object.keys(vendorOverrides).length;
+                const isOpen = openVendorId === vendor.id;
+                return (
+                  <div
+                    key={vendor.id}
+                    className={`bg-gray-700/40 border rounded-xl transition ${isOpen ? 'border-purple-500/50' : 'border-gray-600/50'}`}
+                  >
+                    <div className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-white text-sm truncate">{vendor.vendor_store_name || vendor.full_name}</p>
+                        <p className="text-xs text-gray-400 truncate">{vendor.email}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge
+                            className={`text-xs ${
+                              normalizePackage(vendor.subscription_package) === 'all_in_one'
+                                ? 'bg-purple-600'
+                                : normalizePackage(vendor.subscription_package) === 'standard'
+                                ? 'bg-blue-600'
+                                : 'bg-gray-600'
+                            }`}
+                          >
+                            {packageDisplayName(vendor.subscription_package)}
+                          </Badge>
+                          {overrideCount > 0 && (
+                            <span className="text-[10px] text-yellow-400">{overrideCount} custom</span>
+                          )}
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              ))}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setOpenVendorId(isOpen ? null : vendor.id)}
+                        className="text-gray-300 hover:text-white hover:bg-gray-600/60 shrink-0"
+                      >
+                        {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        {isOpen ? 'Close' : 'Manage'}
+                      </Button>
+                    </div>
 
-              {filteredVendors.length === 0 && (
-                <div className="text-center py-10 text-gray-500">No vendors found</div>
-              )}
+                    {isOpen && (
+                      <div className="border-t border-gray-600/60 px-4 py-3 space-y-3">
+                        {GROUPS.map((group) => {
+                          const modules = group.modules.filter(matchesModule);
+                          if (modules.length === 0) return null;
+                          return (
+                            <div key={group.id}>
+                              <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-1.5">
+                                {group.label}
+                              </p>
+                              <div className="grid md:grid-cols-2 gap-2">
+                                {modules.map((f) => {
+                                  const Icon = f.icon;
+                                  const systemValue = getSystemFlag(f.flagKey);
+                                  const override = getVendorOverride(vendor.id, f.flagKey);
+                                  const hasOverride = override !== undefined;
+                                  return (
+                                    <div
+                                      key={f.id}
+                                      className="flex items-center justify-between gap-3 bg-gray-800/60 border border-gray-600/50 rounded-lg px-3 py-2"
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <Icon className="w-4 h-4 text-gray-400 shrink-0" />
+                                        <span className="text-sm text-white truncate">{f.label}</span>
+                                        <span
+                                          className={`text-[10px] shrink-0 ${
+                                            hasOverride ? 'text-yellow-400 font-semibold' : 'text-gray-500'
+                                          }`}
+                                        >
+                                          {hasOverride ? 'custom' : 'system'}
+                                        </span>
+                                      </div>
+                                      <Switch
+                                        checked={effectiveValue(vendor.id, f.flagKey)}
+                                        onCheckedChange={() => toggleVendorOverride(vendor.id, f.flagKey, systemValue)}
+                                        disabled={saving}
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {filteredVendors.length === 0 && <div className="text-center py-10 text-gray-500">No vendors found</div>}
             </div>
           )}
         </CardContent>
