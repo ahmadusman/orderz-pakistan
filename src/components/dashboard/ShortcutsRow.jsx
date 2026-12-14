@@ -2,6 +2,7 @@ import React from 'react';
 import { createPageUrl } from '@/utils';
 import { Gift, Grid2x2, Star } from 'lucide-react';
 import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, minPlanFor } from '@/lib/vendorNav';
+import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import SetupCard from './SetupCard';
 
 // ROW 2 — "Shortcuts": the three tools vendors reach for most often after the
@@ -31,7 +32,10 @@ const SHORTCUTS = [
   },
 ];
 
-export default function ShortcutsRow({ navigate, effectiveTier }) {
+export default function ShortcutsRow({ navigate, effectiveTier, vendorId }) {
+  // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
+  const adminDisabled = useModuleAdminDisabled(vendorId);
+
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -42,6 +46,7 @@ export default function ShortcutsRow({ navigate, effectiveTier }) {
         {SHORTCUTS.map(({ id, icon, title, description, actionLabel }) => {
           const item = NAV_ITEMS_BY_ID[id];
           const locked = !!item && isItemLocked(item, effectiveTier);
+          const off = !!item && !locked && adminDisabled(id);
           return (
             <SetupCard
               key={id}
@@ -49,8 +54,8 @@ export default function ShortcutsRow({ navigate, effectiveTier }) {
               title={title}
               description={description}
               actionLabel={actionLabel}
-              locked={locked}
-              lockedLabel={locked ? planLabel(minPlanFor(item)) : undefined}
+              locked={locked || off}
+              lockedLabel={locked ? planLabel(minPlanFor(item)) : off ? 'Turned off' : undefined}
               onOpen={() =>
                 locked ? navigate(`/FeaturePreview/${id}`) : navigate(createPageUrl(item.path))
               }

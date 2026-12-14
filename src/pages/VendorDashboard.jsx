@@ -29,6 +29,8 @@ import SetupChecklist from '@/components/dashboard/SetupChecklist';
 import ShareStoreCard from '@/components/dashboard/ShareStoreCard';
 import IntegrationsConnectCards from '@/components/dashboard/IntegrationsConnectCards';
 import ShortcutsRow from '@/components/dashboard/ShortcutsRow';
+import { MODULE_ADMIN_FLAG } from '@/lib/vendorNav';
+import { isModuleAdminDisabled } from '@/lib/moduleGate';
 import OrderingChannelsCard from '@/components/dashboard/OrderingChannelsCard';
 import RecentOrdersCard from '@/components/dashboard/RecentOrdersCard';
 import { MetricsSkeleton } from '@/components/dashboard/Skeleton';
@@ -313,29 +315,27 @@ export default function VendorDashboard() {
     } catch { /* ignore */ }
   };
 
-  // Check if a feature is disabled system-wide by admin
-  const isAdminDisabled = (key) => {
-    const vendorOverride = platformSettings?.vendor_feature_overrides?.[user.id]?.[key];
-    if (vendorOverride !== undefined) return false; // vendor has explicit override, not "admin disabled"
-    return platformSettings?.feature_flags?.[key] === false;
-  };
+  // Admin switches — the SAME rule every gate uses (src/lib/moduleGate.js), by
+  // module id. Fixes the old bug where ANY override (including `false`) read as
+  // "not admin disabled": only an effectively-off module counts.
+  const adminDisabledFor = (moduleId) =>
+    isModuleAdminDisabled(moduleId, { vendorId: user.id, platformSettings });
 
-  // Resolve feature flags: vendor override > system flag > user toggle
-  const resolveFeature = (key, userToggleValue) => {
-    const vendorOverride = platformSettings?.vendor_feature_overrides?.[user.id]?.[key];
-    if (vendorOverride !== undefined) return vendorOverride;
-    const systemFlag = platformSettings?.feature_flags?.[key];
-    if (systemFlag === false) return false; // system disabled
+  // Resolve feature flags: admin off > vendor override ON > user toggle
+  const resolveFeature = (moduleId, userToggleValue) => {
+    if (adminDisabledFor(moduleId)) return false; // override false OR system-wide off
+    const flagKey = MODULE_ADMIN_FLAG[moduleId];
+    if (flagKey && platformSettings?.vendor_feature_overrides?.[user.id]?.[flagKey] === true) return true;
     return !!userToggleValue; // fall back to vendor's own toggle
   };
 
-  const posEnabled = resolveFeature('pos_system_enabled', user.feature_pos_enabled);
-  const kitchenEnabled = resolveFeature('kitchen_display_enabled', user.feature_kitchen_display_enabled);
-  const tableEnabled = resolveFeature('table_management_enabled', user.feature_table_management_enabled);
+  const posEnabled = resolveFeature('pos', user.feature_pos_enabled);
+  const kitchenEnabled = resolveFeature('kitchen', user.feature_kitchen_display_enabled);
+  const tableEnabled = resolveFeature('tables', user.feature_table_management_enabled);
 
-  const posAdminDisabled = isAdminDisabled('pos_system_enabled');
-  const kitchenAdminDisabled = isAdminDisabled('kitchen_display_enabled');
-  const tableAdminDisabled = isAdminDisabled('table_management_enabled');
+  const posAdminDisabled = adminDisabledFor('pos');
+  const kitchenAdminDisabled = adminDisabledFor('kitchen');
+  const tableAdminDisabled = adminDisabledFor('tables');
 
   const toggleFeature = async (feature, currentValue) => {
     const updated = { [feature]: !currentValue };
@@ -519,7 +519,7 @@ export default function VendorDashboard() {
                 effectiveTier={effectiveTier}
               />
             )}
-            <ShortcutsRow navigate={navigate} effectiveTier={effectiveTier} />
+            <ShortcutsRow navigate={navigate} effectiveTier={effectiveTier} vendorId={user.id} />
             {isAllInOne && (
               <React.Suspense fallback={<div className="h-48 vd-card animate-pulse" />}>
                 <FloorDevicesBand

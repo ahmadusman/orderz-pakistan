@@ -236,9 +236,10 @@ export function resolvePlatformSettings(records: any[] | null | undefined): any 
   return base;
 }
 
-// Mirrors VendorDashboard isAdminDisabled: explicitly disabled by admin
-// (system-wide OR per-vendor override === false), NOT merely because the
-// vendor's own feature_*_enabled toggle is off.
+// The backend twin of isModuleAdminDisabled in src/lib/moduleGate.js — same
+// rule, same precedence (override false, then override true, then the system
+// flag). Core modules have no flagKey, so they are never admin-disabled.
+// tests/planGating.test.js asserts the two agree on every module.
 export function isAdminDisabled(
   platformSettings: any | null | undefined,
   vendorId: string,

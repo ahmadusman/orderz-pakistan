@@ -2,6 +2,7 @@ import React from 'react';
 import { createPageUrl } from '@/utils';
 import { isItemLocked } from '@/lib/vendorNav';
 import { VENDOR_MODULES, moduleItems } from '@/lib/vendorNavModules';
+import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import NavContent from './NavContent';
 import { MoreHorizontal } from 'lucide-react';
 
@@ -11,9 +12,12 @@ import { MoreHorizontal } from 'lucide-react';
 export default function VendorMobileNav({
   open, onClose, onOpenDrawer, activeModuleId, user, effectiveTier, navigate, counts, onLogout,
 }) {
+  // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
+  const adminDisabled = useModuleAdminDisabled(user?.id);
+
   const goModule = (module) => {
     const items = moduleItems(module, user?.vendor_slug);
-    const target = items.find((it) => !isItemLocked(it, effectiveTier)) || items[0];
+    const target = items.find((it) => !isItemLocked(it, effectiveTier) && !adminDisabled(it.id)) || items[0];
     if (!target) return;
     if (target.external) { window.open(target.href, '_blank'); return; }
     if (isItemLocked(target, effectiveTier)) { navigate(`/FeaturePreview/${target.id}`); return; }

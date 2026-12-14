@@ -1,12 +1,15 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { createPageUrl } from '@/utils';
 import { NAV_GROUPS, isItemLocked } from '@/lib/vendorNav';
+import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import { Search, Lock, ExternalLink } from 'lucide-react';
 
 // The module search from the old sidebar, moved into the top bar. It still
 // matches a label OR any synonym (the data in vendorNav.js is untouched) and
 // still routes locked modules to the FeaturePreview upgrade screen.
-export default function VendorModuleSearch({ effectiveTier, navigate, onAfterNavigate }) {
+export default function VendorModuleSearch({ effectiveTier, navigate, onAfterNavigate, vendorId }) {
+  // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
+  const adminDisabled = useModuleAdminDisabled(vendorId);
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const inputRef = useRef(null);
@@ -69,7 +72,7 @@ export default function VendorModuleSearch({ effectiveTier, navigate, onAfterNav
                   <Icon className="w-4 h-4 shrink-0" />
                   <span className="truncate flex-1">{item.label}</span>
                   {item.external && <ExternalLink className="w-3 h-3 text-vd-meta" />}
-                  {locked && <Lock className="w-3 h-3 text-vd-meta" />}
+                  {(locked || adminDisabled(item.id)) && <Lock className="w-3 h-3 text-vd-meta" />}
                 </button>
               );
             })

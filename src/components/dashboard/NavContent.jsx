@@ -2,6 +2,7 @@ import React from 'react';
 import { createPageUrl } from '@/utils';
 import { isItemLocked } from '@/lib/vendorNav';
 import { VENDOR_MODULES, moduleItems } from '@/lib/vendorNavModules';
+import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import { Lock, ExternalLink, LogOut, X } from 'lucide-react';
 
 // Mobile navigation drawer (≤500px). Shows the SAME rail modules and the same
@@ -11,9 +12,14 @@ import { Lock, ExternalLink, LogOut, X } from 'lucide-react';
 export default function NavContent({
   user, effectiveTier, navigate, counts = {}, onAfterNavigate, onLogout,
 }) {
+  // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
+  const adminDisabled = useModuleAdminDisabled(user?.id);
+
   const go = (item) => {
     const locked = isItemLocked(item, effectiveTier);
     if (item.external) { window.open(item.href, '_blank'); onAfterNavigate?.(); return; }
+    // Plan-locked opens the upgrade screen; an admin-disabled module opens the
+    // module itself, which renders the "turned off" screen (never an upsell).
     if (locked) { navigate(`/FeaturePreview/${item.id}`); onAfterNavigate?.(); return; }
     navigate(createPageUrl(item.path));
     onAfterNavigate?.();
@@ -44,23 +50,24 @@ export default function NavContent({
               </p>
               {items.map((item) => {
                 const locked = isItemLocked(item, effectiveTier);
+                const unavailable = locked || adminDisabled(item.id);
                 const badge = counts[item.badge] || 0;
                 return (
                   <button
                     key={item.id}
                     onClick={() => go(item)}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-sm text-left transition-colors ${
-                      locked ? 'text-vd-meta hover:bg-vd-muted' : 'text-vd-body hover:bg-vd-muted hover:text-vd-text'
+                      unavailable ? 'text-vd-meta hover:bg-vd-muted' : 'text-vd-body hover:bg-vd-muted hover:text-vd-text'
                     }`}
                   >
                     <span className="truncate flex-1">{item.label}</span>
                     {item.external && <ExternalLink className="w-[13px] h-[13px] text-vd-meta shrink-0" />}
-                    {badge > 0 && !locked && (
+                    {badge > 0 && !unavailable && (
                       <span className="text-[10px] font-semibold bg-vd-dangerChip text-vd-dangerChipText rounded-vd-pill px-1.5 leading-tight shrink-0">
                         {badge}
                       </span>
                     )}
-                    {locked && <Lock className="w-3 h-3 text-vd-meta shrink-0" />}
+                    {unavailable && <Lock className="w-3 h-3 text-vd-meta shrink-0" />}
                   </button>
                 );
               })}

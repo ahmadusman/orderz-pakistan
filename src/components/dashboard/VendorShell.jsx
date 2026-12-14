@@ -8,6 +8,7 @@ import { effectivePlanTier } from '@/lib/trialStatus';
 import { isItemLocked } from '@/lib/vendorNav';
 import { VENDOR_MODULES, moduleItems, resolveActiveNav } from '@/lib/vendorNavModules';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
+import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import VendorSidebarNav from './VendorSidebarNav';
 import VendorTopBar from './VendorTopBar';
 import VendorSubTabs from './VendorSubTabs';
@@ -30,6 +31,9 @@ export default function VendorShell({ children }) {
   const [dayEndOpen, setDayEndOpen] = useState(false);
 
   const vendorId = user?.id;
+  // Admin switches — same rule as the route guard, so a rail icon skips a tab an
+  // admin turned off when it picks the module's first available tab.
+  const adminDisabled = useModuleAdminDisabled(vendorId);
 
   // The signed-in account (not the impersonated vendor): an admin browsing any
   // vendor dashboard gets a persistent way back to the admin panel.
@@ -112,7 +116,7 @@ export default function VendorShell({ children }) {
     const module = VENDOR_MODULES.find((m) => m.id === moduleId);
     if (!module) return;
     const items = moduleItems(module, user.vendor_slug);
-    const target = items.find((it) => !isItemLocked(it, effectiveTier)) || items[0];
+    const target = items.find((it) => !isItemLocked(it, effectiveTier) && !adminDisabled(it.id)) || items[0];
     if (!target) return;
     if (target.external) { window.open(target.href, '_blank'); return; }
     if (isItemLocked(target, effectiveTier)) { navigate(`/FeaturePreview/${target.id}`); return; }
@@ -127,6 +131,7 @@ export default function VendorShell({ children }) {
         counts={counts}
         menuUrl={menuUrl}
         vendorSlug={user.vendor_slug}
+        vendorId={user.id}
         onNavigate={goModule}
         onLogout={handleLogout}
       />
@@ -161,6 +166,7 @@ export default function VendorShell({ children }) {
           counts={counts}
           navigate={navigate}
           vendorSlug={user.vendor_slug}
+          vendorId={user.id}
         />
 
         <main className="flex-1 min-w-0 max-[500px]:pb-16">{children}</main>

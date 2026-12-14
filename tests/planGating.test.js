@@ -4,7 +4,7 @@ import { isItemLocked, NAV_ITEMS_BY_ID, MODULE_ADMIN_FLAG, minPlanFor } from '@/
 import { normalizePackage } from '@/lib/packageTier';
 import { PLANS, PLANS_BY_ID, getModulePlanMap, getPlanCatalog } from '@/lib/plans';
 import { packageDisplayName, isValidSubscriptionPackage, CANONICAL_PACKAGE_IDS } from '@/lib/planOptions';
-import { resolveModuleGate } from '@/lib/moduleGate';
+import { resolveModuleGate, isModuleAdminDisabled } from '@/lib/moduleGate';
 import { effectivePlanTier } from '@/lib/trialStatus';
 import {
   MODULE_MIN_PLAN as BACKEND_MIN_PLAN,
@@ -300,6 +300,37 @@ describe('backend / frontend gating parity', () => {
     expect(beIsAdminDisabled({ feature_flags: { pos_system_enabled: false } }, 'u1', 'kitchen')).toBe(false);
     expect(beIsAdminDisabled({ feature_flags: { kitchen_display_enabled: false } }, 'u1', 'kitchen')).toBe(true);
     expect(beIsAdminDisabled({ vendor_feature_overrides: { u1: { pos_system_enabled: true } } }, 'u1', 'pos')).toBe(false);
+  });
+
+  it('frontend isModuleAdminDisabled and backend isAdminDisabled agree on EVERY module', () => {
+    // The five states the rule distinguishes, per module: nothing set, system
+    // on/off, and an override that beats the system flag either way.
+    const statesFor = (flagKey) => [
+      { label: 'nothing set', ps: {} },
+      { label: 'system on', ps: { feature_flags: { [flagKey]: true } } },
+      { label: 'system off', ps: { feature_flags: { [flagKey]: false } } },
+      { label: 'override off beats system on', ps: { feature_flags: { [flagKey]: true }, vendor_feature_overrides: { u1: { [flagKey]: false } } } },
+      { label: 'override on beats system off', ps: { feature_flags: { [flagKey]: false }, vendor_feature_overrides: { u1: { [flagKey]: true } } } },
+    ];
+    for (const [id, flagKey] of Object.entries(MODULE_ADMIN_FLAG)) {
+      for (const { label, ps } of statesFor(flagKey)) {
+        expect(
+          isModuleAdminDisabled(id, { vendorId: 'u1', platformSettings: ps }),
+          `${id} — ${label}`,
+        ).toBe(beIsAdminDisabled(ps, 'u1', id));
+      }
+    }
+  });
+
+  it('core modules can never be admin-disabled, on either side', () => {
+    for (const id of ['dashboard', 'orders', 'menu_items', 'settings']) {
+      const ps = {
+        feature_flags: { [`${id}_enabled`]: false },
+        vendor_feature_overrides: { u1: { [`${id}_enabled`]: false } },
+      };
+      expect(isModuleAdminDisabled(id, { vendorId: 'u1', platformSettings: ps }), id).toBe(false);
+      expect(beIsAdminDisabled(ps, 'u1', id), id).toBe(false);
+    }
   });
 });
 

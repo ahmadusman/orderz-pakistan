@@ -2,6 +2,7 @@ import React from 'react';
 import { createPageUrl } from '@/utils';
 import { isItemLocked } from '@/lib/vendorNav';
 import { VENDOR_MODULES, moduleItems } from '@/lib/vendorNavModules';
+import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import { ExternalLink, Lock, LogOut } from 'lucide-react';
 
 // LEFT ICON RAIL — 72px, dark navy, sticky full height. One button per rail
@@ -18,9 +19,13 @@ export default function VendorSidebarNav({
   counts = {},
   menuUrl,
   vendorSlug,
+  vendorId,
   onNavigate,
   onLogout,
 }) {
+  // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
+  const adminDisabled = useModuleAdminDisabled(vendorId);
+
   return (
     <aside className="hidden min-[501px]:flex w-[72px] shrink-0 flex-col items-center bg-vd-rail bg-gradient-to-b from-vd-rail to-vd-railDeep sticky top-0 h-screen z-30">
       {/* Logo tile */}
@@ -34,7 +39,9 @@ export default function VendorSidebarNav({
         {VENDOR_MODULES.map((m) => {
           const Icon = m.icon;
           const items = moduleItems(m, vendorSlug);
-          const allLocked = items.length > 0 && items.every((it) => isItemLocked(it, effectiveTier));
+          // A module is unavailable when the plan excludes it OR an admin switched it off.
+          const allUnavailable = items.length > 0 &&
+            items.every((it) => isItemLocked(it, effectiveTier) || adminDisabled(it.id));
           const badge = items.reduce((sum, it) => sum + (counts[it.badge] || 0), 0);
           const active = m.id === activeModuleId;
           return (
@@ -55,10 +62,10 @@ export default function VendorSidebarNav({
               )}
               <Icon className="w-[19px] h-[19px]" />
               <span className="leading-none">{m.label}</span>
-              {allLocked && (
+              {allUnavailable && (
                 <Lock className="w-2.5 h-2.5 absolute top-1.5 right-2 text-vd-railMuted" />
               )}
-              {badge > 0 && !allLocked && (
+              {badge > 0 && !allUnavailable && (
                 <span className="absolute top-1 right-1.5 text-[9px] leading-tight font-semibold bg-vd-danger text-white rounded-full px-1 min-w-[14px]">
                   {badge}
                 </span>

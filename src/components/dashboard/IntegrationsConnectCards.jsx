@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
 import { Truck, Receipt, MapPin, CreditCard } from 'lucide-react';
 import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, minPlanFor } from '@/lib/vendorNav';
+import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import SetupCard from './SetupCard';
 
 // ROW 1 — "Set up & integrations". Four cards, each one click from the
@@ -13,6 +14,9 @@ import SetupCard from './SetupCard';
 // cached toggle. Plan-locked cards stay visible with a 🔒 upgrade cue and open
 // the upgrade screen, exactly like the rail's locked tabs.
 export default function IntegrationsConnectCards({ vendorId, navigate, effectiveTier }) {
+  // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
+  const adminDisabled = useModuleAdminDisabled(vendorId);
+
   const { data: uberConfigs = [] } = useQuery({
     queryKey: ['dashboard-uber-config', vendorId],
     queryFn: () => base44.entities.DeliveryPartnerConfig.filter({ vendor_id: vendorId, partner: 'uber_direct' }),
@@ -52,10 +56,17 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
   const gate = (itemId) => {
     const item = NAV_ITEMS_BY_ID[itemId];
     const locked = !!item && isItemLocked(item, effectiveTier);
-    return { locked, lockedLabel: locked ? planLabel(minPlanFor(item)) : undefined };
+    const off = !!item && !locked && adminDisabled(item.id);
+    return {
+      locked: locked || off,
+      lockedLabel: locked ? planLabel(minPlanFor(item)) : off ? 'Turned off' : undefined,
+      planLocked: locked,
+    };
   };
   const open = (itemId, path) => {
-    if (gate(itemId).locked) { navigate(`/FeaturePreview/${itemId}`); return; }
+    // Only a PLAN lock opens the upgrade screen; an admin-disabled module opens
+    // the page, which renders the "turned off" screen.
+    if (gate(itemId).planLocked) { navigate(`/FeaturePreview/${itemId}`); return; }
     navigate(path);
   };
 

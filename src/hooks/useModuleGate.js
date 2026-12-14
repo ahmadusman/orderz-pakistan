@@ -39,7 +39,10 @@ export function useModuleGate(moduleId, { allowUrlVendor = false } = {}) {
     staleTime: 60 * 1000,
   });
 
-  // Logged-in path: admin feature flag comes from PlatformSettings (admin-flagged modules only).
+  // Admin feature flag comes from PlatformSettings — read on BOTH paths, so an
+  // admin switch also applies to a kitchen/kiosk tablet opened with ?vendor=.
+  // A failed read leaves platformSettings undefined: callers then fall back to
+  // plan-only (fail open), never a hard block.
   const flagKey = MODULE_ADMIN_FLAG[moduleId];
   const { data: platformSettings, isLoading: settingsLoading } = useQuery({
     queryKey: ['platform-settings-features'],
@@ -48,14 +51,19 @@ export function useModuleGate(moduleId, { allowUrlVendor = false } = {}) {
       return resolvePlatformSettings(all);
     },
     staleTime: 5 * 60 * 1000,
-    enabled: !usePublicProfile && !!flagKey && !!effectiveUser,
+    enabled: !!flagKey && (usePublicProfile || !!effectiveUser),
   });
 
   if (usePublicProfile) {
     if (profileLoading || !publicProfile) return { status: 'loading', user: null, moduleId };
-    // Synthetic user so resolveModuleGate / FeatureGateScreen read the plan.
+    // Wait for the admin flags too, but only while the read is in flight: on a
+    // fetch error settingsLoading is false and platformSettings stays undefined,
+    // so the tablet resolves on the plan alone instead of hanging.
+    if (flagKey && settingsLoading) return { status: 'loading', user: null, moduleId };
+    // Synthetic user (id = the vendor's User.id from ?vendor=) so
+    // resolveModuleGate reads both the plan and this vendor's overrides.
     const syntheticUser = { id: urlVendorId, subscription_package: publicProfile.subscription_package };
-    return resolveModuleGate(moduleId, syntheticUser, null);
+    return resolveModuleGate(moduleId, syntheticUser, platformSettings ?? null);
   }
 
   // Loading while the vendor resolves, or (for admin-flagged modules) until
