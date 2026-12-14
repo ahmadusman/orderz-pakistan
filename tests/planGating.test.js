@@ -244,8 +244,41 @@ describe('backend / frontend gating parity', () => {
     }
   });
 
-  it('backend MODULE_ADMIN_FLAG matches frontend MODULE_ADMIN_FLAG', () => {
+  it('backend MODULE_ADMIN_FLAG matches frontend MODULE_ADMIN_FLAG (same ids, same keys)', () => {
+    // Both maps are DERIVED — frontend from featureRegistry, backend from
+    // MODULE_MIN_PLAN minus the core modules — so this only passes while both
+    // cover exactly the same set of module ids.
     expect(BACKEND_ADMIN_FLAG).toEqual(MODULE_ADMIN_FLAG);
+    expect(Object.keys(BACKEND_ADMIN_FLAG).sort()).toEqual(Object.keys(MODULE_ADMIN_FLAG).sort());
+  });
+
+  it('every non-core module has a flag key, and core modules have none', () => {
+    const CORE = ['dashboard', 'orders', 'menu_items', 'settings'];
+    for (const item of allItems) {
+      if (CORE.includes(item.id)) {
+        expect(MODULE_ADMIN_FLAG[item.id], item.id).toBeUndefined();
+        expect(BACKEND_ADMIN_FLAG[item.id], item.id).toBeUndefined();
+      } else {
+        expect(MODULE_ADMIN_FLAG[item.id], item.id).toBeTruthy();
+        expect(BACKEND_ADMIN_FLAG[item.id], item.id).toBe(MODULE_ADMIN_FLAG[item.id]);
+      }
+    }
+  });
+
+  it('flag keys keep the three live legacy keys and otherwise follow id_enabled', () => {
+    const LEGACY = {
+      pos: 'pos_system_enabled',
+      kitchen: 'kitchen_display_enabled',
+      tables: 'table_management_enabled',
+    };
+    for (const [id, flagKey] of Object.entries(MODULE_ADMIN_FLAG)) {
+      expect(flagKey, id).toBe(LEGACY[id] || `${id}_enabled`);
+      expect(BACKEND_ADMIN_FLAG[id], id).toBe(flagKey);
+    }
+    // The three live keys must still resolve to the exact strings already stored.
+    expect(MODULE_ADMIN_FLAG.pos).toBe('pos_system_enabled');
+    expect(MODULE_ADMIN_FLAG.kitchen).toBe('kitchen_display_enabled');
+    expect(MODULE_ADMIN_FLAG.tables).toBe('table_management_enabled');
   });
 
   it('backend isEntitled agrees with the frontend tier rank', () => {

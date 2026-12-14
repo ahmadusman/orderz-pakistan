@@ -22,6 +22,7 @@ export const TIER_RANK: Record<string, number> = {
 export const MODULE_MIN_PLAN: Record<string, string> = {
   dashboard: "starter",
   orders: "starter",
+  pending_payments: "starter",
   kitchen: "all_in_one",
   pos: "starter",
   tables: "all_in_one",
@@ -60,13 +61,37 @@ export const MODULE_MIN_PLAN: Record<string, string> = {
   pos_overrides: "all_in_one",
 };
 
-// moduleId -> PlatformSettings.feature_flags key. Only POS / Kitchen / Tables
-// have an admin-controlled system flag. Mirrors MODULE_ADMIN_FLAG in vendorNav.
-export const MODULE_ADMIN_FLAG: Record<string, string> = {
+// Core modules can never be admin-disabled: they carry no flag, so no admin
+// switch can lock a vendor out of their own store. Mirrors `core` in
+// src/lib/featureRegistry.js.
+export const CORE_MODULES = ["dashboard", "orders", "menu_items", "settings"];
+
+// The three flags whose keys are ALREADY live in PlatformSettings.feature_flags
+// and vendor_feature_overrides. Renaming them would silently re-enable or
+// disable those vendors, so they are kept verbatim. Every other module follows
+// the `${id}_enabled` convention — the same rule src/lib/featureRegistry.js
+// uses, which keeps the two maps identical (tests/planGating.test.js).
+export const LEGACY_FLAG_ALIASES: Record<string, string> = {
   pos: "pos_system_enabled",
   kitchen: "kitchen_display_enabled",
   tables: "table_management_enabled",
 };
+
+export function adminFlagKey(moduleId: string): string {
+  return LEGACY_FLAG_ALIASES[moduleId] || `${moduleId}_enabled`;
+}
+
+// moduleId -> PlatformSettings.feature_flags key, DERIVED from the module ids
+// this file already owns (MODULE_MIN_PLAN minus the core modules) instead of
+// hand-listed. Deliberately NOT imported from src/lib/featureRegistry.js:
+// backend functions are bundled from base44/ only, so a src/ import would not
+// resolve at deploy time. Parity with the frontend registry is asserted by
+// tests/planGating.test.js, so the two cannot drift.
+export const MODULE_ADMIN_FLAG: Record<string, string> = Object.fromEntries(
+  Object.keys(MODULE_MIN_PLAN)
+    .filter((id) => !CORE_MODULES.includes(id))
+    .map((id) => [id, adminFlagKey(id)]),
+);
 
 export function normalizePackage(pkg?: string | null): string {
   if (!pkg) return "starter";

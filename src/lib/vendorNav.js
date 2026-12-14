@@ -13,6 +13,7 @@ import {
   CalendarCheck, ArrowRightLeft, Printer, ShieldAlert,
 } from 'lucide-react';
 import { getLiveCatalog, getLiveModulePlanMap } from '@/lib/plans';
+import { MODULE_ADMIN_FLAG } from '@/lib/featureRegistry';
 
 // Matches normalizePackage() output from src/lib/packageTier.js.
 export const TIER_RANK = { starter: 0, standard: 1, all_in_one: 2 };
@@ -53,15 +54,10 @@ export function isItemLocked(item, tier) {
   return TIER_RANK[minPlanFor(item)] > TIER_RANK[tier];
 }
 
-// moduleId -> PlatformSettings.feature_flags key. Only POS / Kitchen / Tables
-// have an admin-controlled system flag (mirrors the dashboard's ToggleTile set
-// and base44/shared/planGating.ts). Other modules have no admin flag, so the
-// route guard only applies plan gating to them.
-export const MODULE_ADMIN_FLAG = {
-  pos: 'pos_system_enabled',
-  kitchen: 'kitchen_display_enabled',
-  tables: 'table_management_enabled',
-};
+// moduleId -> PlatformSettings.feature_flags key. DERIVED in
+// src/lib/featureRegistry.js (the single registry of toggleable modules) and
+// re-exported here so every existing importer keeps working unchanged.
+export { MODULE_ADMIN_FLAG };
 
 // Monthly price gap from the vendor's current tier up to the tier that unlocks
 // `item`. Always positive for locked items, 0 when already included.
