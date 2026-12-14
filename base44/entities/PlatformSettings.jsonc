@@ -8,40 +8,18 @@
     },
     "feature_flags": {
       "type": "object",
-      "description": "System-wide feature flags controlled by admin",
-      "properties": {
-        "pos_system_enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable/disable POS system for all vendors"
-        },
-        "kitchen_display_enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable/disable Kitchen Display for all vendors"
-        },
-        "table_management_enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable/disable Table Management for all vendors"
-        }
+      "description": "System-wide feature flags controlled by admin. FREE-FORM: one boolean per module, keyed by that module's flagKey in src/lib/featureRegistry.js (pos_system_enabled, kitchen_display_enabled, table_management_enabled, kiosk_enabled, ...). Deliberately NO declared property list: declaring one made the DB silently drop every flag that was not on it, so a new module's switch never persisted. A key that is absent reads as enabled (every reader tests === false).",
+      "additionalProperties": {
+        "type": "boolean"
       }
     },
     "vendor_feature_overrides": {
       "type": "object",
-      "description": "Per-vendor feature overrides. Key is vendor_id, value is object with feature booleans.",
+      "description": "Per-vendor feature overrides. Key is vendor_id; each value is a FREE-FORM object of boolean flags keyed exactly like feature_flags (same src/lib/featureRegistry.js flagKeys). No declared property list at either level, for the same reason: a declared list silently dropped every undeclared module key.",
       "additionalProperties": {
         "type": "object",
-        "properties": {
-          "pos_system_enabled": {
-            "type": "boolean"
-          },
-          "kitchen_display_enabled": {
-            "type": "boolean"
-          },
-          "table_management_enabled": {
-            "type": "boolean"
-          }
+        "additionalProperties": {
+          "type": "boolean"
         }
       }
     },

@@ -58,11 +58,15 @@ function literalKeys(literal) {
     else if (depth === 0 && c === ':') {
       let key = literal.slice(keyStart, i).trim();
       if ((key.startsWith('"') || key.startsWith("'")) && key.length > 1) key = key.slice(1, -1);
+      // `end` must outlive the block below: it is read after it to skip the
+      // value. Declaring it inside the `if` made literalKeys throw
+      // "end is not defined" on the first key of every literal.
+      let end = i;
       if (key && /^[A-Za-z_$][\w$]*$|^\$/.test(key)) {
         // find value start (skip spaces/comma-free), then value span to next top-level comma or end
         let j = i + 1;
         while (j < literal.length && /\s/.test(literal[j])) j++;
-        const end = findValueEnd(literal, j);
+        end = findValueEnd(literal, j);
         keys.push({ key, valueStart: j, valueEnd: end });
       }
       keyStart = -1;
@@ -191,5 +195,41 @@ describe('settings schema guard — no UI write of undeclared (silently dropped)
       for (const f of actionable) console.log(`- ${f.context}\n    ${f.problem}`);
     }
     expect(actionable).toEqual([]);
+  });
+
+  // The two feature maps are FREE-FORM by design: one boolean per module, keys
+  // come from src/lib/featureRegistry.js. Declaring a property list on them made
+  // the DB silently drop every new flag, so this locks in the opposite — both
+  // maps exist, declare no fixed key list, and any boolean key is accepted.
+  it('feature_flags and vendor_feature_overrides accept arbitrary boolean keys', () => {
+    const props = SCHEMAS.PlatformSettings.properties;
+
+    // feature_flags: open map of booleans, no declared key list.
+    expect(props.feature_flags?.type).toBe('object');
+    expect(props.feature_flags?.properties).toBeUndefined();
+    expect(props.feature_flags?.additionalProperties).toEqual({ type: 'boolean' });
+
+    // vendor_feature_overrides: open map keyed by vendor id, each value an open
+    // map of booleans — no declared key list at either level.
+    expect(props.vendor_feature_overrides?.type).toBe('object');
+    expect(props.vendor_feature_overrides?.properties).toBeUndefined();
+    expect(props.vendor_feature_overrides?.additionalProperties?.type).toBe('object');
+    expect(props.vendor_feature_overrides?.additionalProperties?.properties).toBeUndefined();
+    expect(props.vendor_feature_overrides?.additionalProperties?.additionalProperties).toEqual({ type: 'boolean' });
+
+    // Behavioural proof through the guard's own machinery: a write carrying a
+    // brand-new module key produces no finding.
+    const findings = [];
+    checkLiteral(
+      'PlatformSettings',
+      'update',
+      '{ feature_flags: { kiosk_enabled: true }, vendor_feature_overrides: { v1: { kiosk_enabled: false } } }',
+      0,
+      'synthetic',
+      '',
+      findings,
+      [],
+    );
+    expect(findings).toEqual([]);
   });
 });
