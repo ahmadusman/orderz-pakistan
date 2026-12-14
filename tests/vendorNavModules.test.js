@@ -22,8 +22,10 @@ describe('rail modules', () => {
 
   it('Orders is the rest of the today group', () => {
     const orders = VENDOR_MODULES.find((m) => m.id === 'orders');
+    // pending_payments sits in Today for starter+ vendors (featureRegistry:
+    // group 'today', minPlan 'starter') — it is a real tile, not a gap.
     expect(moduleItems(orders).map((i) => i.id)).toEqual([
-      'orders', 'kitchen', 'pos', 'tables', 'token',
+      'orders', 'pending_payments', 'kitchen', 'pos', 'tables', 'token',
     ]);
   });
 
