@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 
 import { isItemLocked, NAV_ITEMS_BY_ID, MODULE_ADMIN_FLAG, minPlanFor } from '@/lib/vendorNav';
 import { normalizePackage } from '@/lib/packageTier';
-import { PLANS, PLANS_BY_ID, getModulePlanMap } from '@/lib/plans';
+import { PLANS, PLANS_BY_ID, getModulePlanMap, getPlanCatalog } from '@/lib/plans';
 import { packageDisplayName, isValidSubscriptionPackage, CANONICAL_PACKAGE_IDS } from '@/lib/planOptions';
 import { resolveModuleGate } from '@/lib/moduleGate';
 import { effectivePlanTier } from '@/lib/trialStatus';
@@ -166,9 +166,15 @@ describe('plan gating', () => {
     });
   });
 
-  it('the three canonical plans exist with distinct ascending prices', () => {
-    expect(PLANS_BY_ID.starter.priceMonthly).toBeLessThan(PLANS_BY_ID.standard.priceMonthly);
-    expect(PLANS_BY_ID.standard.priceMonthly).toBeLessThan(PLANS_BY_ID.allinone.priceMonthly);
+  it('the canonical plans carry the current cadence and ascending yearly prices', () => {
+    // Orderz Light is yearly-only; All-in-One is the only plan with both cadences.
+    expect(PLANS_BY_ID.starter.priceMonthly).toBeNull();
+    expect(PLANS_BY_ID.allinone.priceMonthly).not.toBeNull();
+    // Upgrading costs more per year.
+    expect(PLANS_BY_ID.starter.annualTotal).toBeLessThan(PLANS_BY_ID.allinone.annualTotal);
+    // Standard is retired: hidden, priced as All-in-One for existing subscribers.
+    expect(PLANS_BY_ID.standard.isHidden).toBe(true);
+    expect(PLANS_BY_ID.standard.annualTotal).toBe(PLANS_BY_ID.allinone.annualTotal);
   });
 });
 
@@ -324,11 +330,25 @@ describe('normalizePackage maps every legacy value to a canonical plan', () => {
 });
 
 describe('every rendered plan name traces to the plan definition object', () => {
+  // Earlier blocks resolve name-less package fixtures through getPlanCatalog,
+  // which replaces the module-level live catalog for the rest of the file.
+  // Reset it to the built-in lineup so these assert against real plan names.
+  beforeEach(() => { getPlanCatalog(); });
+
   for (const input of ['starter', 'standard', 'all_in_one', 'allinone', 'standard_plus', 'prime', 'prime_plus', 'enterprise', null, 'garbage']) {
     it(`packageDisplayName(${JSON.stringify(input)}) is a defined plan name`, () => {
       expect(PLAN_NAMES.has(packageDisplayName(input))).toBe(true);
     });
   }
+
+  it('falls back to the base tier own name when no package is active', () => {
+    try {
+      getPlanCatalog({ packages: [{ key: 'starter', is_active: false }] }); // empty live catalog
+      expect(packageDisplayName('garbage')).toBe(PLANS_BY_ID.starter.name);
+    } finally {
+      getPlanCatalog(); // restore the built-in catalog for the rest of the file
+    }
+  });
 });
 
 describe('admin cannot set subscription_package to a non-canonical value', () => {

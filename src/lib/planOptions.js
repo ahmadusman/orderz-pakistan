@@ -11,6 +11,7 @@
 
 import { getPlanByTier } from '@/lib/vendorNav';
 import { normalizePackage } from '@/lib/packageTier';
+import { PLANS_BY_ID } from '@/lib/plans';
 
 export const CANONICAL_PACKAGE_IDS = ['starter', 'standard', 'all_in_one'];
 
@@ -38,7 +39,11 @@ export function isValidSubscriptionPackage(pkg) {
 // Display name for ANY stored value (canonical or legacy) — traces to the plan
 // object via normalizePackage + getPlanByTier. Never returns a legacy label.
 export function packageDisplayName(pkg) {
-  return getPlanByTier(normalizePackage(pkg))?.name || 'Starter';
+  const plan = getPlanByTier(normalizePackage(pkg));
+  if (plan?.name) return plan.name;
+  // No resolvable package (e.g. every package deactivated): name the BASE tier
+  // from the built-in catalog. 'Starter' is a retired label no plan carries.
+  return PLANS_BY_ID.starter?.name || '';
 }
 
 // Annual subscription price (from the plan object) for any stored package value.
