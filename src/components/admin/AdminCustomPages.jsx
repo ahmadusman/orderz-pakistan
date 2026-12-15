@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch';
 import { Plus, Pencil, Copy, Trash2, Eye, EyeOff, Rocket, ExternalLink, FileCode, Star, Loader2 } from 'lucide-react';
 import CustomPageDialog from '@/components/admin/CustomPageDialog';
 import { openHtmlPreview } from '@/lib/customPagePreview';
+import { readCustomPageHtml, toCustomPagePayload } from '@/lib/customPageStorage';
 
 const ALL_STATUSES = { status: { $in: ['draft', 'published'] } };
 const LIVE_BASE = typeof window !== 'undefined' ? window.location.origin : '';
@@ -46,14 +47,27 @@ export default function AdminCustomPages() {
       let slug = base;
       let n = 2;
       while (used.has(slug)) { slug = `${base}-${n}`; n += 1; }
-      await base44.entities.CustomPage.create({
-        title: `${page.title} (copy)`,
+      // Reuse the storage rule: a large page's HTML comes from its file and the
+      // copy is written back as a file too, never as an oversized field.
+      const html = await readCustomPageHtml(page);
+      await base44.entities.CustomPage.create(await toCustomPagePayload({
+        html,
         slug,
-        htmlContent: page.htmlContent,
+        title: `${page.title} (copy)`,
         status: 'draft',
         isLandingPage: false
-      });
+      }));
       await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // A large page's HTML lives in file storage, so resolve it before previewing.
+  const previewPage = async (page) => {
+    setBusyId(page.id);
+    try {
+      openHtmlPreview(await readCustomPageHtml(page));
     } finally {
       setBusyId(null);
     }
@@ -204,7 +218,7 @@ export default function AdminCustomPages() {
                 </div>
 
                 <div className="flex items-center gap-0.5">
-                  <Button variant="ghost" size="icon" title="Preview" onClick={() => openHtmlPreview(page.htmlContent)}>
+                  <Button variant="ghost" size="icon" title="Preview" onClick={() => previewPage(page)}>
                     <Eye className="w-4 h-4" />
                   </Button>
                   <Button variant="ghost" size="icon" title="Edit" onClick={() => openEdit(page)}>

@@ -12,7 +12,11 @@
     },
     "htmlContent": {
       "type": "string",
-      "description": "A full self-contained HTML document, pasted by the admin or read from an uploaded .html file. May include <style> and <script>. Rendered inside an isolated iframe, never injected into the app shell."
+      "description": "A full self-contained HTML document, pasted by the admin or read from an uploaded .html file. May include <style> and <script>. Rendered inside an isolated iframe, never injected into the app shell. Only holds SMALL documents: a record string field is capped at 20,000 characters, so larger pages are stored in public file storage and referenced by html_file_url instead (see src/lib/customPageStorage.js)."
+    },
+    "html_file_url": {
+      "type": "string",
+      "description": "Public storage URL of the page's HTML file, used when the document is too large for the htmlContent field. Written only by the admin editor (src/components/admin/CustomPageDialog.jsx); when set, it takes precedence over htmlContent and the record itself stays small. Declared here because the DB drops undeclared keys on write."
     },
     "status": {
       "type": "string",
@@ -40,8 +44,7 @@
   },
   "required": [
     "title",
-    "slug",
-    "htmlContent"
+    "slug"
   ],
   "rls": {
     "read": {

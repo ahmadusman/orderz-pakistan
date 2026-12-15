@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Upload, Eye, Loader2, Rocket, EyeOff, Star } from 'lucide-react';
 import { isReservedSlug, slugify } from '@/lib/customPageSlug';
 import { openHtmlPreview } from '@/lib/customPagePreview';
+import { INLINE_HTML_LIMIT, readCustomPageHtml, toCustomPagePayload } from '@/lib/customPageStorage';
 
 const EMPTY = { title: '', slug: '', htmlContent: '', status: 'draft', isLandingPage: false };
 
@@ -26,6 +27,7 @@ export default function CustomPageDialog({ open, onOpenChange, page, onSaved }) 
   // textarea would be wiped by the refetch.
   useEffect(() => {
     if (!open) return;
+    let active = true;
     if (page) {
       setForm({
         title: page.title || '',
@@ -35,12 +37,20 @@ export default function CustomPageDialog({ open, onOpenChange, page, onSaved }) 
         isLandingPage: !!page.isLandingPage
       });
       setSlugEdited(true);
+      // A large page keeps its HTML in file storage, not in the record, so pull
+      // it back in — otherwise the editor would open empty and refuse to save.
+      if (!page.htmlContent && page.html_file_url) {
+        readCustomPageHtml(page)
+          .then((html) => { if (active) setForm((f) => ({ ...f, htmlContent: html })); })
+          .catch(() => { if (active) setError('Could not load this page’s HTML file.'); });
+      }
     } else {
       setForm(EMPTY);
       setSlugEdited(false);
     }
     setFileName('');
     setError('');
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, page?.id]);
 
@@ -138,13 +148,14 @@ export default function CustomPageDialog({ open, onOpenChange, page, onSaved }) 
         setSaving(false);
         return;
       }
-      const payload = {
-        title,
+      // Oversized documents go to file storage; the record keeps only the URL.
+      const payload = await toCustomPagePayload({
+        html: form.htmlContent,
         slug,
-        htmlContent: form.htmlContent,
+        title,
         status: form.status,
         isLandingPage: !!form.isLandingPage
-      };
+      });
       const saved = page
         ? await base44.entities.CustomPage.update(page.id, payload)
         : await base44.entities.CustomPage.create(payload);
@@ -305,6 +316,7 @@ export default function CustomPageDialog({ open, onOpenChange, page, onSaved }) 
             <p className="text-xs text-muted-foreground">
               {fileName ? `Loaded from ${fileName} · ` : ''}
               {form.htmlContent.length.toLocaleString()} characters
+              {form.htmlContent.length > INLINE_HTML_LIMIT && ' · saved as a file (too large for the record)'}
             </p>
           </div>
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import CustomPageRenderer from '@/components/customPages/CustomPageRenderer';
+import { readCustomPageHtml } from '@/lib/customPageStorage';
 
 /**
  * Serves the site root (/) from the Custom Page flagged as the landing page.
@@ -23,11 +24,16 @@ export default function CustomLandingGate({ children }) {
       // Only one page can carry the flag (the admin editor clears the others);
       // newest first guards against legacy duplicates.
       .filter({ isLandingPage: true, status: 'published' }, '-updated_date', 1)
-      .then((rows) => {
-        if (!active) return;
+      .then(async (rows) => {
         const page = rows[0] || null;
-        setLanding(page);
-        setState(page?.htmlContent ? 'landing' : 'default');
+        if (!active) return;
+        if (!page) { setState('default'); return; }
+        // A large page keeps its HTML in file storage — resolve it before deciding.
+        const html = await readCustomPageHtml(page).catch(() => '');
+        if (!active) return;
+        if (!html.trim()) { setState('default'); return; }
+        setLanding({ ...page, htmlContent: html });
+        setState('landing');
       })
       .catch(() => { if (active) setState('default'); });
 
