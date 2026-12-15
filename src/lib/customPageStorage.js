@@ -16,12 +16,15 @@ export const INLINE_HTML_LIMIT = 15000;
  */
 export async function toCustomPagePayload({ html, slug, ...rest }) {
   const text = String(html || '');
+  // `slug` is required by the entity, so it is carried back into the payload
+  // alongside the other fields (it is only used for the file name otherwise).
+  const base = { ...rest, ...(slug ? { slug } : {}) };
   if (text.length <= INLINE_HTML_LIMIT) {
-    return { ...rest, htmlContent: text, html_file_url: '' };
+    return { ...base, htmlContent: text, html_file_url: '' };
   }
   const file = new File([text], `${slug || 'custom-page'}.html`, { type: 'text/html' });
   const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
-  return { ...rest, htmlContent: '', html_file_url: file_url };
+  return { ...base, htmlContent: '', html_file_url: file_url };
 }
 
 /**
