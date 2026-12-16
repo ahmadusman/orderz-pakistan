@@ -90,12 +90,34 @@ const CUSTOMER_SURFACES = [
   '/PaymentSuccess', '/PaymentCancelled',
 ];
 
+// Public marketing, legal and payment-return pages — open to anyone. The
+// vendor's alert chrome has no business here: a signed-in visitor would see the
+// enable/mute notification chip on the landing page and could switch the
+// vendor's order alerts off from it. FULL exemption, like the customer surfaces
+// above. The site root is matched exactly ('/' prefixes every route).
+const PUBLIC_SURFACES = [
+  '/landing', '/Pricing', '/Features', '/About', '/FAQ',
+  '/gloriafood-alternative', '/lifetime-subscription',
+  '/ComparisonPage', '/compare', '/PCICompliance',
+  '/StaffLogin', '/VendorOnboarding', '/VendorTerms', '/VendorPrivacy',
+  '/VendorAccountDeletion', '/oauth', '/p', '/SupportCenter',
+  '/SupportAssistant', '/AccountDeletion', '/TermsAndConditions',
+  '/PrivacyPolicy', '/AppDownloads', '/canada', '/pakistan', '/Canada',
+  '/Pakistan', '/PayPalReturn', '/BankReturn', '/OrderStatus',
+  '/SquareCallback', '/CustomerDisplay',
+];
+
 export default function OrderAlertProvider({ children }) {
   const { user } = useAuth();
   const vendorId = user?.id || null;
   const location = useLocation();
   const onOperatorSurface = OPERATOR_SURFACES.some((p) => location.pathname.startsWith(p));
   const isCustomerSurface = CUSTOMER_SURFACES.some((p) => location.pathname.startsWith(p));
+  const isPublicSurface =
+    location.pathname === '/' ||
+    PUBLIC_SURFACES.some(
+      (p) => location.pathname === p || location.pathname.startsWith(`${p}/`)
+    );
   // Read by the (stable) detection callbacks at event time, so a route change
   // never needs to re-subscribe.
   const onOperatorSurfaceRef = useRef(onOperatorSurface);
@@ -214,7 +236,7 @@ export default function OrderAlertProvider({ children }) {
 
   // Order transport: realtime subscription (primary) + 15s poll (fallback).
   useEffect(() => {
-    if (!vendorId || isCustomerSurface) return undefined;
+    if (!vendorId || isCustomerSurface || isPublicSurface) return undefined;
     vendorIdRef.current = vendorId;
     // Watermark: the highest created_date we have already accounted for.
     // Loaded from (or initialised — as "now" — into) localStorage, so after a
@@ -311,7 +333,7 @@ export default function OrderAlertProvider({ children }) {
       unackRef.current = new Set();
       setUnackIds(new Set());
     };
-  }, [vendorId, isCustomerSurface, advanceWatermark, maybeAlert, persistWatermark]);
+  }, [vendorId, isCustomerSurface, isPublicSurface, advanceWatermark, maybeAlert, persistWatermark]);
 
   const acknowledge = useCallback(() => {
     unackRef.current = new Set();
@@ -341,7 +363,7 @@ export default function OrderAlertProvider({ children }) {
   return (
     <OrderAlertContext.Provider value={value}>
       {children}
-      {vendorId && !onOperatorSurface && !isCustomerSurface && (
+      {vendorId && !onOperatorSurface && !isCustomerSurface && !isPublicSurface && (
         <>
           {/* Unacknowledged new orders — visible affordance while it rings.
               The CONTAINER never catches taps (pointer-events-none); only its
