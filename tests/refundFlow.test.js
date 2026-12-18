@@ -109,7 +109,10 @@ describe('refund flow — the primary path has no required field', () => {
 
     // The server default: a refund with no reason is recorded as
     // customer_requested instead of being rejected.
-    const serverSource = readFileSync('base44/functions/manageOrderIssue/entry.ts', 'utf8');
+    // The refund maths lives in the shared action module (the dashboard
+    // function and the POS till both call it), so that is where the default is
+    // asserted — one implementation, guarded once.
+    const serverSource = readFileSync('base44/shared/orderIssueActions.ts', 'utf8');
     expect(serverSource).toMatch(/refundReason = \(!reason \|\| !REFUND_REASONS\.includes\(reason\)\) \? 'customer_requested' : reason/);
     expect(serverSource).not.toMatch(/A valid refund reason is required/);
   });

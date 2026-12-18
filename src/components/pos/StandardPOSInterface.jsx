@@ -117,6 +117,10 @@ export default function StandardPOSInterface({
   const [consoleOrders, setConsoleOrders] = useState([]);
   const [consoleNewCount, setConsoleNewCount] = useState(0);
   const [consoleLoading, setConsoleLoading] = useState(false);
+  // Dispatch targets for the console's manager actions, and whether Uber Direct
+  // is connected for this store (the till offers it disabled, with the reason).
+  const [consoleRiders, setConsoleRiders] = useState([]);
+  const [consoleUberAvailable, setConsoleUberAvailable] = useState(false);
   const [showOrdersConsole, setShowOrdersConsole] = useState(false);
   // Open table checks (waiter + guest-QR) — settled in place from the till.
   const [showOpenChecks, setShowOpenChecks] = useState(false);
@@ -311,6 +315,8 @@ export default function StandardPOSInterface({
       if (res.data.success) {
         setConsoleOrders(res.data.orders || []);
         setConsoleNewCount(res.data.new_count || 0);
+        setConsoleRiders(res.data.riders || []);
+        setConsoleUberAvailable(!!res.data.uber_available);
       }
     } catch {
       // Transient — the next tick retries and the list keeps its last state.
@@ -1137,6 +1143,8 @@ export default function StandardPOSInterface({
           orders={consoleOrders}
           loading={consoleLoading}
           onRefresh={loadConsoleOrders}
+          riders={consoleRiders}
+          uberAvailable={consoleUberAvailable}
         />
       </>
     );
@@ -1917,6 +1925,8 @@ export default function StandardPOSInterface({
         orders={consoleOrders}
         loading={consoleLoading}
         onRefresh={loadConsoleOrders}
+        riders={consoleRiders}
+        uberAvailable={consoleUberAvailable}
       />
       {showOpenChecks && (
         <POSOpenChecks

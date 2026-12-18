@@ -6,6 +6,7 @@ import OrderRow, { NEXT_STATUS } from '@/components/ops/OrderRow';
 import OrderColumn from '@/components/ops/panel/OrderColumn';
 import { moneyDue } from '@/lib/opsMoney';
 import { CANCEL_REASONS, REASON_LABELS } from '@/lib/orderIssues';
+import POSManagerActionDialog from './POSManagerActionDialog';
 
 // THE POS ORDERS CONSOLE — a slide-over over the till, never a navigation.
 //
@@ -21,11 +22,14 @@ import { CANCEL_REASONS, REASON_LABELS } from '@/lib/orderIssues';
 // terminal-token server action, which routes to the single status writer.
 export default function POSOrdersConsole({
   open, onOpenChange, terminalToken, currency, orders = [], loading, onRefresh,
+  riders = [], uberAvailable = false,
 }) {
   const [filter, setFilter] = useState('all');
   const [expandedId, setExpandedId] = useState(null);
   const [rejectFor, setRejectFor] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  // { order, action } for the manager-approval dialog (PIN-gated server-side).
+  const [managerFor, setManagerFor] = useState(null);
 
   if (!open) return null;
 
@@ -245,6 +249,38 @@ export default function POSOrdersConsole({
                             ) : null}
                           </div>
                         )}
+
+                        {/* Manager actions. Each one moves money or commits a
+                            courier, so it opens the approval dialog and the
+                            server verifies the manager PIN — this panel never
+                            decides whether a PIN is right. */}
+                        <div className="vd-card p-2.5">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-vd-meta mb-1.5">
+                            Manager actions
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              { action: 'refund', label: 'Refund' },
+                              { action: 'cancel', label: 'Cancel' },
+                              { action: 'issue', label: 'Issue' },
+                              ...((order.issues || []).length > 0
+                                ? [{ action: 'resolve_issue', label: `Resolve (${order.issues.length})` }]
+                                : []),
+                              ...((order.delivery_type || order.order_type) === 'delivery'
+                                ? [{ action: 'dispatch', label: 'Dispatch' }]
+                                : []),
+                            ].map((m) => (
+                              <button
+                                key={m.action}
+                                disabled={busy}
+                                onClick={() => setManagerFor({ order, action: m.action })}
+                                className="px-2.5 py-1.5 rounded-md border border-vd-border text-[11px] font-semibold text-vd-body hover:bg-vd-muted disabled:opacity-40"
+                              >
+                                {m.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -254,6 +290,19 @@ export default function POSOrdersConsole({
           )}
         </div>
       </div>
+
+      {managerFor && (
+        <POSManagerActionDialog
+          order={managerFor.order}
+          action={managerFor.action}
+          onClose={() => setManagerFor(null)}
+          terminalToken={terminalToken}
+          currency={currency}
+          riders={riders}
+          uberAvailable={uberAvailable}
+          onDone={() => { setManagerFor(null); onRefresh?.(); }}
+        />
+      )}
     </div>
   );
 }
