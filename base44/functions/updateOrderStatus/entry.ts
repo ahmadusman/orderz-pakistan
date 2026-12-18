@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
-import { riderGate } from '../../shared/orderStatusGate.ts';
+import { GATED_STATUSES, isAggregatorOrder, isDeliveryOrder, riderGate } from '../../shared/orderStatusGate.ts';
+import { releaseInHouseDispatch } from '../../shared/riderMirror.ts';
 import { awaitingPaymentStatusGate } from '../../shared/awaitingPayment.ts';
 import { failedPaymentWorkGate } from '../../shared/cardPending.ts';
 import { customerCancelFailedGate } from '../../shared/customerCancelGate.ts';
@@ -87,19 +88,29 @@ async function setStatus(base44: any, user: any, body: any) {
   if (manualGate) return Response.json(manualGate, { status: 409 });
 
   // ── Rider gate (block at out_for_delivery, backstop at delivered) ──
+  // The roster is only needed for the two gated statuses of a self-fulfilled
+  // delivery: the gate passes on a live in-house DISPATCH (the source of
+  // truth) or on an order rider field that still resolves to an ACTIVE rider.
+  const needsRiderCheck = GATED_STATUSES.includes(status)
+    && isDeliveryOrder(order) && !isAggregatorOrder(order);
+  let riders: any[] = [];
+  if (needsRiderCheck) {
+    try {
+      riders = await base44.entities.DeliveryRider.filter({ vendor_id: order.vendor_id });
+    } catch { riders = []; }
+  }
   let dispatches: any[] = [];
   try { dispatches = await base44.entities.DeliveryDispatch.filter({ order_id: order.id }); } catch {}
-  const gate = riderGate(order, status, dispatches);
+  const activeRiderIds = new Set(
+    (riders || []).filter((r: any) => r.is_active !== false).map((r: any) => r.id)
+  );
+  const gate = riderGate(order, status, dispatches, activeRiderIds);
   if (gate) {
     // Everything the inline resolution dialog needs, so no writer has to
     // re-query before offering a way out.
-    let riders: any[] = [];
-    try {
-      const all = await base44.entities.DeliveryRider.filter({ vendor_id: order.vendor_id });
-      riders = all
-        .filter((r: any) => r.is_active !== false)
-        .map((r: any) => ({ id: r.id, name: r.name, phone: r.phone, vehicle_type: r.vehicle_type }));
-    } catch { riders = []; }
+    riders = (riders || [])
+      .filter((r: any) => r.is_active !== false)
+      .map((r: any) => ({ id: r.id, name: r.name, phone: r.phone, vehicle_type: r.vehicle_type }));
     let uberDirectAvailable = false;
     try {
       const cfgs = await base44.entities.DeliveryPartnerConfig.filter({ vendor_id: order.vendor_id, partner: 'uber_direct' });
@@ -160,6 +171,17 @@ async function setStatus(base44: any, user: any, body: any) {
     // A vendor may still cancel a delivered order from the board, as before.
     force: true,
   });
+
+  // Cancelling ends any rider assignment: the live in-house dispatch is
+  // cancelled, the rider goes back to 'available' and the order's rider
+  // mirror is emptied — the dispatch is the source of truth.
+  if (status === 'cancelled') {
+    await releaseInHouseDispatch(base44, {
+      vendorId: order.vendor_id,
+      orderId: order.id,
+      reason: cancellation?.reason ? `Order cancelled — ${cancellation.reason}` : 'Order cancelled',
+    }).catch(() => {});
+  }
 
   return Response.json({ ok: true, order_id: order.id, status, order: updated });
 }
@@ -278,6 +300,15 @@ async function switchToPickup(base44: any, user: any, body: any) {
     reason: 'switched to pickup',
     force: true,
   });
+
+  // The order is no longer a delivery: end the rider assignment with it —
+  // dispatch cancelled, rider released, mirror emptied.
+  await releaseInHouseDispatch(base44, {
+    vendorId: order.vendor_id,
+    orderId: order.id,
+    reason: 'Order switched to pickup',
+  }).catch(() => {});
+
   return Response.json({
     ok: true,
     order_id: order.id,

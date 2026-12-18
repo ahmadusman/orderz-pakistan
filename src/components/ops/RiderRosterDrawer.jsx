@@ -27,11 +27,13 @@ const STATUS_CHIP = {
 //   - "Add rider" always renders, even with an empty roster.
 //   - Deactivating confirms what it does; a rider with unsettled COD cash
 //     stays visible in the Inactive section until the float is settled.
-export default function RiderRosterDrawer({ open, onOpenChange, riders, orders, movements, currency, vendorId, onChanged }) {
+export default function RiderRosterDrawer({ open, onOpenChange, riders, orders, dispatches = [], movements, currency, vendorId, onChanged }) {
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
-  const model = rosterViewModel(riders, orders, movements);
+  // Active deliveries are counted from the live in-house DISPATCH (the source
+  // of truth for who has an order), not the order's rider mirror.
+  const model = rosterViewModel(riders, orders, movements, dispatches);
 
   const openAdd = () => { setEditing(null); setShowForm(true); };
   const openEdit = (rider) => { setEditing(rider); setShowForm(true); };

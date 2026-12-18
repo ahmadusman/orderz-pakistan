@@ -23,6 +23,7 @@ import {
   resolveRefundMode, computePartialRefund,
 } from './orderIssues.ts';
 import { getAccessToken, squareApi } from './squareClient.ts';
+import { releaseInHouseDispatch } from './riderMirror.ts';
 import { clawbackOrderPoints } from './loyaltyClawback.ts';
 import { setOrderStatus } from './orderStatusWriter.ts';
 import { reportCreditNoteToKpra } from './kpraReporting.ts';
@@ -103,6 +104,15 @@ export async function performCancel(
     reason,
     force: true,
   });
+
+  // Cancelling ends the rider assignment: live in-house dispatch cancelled,
+  // rider released, the order's rider mirror emptied. The dispatch is the
+  // source of truth for who has an order, so it is torn down with it.
+  await releaseInHouseDispatch(client, {
+    vendorId,
+    orderId: order.id,
+    reason: `Order cancelled — ${reason}`,
+  }).catch(() => {});
 
   // Loyalty: an order that earned points gives them back, and points it spent
   // (a redemption on this order) come back with them. One shared reversal,

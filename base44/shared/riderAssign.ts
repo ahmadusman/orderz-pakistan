@@ -1,17 +1,28 @@
-// Assign an in-house rider to a delivery order.
+// Assign an in-house rider to a delivery order — THE server assign path.
 //
-// The same rules the dashboard's Delivery Management applies (rider belongs to
-// the store, is active and free, the order is at a dispatchable stage), and the
-// same full rider stamp — id + name + phone — because receipts and the rider
-// app read the NAME, so an id-only write renders as "no rider"
-// (tests/riderFieldConsistency.test.js enforces that across every Order write).
+// DeliveryDispatch (in-house, active) is the source of truth for who has an
+// order; Order.delivery_rider_* is a read-only mirror written by
+// shared/riderMirror.ts. This file is the only place an in-house assignment is
+// created, so the dashboard, the rider gate and the POS till all go through it
+// (the till calls it directly, with no vendor session).
 //
-// It lives here so the POS till can dispatch without a vendor session, and so
-// the stamp exists in exactly one place for that caller. The status change goes
-// through the canonical writer, so the rider assignment is audited and the
-// transition rules are unchanged.
+// Rules, unchanged: the rider belongs to the store, is active and free; the
+// order is at a dispatchable stage. The status change still goes through the
+// canonical writer, so it is audited and the transition rules are the same.
+//
+// Fixed here:
+//   • The dispatch lookup is scoped to partner 'in_house' + a live status, so
+//     an in-house assign can never overwrite a live Uber Direct dispatch (and
+//     a cancelled/failed row is never revived).
+//   • On reassign the PREVIOUS rider is released back to 'available' — before,
+//     only the new rider flipped to on_delivery and the old one stayed stuck.
 
 import { setOrderStatus } from './orderStatusWriter.ts';
+import {
+  IN_HOUSE_DISPATCH_QUERY,
+  applyRiderMirror,
+  releaseRiderIfIdle,
+} from './riderMirror.ts';
 
 export type AssignRiderResult =
   | { ok: true; dispatch: any; rider: any }
@@ -48,7 +59,14 @@ export async function assignRiderToOrder({
     };
   }
 
-  const existing = await client.entities.DeliveryDispatch.filter({ order_id: order.id, vendor_id: vendorId });
+  // Only the in-house lane — a live partner dispatch is never touched.
+  const existing = await client.entities.DeliveryDispatch.filter({
+    order_id: order.id,
+    vendor_id: vendorId,
+    ...IN_HOUSE_DISPATCH_QUERY,
+  });
+  const previous = existing[0] || null;
+
   const dispatchData = {
     vendor_id: vendorId,
     rider_id: rider.id,
@@ -64,21 +82,22 @@ export async function assignRiderToOrder({
     estimated_pickup_time: new Date(Date.now() + 15 * 60000).toISOString(),
     estimated_delivery_time: new Date(Date.now() + 45 * 60000).toISOString(),
   };
-  const dispatch = existing.length > 0
-    ? await client.entities.DeliveryDispatch.update(existing[0].id, dispatchData)
+  const dispatch = previous
+    ? await client.entities.DeliveryDispatch.update(previous.id, dispatchData)
     : await client.entities.DeliveryDispatch.create(dispatchData);
 
-  // Rider identity is stamped in FULL — id, name and phone — in the same write
-  // that moves the order to out_for_delivery.
+  // Reassign: the rider this order is leaving goes back on the floor.
+  if (previous?.rider_id && previous.rider_id !== rider.id) {
+    await releaseRiderIfIdle(client, vendorId, previous.rider_id);
+  }
+
+  // The mirror follows the dispatch — id, name and phone in one write.
+  await applyRiderMirror(client, order.id, dispatch);
+
   await setOrderStatus({
     base44: client,
     order,
     toStatus: 'out_for_delivery',
-    patch: {
-      delivery_rider_id: rider.id,
-      delivery_rider_name: rider.name,
-      delivery_rider_phone: rider.phone,
-    },
     actor: { id: actor.id, name: actor.name, type: 'pos' },
     reason: 'rider assigned',
     force: true,

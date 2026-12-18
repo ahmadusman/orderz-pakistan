@@ -7,6 +7,7 @@ import EmptyState from '@/components/dashboard/EmptyState';
 import UberDirectPanel from '@/components/delivery/UberDirectPanel';
 import { confirmDialog } from '@/lib/dialogs';
 import { orderFulfilment } from '@/lib/fulfilment';
+import { assignedRiderOf } from '@/lib/riderAssignment';
 import { Truck, Bike, Package, XCircle } from 'lucide-react';
 
 // VIEW 2 — DELIVERY BOARD. Everything the old Delivery Management screen did,
@@ -125,7 +126,8 @@ export default function DeliveryBoardView({
           <EmptyState icon={Truck} title="No active deliveries" description="Orders handed to a rider appear here." />
         ) : (
           outForDelivery.map((o) => {
-            const rider = (riders || []).find((r) => r.id === o.delivery_rider_id);
+            // The live in-house dispatch decides who has the order.
+            const rider = assignedRiderOf(o, dispatchByOrder[o.id], riders);
             return (
               <div key={o.id} className="flex flex-wrap items-center gap-2 rounded-vd-control border border-vd-divider p-3">
                 <button type="button" onClick={() => onOpenPanel(o)} className="min-w-0 flex-1 text-left">
@@ -135,7 +137,7 @@ export default function DeliveryBoardView({
                   </p>
                   <p className="text-xs text-vd-meta">{o.customer_name} · {o.customer_address}</p>
                   <p className="mt-0.5 text-xs text-vd-body">
-                    Rider: {o.delivery_rider_name || rider?.name || '—'} · {currency} {Number(o.total_amount || 0).toFixed(2)}
+                    Rider: {rider?.name || '—'} · {currency} {Number(o.total_amount || 0).toFixed(2)}
                   </p>
                 </button>
                 {o.status === 'out_for_delivery' && (

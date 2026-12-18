@@ -1,28 +1,31 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import * as serverMirror from '../base44/shared/riderMirror.ts';
+import { assignedRiderOf, IN_HOUSE_ACTIVE_STATUSES as CLIENT_ACTIVE } from '../src/lib/riderAssignment';
+import { activeInHouseDispatch as clientActive } from '../src/lib/riderAssignment';
 
-// Build-time guard for the "delivery_rider_id written without the rider's
-// name and phone" fault class. This asymmetry shipped for months without
-// anyone noticing: Order Management and RiderGateDialog stamped all three
-// fields, while manageRiderDelivery's assign_rider stamped ONLY the id — and
-// the display surfaces (Order Management's rider section, both receipt
-// layouts) read delivery_rider_NAME, so an order assigned from Delivery
-// Management rendered as "no rider" everywhere else and its printed slip
-// omitted the rider line. The same guard pattern as
-// tests/orderStatusWrites.test.js and tests/designConfigConsistency.test.js.
+// Build-time guard for the rider-assignment model.
+//
+// DeliveryDispatch (partner 'in_house', live status) is the SOURCE OF TRUTH for
+// which rider has an order. Order.delivery_rider_id / _name / _phone is a
+// READ-ONLY MIRROR, projected from that dispatch by base44/shared/riderMirror.ts
+// — always as a set of three, because display surfaces and receipts read
+// delivery_rider_NAME and an id-only stamp renders as "no rider".
+//
+// The regression this guards: Order Management, RiderGateDialog and
+// manageRiderDelivery each wrote their own rider fields, so a reassign could
+// mix identities, a deactivated rider could still carry an order out, and an
+// in-house assign could overwrite a live Uber Direct dispatch.
 //
 // RULES
-//   1. EVERY Order write that assigns delivery_rider_id must also assign
-//      delivery_rider_name and delivery_rider_phone in the same call.
-//   2. Writers are expected to take the name/phone from the SAME fetched
-//      roster rider as the id (never a separately-looked-up or hardcoded
-//      value) so a reassign never mixes identities.
+//   1. riderMirror.ts is the ONLY place an Order's delivery_rider_* is written.
+//   2. Every mirror write carries the id, the name and the phone together.
+//   3. The server helper and its browser mirror agree on the in-house lane.
 //
-// Scan methodology (mirrors orderStatusWrites.test.js): walk src/ and
-// base44/ (skipping node_modules/.git/archive), brace-match the first object
-// argument of every entities.Order write call, and if it carries a
-// delivery_rider_id key, require the name and phone keys in the same block.
+// Scan methodology (mirrors orderStatusWrites.test.js): walk src/ and base44/
+// (skipping node_modules/.git/archive), brace-match the first object argument of
+// every entities.Order write call, and inspect the delivery_rider_* keys.
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const EXCLUDE_DIRS = new Set(['node_modules', '.git', 'archive']);
@@ -61,8 +64,8 @@ function firstObjectArgBlock(src, callStartIdx) {
   return null;
 }
 
-function riderWriteOffenders() {
-  const offenders = [];
+function riderWrites() {
+  const found = [];
   const files = walk(path.join(REPO_ROOT, 'src')).concat(walk(path.join(REPO_ROOT, 'base44')));
   for (const abs of files) {
     const src = fs.readFileSync(abs, 'utf8');
@@ -70,47 +73,112 @@ function riderWriteOffenders() {
     CALL_RE.lastIndex = 0;
     while ((m = CALL_RE.exec(src))) {
       const block = firstObjectArgBlock(src, m.index + m[0].length);
-      if (block && ID_KEY.test(block)) {
-        const missing = [];
-        if (!NAME_KEY.test(block)) missing.push('delivery_rider_name');
-        if (!PHONE_KEY.test(block)) missing.push('delivery_rider_phone');
-        if (missing.length > 0) {
-          const line = src.slice(0, m.index).split('\n').length;
-          offenders.push({ file: path.relative(REPO_ROOT, abs), line, method: m[1], missing });
-        }
+      if (block && (ID_KEY.test(block) || NAME_KEY.test(block) || PHONE_KEY.test(block))) {
+        found.push({
+          file: path.relative(REPO_ROOT, abs),
+          line: src.slice(0, m.index).split('\n').length,
+          hasId: ID_KEY.test(block),
+          hasName: NAME_KEY.test(block),
+          hasPhone: PHONE_KEY.test(block),
+        });
       }
     }
   }
-  return offenders;
+  return found;
 }
 
-describe('rider field consistency guard', () => {
-  it('every delivery_rider_id Order write also writes the rider name and phone', () => {
-    const offenders = riderWriteOffenders();
+describe('rider mirror — one writer, all three keys', () => {
+  it('only riderMirror.ts writes an Order rider field', () => {
+    const writers = [...new Set(riderWrites().map((w) => w.file))];
+    expect(
+      writers,
+      'A rider field is written outside base44/shared/riderMirror.ts. The in-house ' +
+      'dispatch is the source of truth and the order fields are its mirror — route ' +
+      'the write through applyRiderMirror / clearRiderMirror instead:\n' +
+      JSON.stringify(riderWrites(), null, 2)
+    ).toEqual(['base44/shared/riderMirror.ts']);
+  });
+
+  it('every mirror write stamps id, name and phone together', () => {
+    const offenders = riderWrites().filter((w) => !(w.hasId && w.hasName && w.hasPhone));
     expect(
       offenders,
-      'Order write(s) stamped delivery_rider_id without the rider name/phone — ' +
-      'display surfaces and receipts read delivery_rider_name, so an id-only ' +
-      'assignment renders as "no rider". Stamp delivery_rider_name and ' +
-      'delivery_rider_phone from the same fetched rider (see ' +
-      'manageRiderDelivery assign_rider for the canonical shape):\n' +
-      JSON.stringify(offenders, null, 2)
+      'A rider mirror write split the three keys — an id-only assignment renders as ' +
+      '"no rider" on receipts and the orders panel:\n' + JSON.stringify(offenders, null, 2)
     ).toEqual([]);
   });
 
-  it('the fixed writer is not dead code: manageRiderDelivery still assigns riders', () => {
-    const src = fs.readFileSync(
-      path.join(REPO_ROOT, 'base44/functions/manageRiderDelivery/entry.ts'), 'utf8'
-    );
-    expect(
-      src,
-      'manageRiderDelivery no longer contains the full rider stamp — if the ' +
-      'assign_rider action was renamed or its Order.update replaced, keep the ' +
-      'id + name + phone invariant.'
-    ).toMatch(/delivery_rider_id:\s*rider\.id,\s*\n\s*delivery_rider_name:\s*rider\.name,\s*\n\s*delivery_rider_phone:\s*rider\.phone/);
+  it('the helper projects the name and phone from the roster, never from the caller', () => {
+    const src = fs.readFileSync(path.join(REPO_ROOT, 'base44/shared/riderMirror.ts'), 'utf8');
+    expect(src).toMatch(/delivery_rider_id:\s*dispatch\.rider_id/);
+    expect(src).toMatch(/delivery_rider_name:\s*rider\?\.name/);
+    expect(src).toMatch(/delivery_rider_phone:\s*rider\?\.phone/);
+    // A partner courier leaves the mirror empty.
+    expect(src).toMatch(/isInHouseDispatch\(dispatch\)/);
+  });
+});
+
+describe('rider mirror — the in-house lane only', () => {
+  const live = { partner: 'in_house', rider_id: 'r1', status: 'driver_assigned', created_date: '2026-01-01' };
+
+  it('never adopts a partner dispatch as the in-house assignment', () => {
+    expect(serverMirror.activeInHouseDispatch([{ partner: 'uber_direct', rider_id: 'x', status: 'dispatched' }])).toBeNull();
+    expect(serverMirror.activeInHouseDispatch([{ ...live, partner: 'uber_direct' }])).toBeNull();
+    expect(clientActive([{ partner: 'uber_direct', rider_id: 'x', status: 'dispatched' }])).toBeNull();
   });
 
-  it('rider slips fall back to the roster when the order lacks the stored name', () => {
+  it('ignores dead dispatches — a cancelled one is never revived', () => {
+    for (const status of ['cancelled', 'failed', 'delivered']) {
+      expect(serverMirror.activeInHouseDispatch([{ ...live, status }])).toBeNull();
+    }
+    expect(serverMirror.activeInHouseDispatch([live])).toEqual(live);
+  });
+
+  it('the dispatch query is scoped to the in-house lane and live statuses', () => {
+    expect(serverMirror.IN_HOUSE_DISPATCH_QUERY).toEqual({
+      partner: 'in_house',
+      status: { $in: serverMirror.IN_HOUSE_ACTIVE_STATUSES },
+    });
+    expect(serverMirror.IN_HOUSE_ACTIVE_STATUSES).not.toContain('cancelled');
+    expect(serverMirror.IN_HOUSE_ACTIVE_STATUSES).not.toContain('failed');
+    expect(serverMirror.IN_HOUSE_ACTIVE_STATUSES).not.toContain('delivered');
+  });
+});
+
+describe('rider mirror — the server helper and its browser mirror agree', () => {
+  it('exposes the same active-status list', () => {
+    expect(CLIENT_ACTIVE).toEqual(serverMirror.IN_HOUSE_ACTIVE_STATUSES);
+  });
+
+  it('picks the same dispatch for every shape', () => {
+    const cases = [
+      [],
+      [{ partner: 'in_house', rider_id: 'r1', status: 'driver_assigned' }],
+      [{ partner: 'uber_direct', status: 'dispatched' }],
+      [
+        { partner: 'in_house', rider_id: 'old', status: 'cancelled', created_date: '2026-01-01' },
+        { partner: 'in_house', rider_id: 'new', status: 'picked_up', created_date: '2026-02-01' },
+      ],
+    ];
+    for (const list of cases) {
+      expect(clientActive(list)?.rider_id ?? null).toBe(serverMirror.activeInHouseDispatch(list)?.rider_id ?? null);
+    }
+  });
+
+  it('shows the dispatch rider over the order mirror, and falls back for legacy rows', () => {
+    const order = { id: 'o1', delivery_rider_id: 'old', delivery_rider_name: 'Old', delivery_rider_phone: '111' };
+    const dispatch = { order_id: 'o1', partner: 'in_house', rider_id: 'new', rider_name: 'New', status: 'dispatched' };
+    const riders = [{ id: 'new', name: 'New', phone: '222' }];
+    expect(assignedRiderOf(order, [dispatch], riders)).toMatchObject({ id: 'new', name: 'New', phone: '222' });
+    // Backfill not reached this row yet: the mirror still answers.
+    expect(assignedRiderOf(order, [], riders)).toMatchObject({ id: 'old', name: 'Old', phone: '111' });
+    // Nobody assigned.
+    expect(assignedRiderOf({ id: 'o2' }, [], [])).toBeNull();
+  });
+});
+
+describe('rider mirror — receipts still fall back to the roster', () => {
+  it('rider slips resolve the name from the roster when the order lacks it', () => {
     for (const rel of ['src/lib/receiptLayout.js', 'base44/shared/receiptLayout.ts']) {
       const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
       expect(

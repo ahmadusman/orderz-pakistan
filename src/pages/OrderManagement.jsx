@@ -554,17 +554,16 @@ export default function OrderManagement() {
     window.open(whatsappUrl, '_blank');
   };
 
-  // The panel's rider assign/change — the screen's existing path: stamps the
-  // full rider identity, then WhatsApp hand-offs only after it persisted.
+  // The panel's rider assign/change — the SERVER assign path, the same one the
+  // rider gate and the till use. It owns the in-house dispatch (the source of
+  // truth) and the order's rider mirror, so the browser never writes rider
+  // fields itself. WhatsApp hand-offs only run after it persisted.
   const assignRiderToOrder = async (orderId, riderId) => {
     const order = allOrders.find((o) => o.id === orderId);
     const rider = riders.find((r) => r.id === riderId);
     if (!rider) return;
     try {
-      await updateOrderMutation.mutateAsync({
-        orderId,
-        data: { delivery_rider_id: riderId, delivery_rider_name: rider.name, delivery_rider_phone: rider.phone },
-      });
+      await boardAssignMutation.mutateAsync({ orderId, riderId });
       sendOrderToRider(order, rider);
       sendRiderDetailsToCustomer(order, rider);
       toast.success(`Order assigned to ${rider.name} - Notifications sent`);
@@ -672,6 +671,7 @@ export default function OrderManagement() {
           onOpenChange={(o) => !o && setSelectedOrder(null)}
           vendor={user}
           riders={riders}
+          dispatches={dispatches}
           onAssignRider={assignRiderToOrder}
           standalone
         />
@@ -887,6 +887,7 @@ export default function OrderManagement() {
         onOpenChange={setRosterOpen}
         riders={riders}
         orders={allOrders}
+        dispatches={dispatches}
         movements={cashMovements}
         currency={currency}
         vendorId={user.id}

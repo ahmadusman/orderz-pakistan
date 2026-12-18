@@ -1,6 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { riderFloat } from '../../shared/cashCompute.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { assignRiderToOrder } from '../../shared/riderAssign.ts';
+import { clearRiderMirror, releaseRiderIfIdle } from '../../shared/riderMirror.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -23,68 +25,24 @@ Deno.serve(async (req) => {
       const { order_id, rider_id } = body;
       if (!order_id || !rider_id) return Response.json({ error: 'order_id and rider_id required' }, { status: 400 });
 
-      // Verify the rider belongs to this vendor and is available
-      const riders = await base44.entities.DeliveryRider.filter({ id: rider_id, vendor_id: user.id });
-      if (riders.length === 0) return Response.json({ error: 'Rider not found' }, { status: 404 });
-      const rider = riders[0];
-      if (!rider.is_active) return Response.json({ error: 'Rider is not active' }, { status: 400 });
-      if (rider.current_status === 'on_delivery') return Response.json({ error: 'Rider is already on a delivery' }, { status: 400 });
-
-      // Fetch the order
       const orders = await base44.entities.Order.filter({ id: order_id, vendor_id: user.id });
       if (orders.length === 0) return Response.json({ error: 'Order not found' }, { status: 404 });
-      const order = orders[0];
-      if (!['confirmed', 'preparing', 'ready'].includes(order.status)) {
-        return Response.json({ error: `Order must be confirmed/preparing/ready to assign. Current: ${order.status}` }, { status: 400 });
-      }
 
-      // Create or update dispatch record
-      const existingDispatches = await base44.entities.DeliveryDispatch.filter({ order_id: order.id, vendor_id: user.id });
-      let dispatch;
-      const dispatchData = {
-        vendor_id: user.id,
-        rider_id: rider.id,
-        rider_name: rider.name,
-        order_id: order.id,
-        order_number: order.order_number,
-        partner: 'in_house',
-        status: 'driver_assigned',
-        pickup_address: order.customer_address || '',
-        dropoff_address: order.customer_address || '',
-        customer_name: order.customer_name || '',
-        customer_phone: order.customer_phone || '',
-        estimated_pickup_time: new Date(Date.now() + 15 * 60000).toISOString(),
-        estimated_delivery_time: new Date(Date.now() + 45 * 60000).toISOString(),
-      };
-      if (existingDispatches.length > 0) {
-        dispatch = await base44.entities.DeliveryDispatch.update(existingDispatches[0].id, dispatchData);
-      } else {
-        dispatch = await base44.entities.DeliveryDispatch.create(dispatchData);
-      }
-
-      // Update order: assign rider, set status to out_for_delivery.
-      // Rider identity is stamped in FULL (id + name + phone), matching what
-      // RiderGateDialog and Order Management's assign already write — display
-      // surfaces and receipts read delivery_rider_name, and
-      // tests/riderFieldConsistency.test.js fails any id-only write.
-      await setOrderStatus({
-        base44,
-        order,
-        toStatus: 'out_for_delivery',
-        patch: {
-          delivery_rider_id: rider.id,
-          delivery_rider_name: rider.name,
-          delivery_rider_phone: rider.phone,
-        },
-        actor: { id: user.id, name: user.full_name || user.vendor_store_name || 'Staff', type: 'vendor' },
-        reason: 'rider assigned',
-        force: true,
+      // ONE assign path (shared/riderAssign.ts): the in-house dispatch is the
+      // source of truth and the order's rider fields are its mirror
+      // (shared/riderMirror.ts). Validation, the previous rider's release on a
+      // reassign and the status move all live there, so the dashboard, the
+      // rider gate and the POS till cannot drift apart.
+      const assigned = await assignRiderToOrder({
+        client: base44,
+        vendorId: user.id,
+        order: orders[0],
+        riderId: rider_id,
+        actor: { id: user.id, name: user.full_name || user.vendor_store_name || 'Staff' },
       });
+      if (!assigned.ok) return Response.json({ error: assigned.error }, { status: assigned.status });
 
-      // Update rider status
-      await updateRiderCash(rider.id, { current_status: 'on_delivery' });
-
-      return Response.json({ success: true, dispatch });
+      return Response.json({ success: true, dispatch: assigned.dispatch });
     }
 
     // ============================================================
@@ -424,9 +382,14 @@ Deno.serve(async (req) => {
         notes: reason || 'Cancelled by vendor'
       });
 
-      // Reset rider status to available
+      // The assignment is over: release the rider (only when no other live
+      // dispatch still holds them) and empty the order's rider mirror — the
+      // dispatch is the source of truth and it is now cancelled.
       if (dispatch.rider_id) {
-        await updateRiderCash(dispatch.rider_id, { current_status: 'available' });
+        await releaseRiderIfIdle(base44, user.id, dispatch.rider_id);
+      }
+      if (dispatch.order_id) {
+        await clearRiderMirror(base44, dispatch.order_id);
       }
 
       // Reset order status

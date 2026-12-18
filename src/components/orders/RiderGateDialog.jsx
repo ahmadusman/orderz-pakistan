@@ -44,11 +44,9 @@ export default function RiderGateDialog({ gate, currency, onResolved, onClose })
     if (!rider) return;
     setBusy('assign');
     try {
-      await base44.entities.Order.update(order.id, {
-        delivery_rider_id: rider.id,
-        delivery_rider_name: rider.name,
-        delivery_rider_phone: rider.phone,
-      });
+      // The SERVER assign path owns the in-house dispatch (the source of truth)
+      // and the order's rider mirror — the browser never writes rider fields.
+      await invoke('manageRiderDelivery', { action: 'assign_rider', order_id: order.id, rider_id: rider.id });
       // A rider is now on record — the blocked transition passes the gate.
       await invoke('updateOrderStatus', { action: 'set_status', order_id: order.id, status: target });
       toast.success(`${rider.name} assigned — ${target === 'delivered' ? 'order marked delivered' : 'order is out for delivery'}`);

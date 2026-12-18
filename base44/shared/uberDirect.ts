@@ -6,6 +6,7 @@
 // signature verification. Never duplicated between the two functions.
 
 import { setOrderStatus } from './orderStatusWriter.ts';
+import { releaseInHouseDispatch } from './riderMirror.ts';
 
 export const UBER_AUTH_URL = 'https://auth.uber.com/oauth/v2/token';
 export const UBER_API_BASE = 'https://api.uber.com';
@@ -207,6 +208,14 @@ export async function applyDeliveryUpdate(base44: any, dispatch: any, delivery: 
         // Food is back with the vendor — put the order back on the ready list
         // and log the failure as an issue (drives existing alert surfaces).
         await setOrderStatus({ base44, order, toStatus: 'ready', patch: { has_issues: true }, actor: courier, reason: 'dispatch failed', force: true });
+        // A failed dispatch ends any rider assignment with it: the live
+        // in-house dispatch is cancelled, the rider released and the order's
+        // rider mirror emptied (DeliveryDispatch is the source of truth).
+        await releaseInHouseDispatch(base44, {
+          vendorId: order.vendor_id,
+          orderId: order.id,
+          reason: 'Delivery dispatch failed',
+        }).catch(() => {});
         await base44.entities.OrderIssue.create({
           vendor_id: order.vendor_id,
           order_id: order.id,

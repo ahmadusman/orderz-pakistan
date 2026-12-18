@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { moneyDue } from '@/lib/opsMoney';
 import { showCancel, showDeliveryColumn } from '@/lib/panelVisibility';
 import { isDeliveryFulfilment } from '@/lib/fulfilment';
+import { assignedRiderOf } from '@/lib/riderAssignment';
 import OrderColumn from '@/components/ops/panel/OrderColumn';
 import DeliveryColumn from '@/components/ops/panel/DeliveryColumn';
 import MoneyColumn from '@/components/ops/panel/MoneyColumn';
@@ -65,12 +66,11 @@ export default function OrderDetailPanel({
 
   const { total, refunded, paid, due } = moneyDue(order);
 
-  // Roster fallback: legacy assignments stamped only the id.
-  const rosterRider = !order?.delivery_rider_name && order?.delivery_rider_id
-    ? (riders || []).find((r) => r.id === order.delivery_rider_id)
-    : null;
-  const assignedName = order?.delivery_rider_name || rosterRider?.name;
-  const assignedPhone = order?.delivery_rider_phone || rosterRider?.phone;
+  // WHO HAS THE ORDER: the live in-house DISPATCH is the source of truth; the
+  // order's delivery_rider_* is a mirror of it (src/lib/riderAssignment.js).
+  const assigned = assignedRiderOf(order, myDispatches, riders);
+  const assignedName = assigned?.name || '';
+  const assignedPhone = assigned?.phone || '';
 
   return (
     <div className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-2 xl:grid-cols-3">

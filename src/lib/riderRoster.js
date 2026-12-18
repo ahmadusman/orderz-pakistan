@@ -1,4 +1,5 @@
 import { riderFloat } from '@/lib/cashCompute';
+import { assignedRiderOf } from '@/lib/riderAssignment';
 
 // Pure roster logic for the vendor-facing rider roster (Orders screen drawer)
 // and the rider-assignment dropdowns. tests/riderRoster.test.js pins the
@@ -14,12 +15,15 @@ export function activeRidersOf(riders) {
 // The roster drawer's view model — built from ALL riders, never filtered.
 // Inactive riders are never hidden: they carry a Reactivate action, and a
 // rider holding unsettled COD cash stays visible until the float is settled.
-export function rosterViewModel(riders, orders, movements) {
+export function rosterViewModel(riders, orders, movements, dispatches = []) {
   const cards = (riders || []).map((rider) => {
     const isInactive = rider.is_active === false;
     const float = riderFloat(rider.id, orders, movements);
+    // Who has an order comes from the live in-house DISPATCH; the order's
+    // rider field is only its mirror (assignedRiderOf falls back to it for
+    // rows the backfill has not reached).
     const activeDeliveries = (orders || []).filter(
-      (o) => o.delivery_rider_id === rider.id && o.status === 'out_for_delivery'
+      (o) => o.status === 'out_for_delivery' && assignedRiderOf(o, dispatches)?.id === rider.id
     ).length;
     return {
       rider,

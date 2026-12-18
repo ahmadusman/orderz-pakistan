@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { orderFulfilment } from '@/lib/fulfilment';
+import { assignedRiderOf } from '@/lib/riderAssignment';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -30,7 +31,7 @@ const STATUS_LABELS = {
   ready: 'Ready', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled',
 };
 
-export default function OrderActionsDialog({ order, open, onOpenChange, vendor, riders = [], onAssignRider, onRiderCreated, standalone = false }) {
+export default function OrderActionsDialog({ order, open, onOpenChange, vendor, riders = [], dispatches = [], onAssignRider, onRiderCreated, standalone = false }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState('actions');
 
@@ -130,7 +131,7 @@ export default function OrderActionsDialog({ order, open, onOpenChange, vendor, 
 
           <TabsContent value="actions" className="space-y-4 mt-4">
             {(orderFulfilment(order) === 'delivery' || order.status === 'out_for_delivery') && onAssignRider && !standalone && (
-              <RiderSection order={order} riders={riders} onAssignRider={onAssignRider} vendorId={vendor?.id} onRiderCreated={onRiderCreated} />
+              <RiderSection order={order} riders={riders} dispatches={dispatches} onAssignRider={onAssignRider} vendorId={vendor?.id} onRiderCreated={onRiderCreated} />
             )}
             {order.status !== 'cancelled' && (
               <CancelSection order={order} onAction={(p) => mutation.mutate(p)} pending={mutation.isPending} />
@@ -196,17 +197,15 @@ function CancelSection({ order, onAction, pending }) {
 }
 
 // ── Delivery rider ───────────────────────────────────────────────────────────
-function RiderSection({ order, riders, onAssignRider, vendorId, onRiderCreated }) {
+function RiderSection({ order, riders, dispatches = [], onAssignRider, vendorId, onRiderCreated }) {
   const [riderId, setRiderId] = useState('');
   const [showAddRider, setShowAddRider] = useState(false);
-  // Roster fallback: legacy assignments stamped only delivery_rider_id, so
-  // resolve name/phone from the roster when the order doesn't carry them —
-  // the same join Delivery Management already does.
-  const rosterRider = !order.delivery_rider_name && order.delivery_rider_id
-    ? (riders || []).find(r => r.id === order.delivery_rider_id)
-    : null;
-  const assignedName = order.delivery_rider_name || (rosterRider && rosterRider.name);
-  const assignedPhone = order.delivery_rider_phone || (rosterRider && rosterRider.phone);
+  // WHO HAS THE ORDER: the live in-house dispatch is the source of truth, the
+  // order's rider fields are its mirror, the roster fills the phone
+  // (src/lib/riderAssignment.js — the same join Delivery Management uses).
+  const assigned = assignedRiderOf(order, dispatches, riders);
+  const assignedName = assigned?.name;
+  const assignedPhone = assigned?.phone;
   return (
     <div className="border border-teal-200 rounded-xl p-4 bg-teal-50/30">
       <h4 className="font-semibold flex items-center gap-2 text-teal-700"><Truck className="w-4 h-4" />Delivery rider</h4>
