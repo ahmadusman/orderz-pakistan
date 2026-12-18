@@ -6,7 +6,7 @@ import { claimPosRedemption } from '../../shared/posLoyalty.ts';
 import { taxAmountFor } from '../../shared/taxCalc.ts';
 import { generateToken } from '../../shared/orderToken.ts';
 import { clearNeedsBillOnPayment } from '../../shared/clearNeedsBillOnPayment.ts';
-import { occupyTableForOrder, releaseTableWhenOrderDone, isOrderDoneStatus, LIVE_ORDER_STATUSES } from '../../shared/tableOccupancy.ts';
+import { occupyTableForOrder, LIVE_ORDER_STATUSES } from '../../shared/tableOccupancy.ts';
 import { creditOrderPoints } from '../../shared/loyaltyEngine.ts';
 import { validateGiftCardForSale, redeemGiftCardForSale } from '../../shared/posGiftCard.ts';
 import {
@@ -25,6 +25,7 @@ import { CUSTOMER_DISPLAY_ACTIONS, handleCustomerDisplayAction } from './custome
 import { handleVoidCheckLine } from './voidCheckLine.ts';
 import { recordOverrideTrail } from './overrideTrail.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { ORDERS_CONSOLE_ACTIONS, handleOrdersConsoleAction } from './ordersConsole.ts';
 import {
   resolveGuestContext,
   findOpenCheck,
@@ -566,6 +567,13 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Orders console (POS slide-over) — logic in ./ordersConsole.ts.
+    if (ORDERS_CONSOLE_ACTIONS.has(action)) {
+      return await handleOrdersConsoleAction({
+        base44, action, body, findTerminal, assertPOSEntitled,
+      });
+    }
+
     if (action === 'get_online_orders') {
       const { terminal_token } = body;
       if (!terminal_token)
@@ -868,12 +876,20 @@ Deno.serve(async (req) => {
       const failedGate = failedPaymentWorkGate(order, status);
       if (failedGate) return Response.json({ error: failedGate.error }, { status: 409 });
 
-      await base44.asServiceRole.entities.Order.update(order_id, { status });
-      // Completing a dine-in order frees its table (done → available), unless
-      // another party is still on it.
-      if (isOrderDoneStatus(status) && order.table_id) {
-        await releaseTableWhenOrderDone(base44, terminal.vendor_id, order.table_id, order.id);
-      }
+      // The single writer — validation, the transition hooks (table release,
+      // loyalty clawback on cancel, Uber dispatch on ready) and the audit trail
+      // are the same here as on the dashboard. The till is just another channel.
+      await setOrderStatus({
+        base44: base44.asServiceRole,
+        order,
+        toStatus: status,
+        actor: {
+          id: terminal.id,
+          name: terminal.terminal_name || 'POS Terminal',
+          type: 'pos',
+        },
+        sideEffects: true,
+      });
       return Response.json({ success: true });
     }
 

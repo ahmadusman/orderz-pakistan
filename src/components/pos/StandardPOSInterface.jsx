@@ -30,7 +30,7 @@ import {
 import POSTableSelector from './POSTableSelector';
 import POSEntryScreen from './POSEntryScreen';
 import POSSoundChip from '@/components/alerts/POSSoundChip';
-import POSOnlineOrders from './POSOnlineOrders';
+import POSOrdersConsole from './POSOrdersConsole';
 import PaymentDialog from './PaymentDialog';
 import PrinterSettings from './PrinterSettings';
 import BrowserPrintBridge from '@/components/print/BrowserPrintBridge';
@@ -111,8 +111,13 @@ export default function StandardPOSInterface({
   // server resolves the single wallet from it (no login exists at the till).
   const [customerPhone, setCustomerPhone] = useState('');
 
-  const [onlineOrders, setOnlineOrders] = useState([]);
-  const [showOnlineOrders, setShowOnlineOrders] = useState(false);
+  // Orders console: the live queue, its new-order count (the shell badge) and
+  // whether the slide-over is open. All three live in this persistent shell, so
+  // opening the console from any state never touches the transaction below it.
+  const [consoleOrders, setConsoleOrders] = useState([]);
+  const [consoleNewCount, setConsoleNewCount] = useState(0);
+  const [consoleLoading, setConsoleLoading] = useState(false);
+  const [showOrdersConsole, setShowOrdersConsole] = useState(false);
   // Open table checks (waiter + guest-QR) — settled in place from the till.
   const [showOpenChecks, setShowOpenChecks] = useState(false);
   // Table whose check the cashier jumped to (tapped from the floor plan) —
@@ -218,9 +223,9 @@ export default function StandardPOSInterface({
   useEffect(() => {
     loadData();
     loadTables();
-    loadOnlineOrders();
+    loadConsoleOrders();
     loadPrinterStatus();
-    const interval = setInterval(loadOnlineOrders, 15000);
+    const interval = setInterval(loadConsoleOrders, 15000);
     const printerInterval = setInterval(loadPrinterStatus, 30000);
     // Menu refresh while online: a till with a week-old menu prices wrongly.
     const menuInterval = setInterval(loadData, 300000);
@@ -294,15 +299,23 @@ export default function StandardPOSInterface({
     }
   };
 
-  const loadOnlineOrders = async () => {
+  // The live queue for the orders console, and the badge's new-order count.
+  // One poll feeds both, so the badge never disagrees with the panel.
+  const loadConsoleOrders = async () => {
+    setConsoleLoading(true);
     try {
       const res = await base44.functions.invoke('managePOSTerminal', {
-        action: 'get_online_orders',
+        action: 'get_orders_console',
         terminal_token: terminalToken,
       });
-      if (res.data.success) setOnlineOrders(res.data.orders);
+      if (res.data.success) {
+        setConsoleOrders(res.data.orders || []);
+        setConsoleNewCount(res.data.new_count || 0);
+      }
     } catch {
-      // ignore
+      // Transient — the next tick retries and the list keeps its last state.
+    } finally {
+      setConsoleLoading(false);
     }
   };
 
@@ -999,7 +1012,6 @@ export default function StandardPOSInterface({
       badge: checksSummary.count,
       badgeTone: checksSummary.needsBill > 0 ? 'amber' : 'red',
     },
-    { icon: ShoppingBag, label: 'Orders', onClick: () => { loadOnlineOrders(); setShowOnlineOrders(true); }, badge: onlineOrders.length },
     { icon: Inbox, label: 'Queue', onClick: () => setShowQueueDialog(true), badge: offline.needsAttention.length || offline.pendingCount },
   ];
 
@@ -1048,6 +1060,20 @@ export default function StandardPOSInterface({
           onDineIn={startDineIn}
           onTakeOut={startTakeOut}
         />
+        {/* The same shell trigger on the mode chooser: the queue is reachable
+            before a sale starts, not only mid-transaction. */}
+        <button
+          onClick={() => { loadConsoleOrders(); setShowOrdersConsole(true); }}
+          className="fixed top-4 right-4 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1e2735] text-white text-xs font-bold shadow-lg border border-white/10 hover:border-blue-500"
+        >
+          <ShoppingBag className="w-4 h-4" />
+          Orders
+          {consoleNewCount > 0 && (
+            <span className="bg-red-500 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">
+              {consoleNewCount}
+            </span>
+          )}
+        </button>
         {entryStage === 'tables' && (
           <POSTableSelector
             tables={tables}
@@ -1100,6 +1126,18 @@ export default function StandardPOSInterface({
           onPrint={handlePrintReceipt}
           onClose={() => { setLastOrder(null); setReceiptQueue(null); }}
         />
+
+        {/* The console itself, mounted in the chooser branch too — same panel,
+            same state, so it behaves identically in every POS state. */}
+        <POSOrdersConsole
+          open={showOrdersConsole}
+          onOpenChange={setShowOrdersConsole}
+          terminalToken={terminalToken}
+          currency={currency}
+          orders={consoleOrders}
+          loading={consoleLoading}
+          onRefresh={loadConsoleOrders}
+        />
       </>
     );
   }
@@ -1150,6 +1188,23 @@ export default function StandardPOSInterface({
               />
             </div>
           </div>
+
+          {/* Orders console trigger — the persistent shell's entry point, so the
+              cashier reaches the live queue from anywhere without leaving the
+              sale. Badge counts orders nobody has confirmed yet. */}
+          <button
+            onClick={() => { loadConsoleOrders(); setShowOrdersConsole(true); }}
+            title="Live orders"
+            className="relative flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1e2735] border border-white/10 hover:border-blue-500 text-gray-300 hover:text-white shrink-0 transition"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span className="text-[11px] font-semibold hidden lg:inline">Orders</span>
+            {consoleNewCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                {consoleNewCount}
+              </span>
+            )}
+          </button>
 
           {/* Status Indicators — real state only. The printer pill reflects
               the heartbeat-maintained Printer.status. No decorative "ready"
@@ -1854,14 +1909,15 @@ export default function StandardPOSInterface({
           onClose={() => setShowTableSelector(false)}
         />
       )}
-      {showOnlineOrders && (
-        <POSOnlineOrders
-          terminalToken={terminalToken}
-          orders={onlineOrders}
-          onRefresh={loadOnlineOrders}
-          onClose={() => setShowOnlineOrders(false)}
-        />
-      )}
+      <POSOrdersConsole
+        open={showOrdersConsole}
+        onOpenChange={setShowOrdersConsole}
+        terminalToken={terminalToken}
+        currency={currency}
+        orders={consoleOrders}
+        loading={consoleLoading}
+        onRefresh={loadConsoleOrders}
+      />
       {showOpenChecks && (
         <POSOpenChecks
           terminalToken={terminalToken}
