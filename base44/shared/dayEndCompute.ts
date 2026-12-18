@@ -11,6 +11,7 @@ import { computeRevenue, orderNetContribution, tipKeptOf } from "./revenue.ts";
 import { riderFloats, cashNet, isPhysicalCash, isCashSaleSplit, paymentMethodKind } from "./cashCompute.ts";
 import { commissionSavedFor } from "./orderSources.ts";
 import { sumOverrideValue } from "./overrideAudit.ts";
+import { orderFulfilment } from "./fulfilment.ts";
 
 type AnyBase44 = any;
 
@@ -140,8 +141,11 @@ export async function computeDayEnd(base44: AnyBase44, input: ComputeInput) {
 
   // ── Orders by fulfilment type ──
   const fulfilment = { delivery: 0, pickup: 0, dine_in: 0 };
+  // Bucketed from the CANONICAL order_type (never the derived mirror), so a
+  // counter or kiosk sale is a pickup and a seated table sale is dine-in —
+  // the same split the dashboard's order-type band shows.
   for (const o of orders) {
-    const f = (o.delivery_type || o.order_type || "pickup") as string;
+    const f = orderFulfilment(o);
     if (f === "delivery") fulfilment.delivery += 1;
     else if (f === "dine_in") fulfilment.dine_in += 1;
     else fulfilment.pickup += 1;

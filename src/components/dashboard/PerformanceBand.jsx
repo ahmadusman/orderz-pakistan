@@ -13,6 +13,7 @@ import CommissionSavingsCard from './CommissionSavingsCard';
 import ReviewAnalyticsCard from '@/components/reviews/ReviewAnalyticsCard';
 import ReportDownloads from './ReportDownloads';
 import { comparisonWindows } from '@/lib/metricComparison';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { parseRollover } from '@/lib/businessDay';
 import { orderNetContribution } from '@/lib/revenue';
 
@@ -73,15 +74,22 @@ export default function PerformanceBand({
     }
 
     // Order types — every channel stays listed; zero-value ones render muted.
-    // Dine-in is evaluated first: a till sale rung up for a seated table
-    // (order_type 'counter' WITH a table_id) is a dine-in sale. Only tab-less
-    // counter sales land in Walk-in — the name POS gives these customers
-    // everywhere else in the product.
+    // Every order lands in exactly ONE bucket, decided from the canonical
+    // order_type. Dine-in is evaluated first: a till sale rung up for a seated
+    // table (order_type 'counter' WITH a table_id) is a dine-in sale. Only
+    // tab-less counter/kiosk sales land in Walk-in — the name POS gives these
+    // customers everywhere else in the product. (Pickup used to count by the
+    // derived mirror, so it overlapped Dine-in and Walk-in.)
+    const typeBucket = (o) => {
+      if (o.table_id || o.order_type === 'dine_in') return 'dine_in';
+      if (o.order_type === 'counter' || o.order_type === 'kiosk') return 'walk_in';
+      return orderFulfilment(o);
+    };
     const ordersByType = [
-      { name: 'Pickup', value: periodOrders.filter(o => o.delivery_type === 'pickup').length },
-      { name: 'Delivery', value: periodOrders.filter(o => o.delivery_type === 'delivery').length },
-      { name: 'Dine-in', value: periodOrders.filter(o => o.order_type === 'dine_in' || o.table_id).length },
-      { name: 'Walk-in', value: periodOrders.filter(o => o.order_type === 'counter' && !o.table_id).length },
+      { name: 'Pickup', value: periodOrders.filter(o => typeBucket(o) === 'pickup').length },
+      { name: 'Delivery', value: periodOrders.filter(o => typeBucket(o) === 'delivery').length },
+      { name: 'Dine-in', value: periodOrders.filter(o => typeBucket(o) === 'dine_in').length },
+      { name: 'Walk-in', value: periodOrders.filter(o => typeBucket(o) === 'walk_in').length },
     ];
 
     // Popular items with rank movement vs the same prior period.

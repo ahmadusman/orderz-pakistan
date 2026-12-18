@@ -1,5 +1,6 @@
 import { releaseTableWhenOrderDone, isOrderDoneStatus } from './tableOccupancy.ts';
 import { clawbackOrderPoints } from './loyaltyClawback.ts';
+import { isDeliveryFulfilment } from './fulfilment.ts';
 
 // THE ONE writer of Order.status.
 //
@@ -120,7 +121,7 @@ export async function setOrderStatus({
     // Auto-dispatch to Uber when an order is marked READY.
     if (to === 'ready') {
       try {
-        const isDelivery = order.delivery_type === 'delivery' || order.order_type === 'delivery';
+        const isDelivery = isDeliveryFulfilment(order);
         if (isDelivery && order.payment_status === 'paid') {
           const cfgs = await base44.entities.DeliveryPartnerConfig
             .filter({ vendor_id: order.vendor_id, partner: 'uber_direct' }).catch(() => []);

@@ -4,6 +4,7 @@ import {
   primaryAction, canCancel, orderSourceMeta,
   elapsedMinutes, elapsedLabel, elapsedTone, isNewArrival,
 } from './boardConfig';
+import { orderFulfilment } from '@/lib/fulfilment';
 
 // One compact card per order. A single primary action advances the status;
 // everything else (refund, rider, print, cancel-with-reason) lives in the

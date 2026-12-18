@@ -25,6 +25,7 @@ import { CUSTOMER_DISPLAY_ACTIONS, handleCustomerDisplayAction } from './custome
 import { handleVoidCheckLine } from './voidCheckLine.ts';
 import { recordOverrideTrail } from './overrideTrail.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { fulfilmentOf } from '../../shared/fulfilment.ts';
 import { ORDERS_CONSOLE_ACTIONS, handleOrdersConsoleAction } from './ordersConsole.ts';
 import {
   resolveGuestContext,
@@ -2184,7 +2185,7 @@ Deno.serve(async (req) => {
         // accountable human stays unset for guest-opened checks.
         source: isGuest ? 'qr_table' : 'table_ordering',
         order_type: 'dine_in',
-        delivery_type: 'dine_in',
+        delivery_type: fulfilmentOf('dine_in'),
         table_id,
         table_number: table.table_number,
         staff_id: staff ? staff.id : null,

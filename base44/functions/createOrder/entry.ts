@@ -38,6 +38,7 @@ import { loadTipSettings } from '../../shared/tipSettings.ts';
 import { groupScopeId } from '../../shared/restaurantGroup.ts';
 import { isWithinDeliveryZone } from '../../shared/orderPricing.ts';
 import { resolveVendorTaxRate } from '../../shared/taxAuthority.ts';
+import { fulfilmentOf } from '../../shared/fulfilment.ts';
 
 // ── DELIVERY AREA ────────────────────────────────────────────────────────────
 // An address outside every delivery zone can never receive delivery. Pickup and
@@ -608,7 +609,9 @@ export default async function(req: Request) {
       tip_type: tipType,
       tip_refunded: 0,
       order_type: orderType,
-      delivery_type: delivery_type || orderType,
+      // MIRROR ONLY — derived from the canonical order_type, never the
+      // client-supplied delivery_type (see shared/fulfilment.ts).
+      delivery_type: fulfilmentOf(orderType),
       scheduled_for: scheduled || null,
       pickup_time: pickup_time || null,
       is_scheduled: !!scheduled,

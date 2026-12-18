@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { computeRevenue, orderNetContribution } from '@/lib/revenue';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -206,11 +207,12 @@ export default function Analytics() {
       }
     }
 
-    // Order type breakdown
+    // Order type breakdown — from the canonical order_type, so counter and
+    // kiosk sales count as pickup instead of falling out of every bucket.
     const orderTypes = {
-      delivery: orders.filter(o => o.delivery_type === 'delivery').length,
-      pickup: orders.filter(o => o.delivery_type === 'pickup').length,
-      dine_in: orders.filter(o => o.delivery_type === 'dine_in').length
+      delivery: orders.filter(o => orderFulfilment(o) === 'delivery').length,
+      pickup: orders.filter(o => orderFulfilment(o) === 'pickup').length,
+      dine_in: orders.filter(o => orderFulfilment(o) === 'dine_in').length
     };
 
     // Payment method breakdown

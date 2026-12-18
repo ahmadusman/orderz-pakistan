@@ -31,6 +31,7 @@ import WhatsAppCenterDialog from '@/components/ops/WhatsAppCenterDialog';
 import {
   scopeOrders, opsStatusCounts, statusTabMatches, loadOpsView, saveOpsView,
 } from '@/lib/opsFilters';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { refundFromPanel, recordCodCollected } from '@/lib/opsMoney';
 import { riderGate as checkRiderGate } from '@/lib/orderStatusGate';
 import { aimAutoOpen, abandonAutoOpen } from '@/lib/whatsappAutoOpen';
@@ -255,7 +256,9 @@ export default function OrderManagement() {
   }, [scopedOrders, statusTab, sortBy, sortDesc]);
 
   // Standalone arrays (unchanged behaviour for the wrapped app).
-  const typeMatch = (o) => orderTypeFilter === 'all' || o.delivery_type === orderTypeFilter;
+  // Type filter reads the CANONICAL fulfilment: 'pickup' covers counter and
+  // kiosk sales (all collected in person), never the derived mirror.
+  const typeMatch = (o) => orderTypeFilter === 'all' || orderFulfilment(o) === orderTypeFilter;
   const recentDelivered = allOrders
     .filter((o) => o.status === 'delivered')
     .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))

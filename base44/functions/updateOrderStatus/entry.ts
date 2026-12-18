@@ -6,6 +6,7 @@ import { customerCancelFailedGate } from '../../shared/customerCancelGate.ts';
 import { switchPaymentMethodGate } from '../../shared/switchPaymentGate.ts';
 import { manualVerificationWorkGate } from '../../shared/manualPayments.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { fulfilmentOf, isDeliveryFulfilment } from '../../shared/fulfilment.ts';
 
 // The ONE gated entry for order status changes. Every writer that can move an
 // order to a gated status (out_for_delivery / delivered) routes through
@@ -246,13 +247,14 @@ async function switchToPickup(base44: any, user: any, body: any) {
   if (!order_id) return Response.json({ error: 'order_id is required' }, { status: 400 });
   const order = await fetchOrder(base44, user, order_id);
   if (!order) return Response.json({ error: 'Order not found' }, { status: 404 });
-  if ((order.delivery_type || order.order_type) !== 'delivery') {
+  if (!isDeliveryFulfilment(order)) {
     return Response.json({ error: 'Order is not a delivery order' }, { status: 400 });
   }
 
   const fee = Number(order.delivery_fee) || 0;
   const paid = order.payment_status === 'paid';
-  const patch: any = { delivery_type: 'pickup', order_type: 'pickup' };
+  // order_type is canonical; the mirror follows it.
+  const patch: any = { order_type: 'pickup', delivery_type: fulfilmentOf('pickup') };
   if (fee > 0) {
     patch.delivery_fee = 0;
     if (!paid) {

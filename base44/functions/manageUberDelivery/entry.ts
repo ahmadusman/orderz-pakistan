@@ -4,6 +4,7 @@ import {
   requestUberQuote, applyDeliveryUpdate,
 } from '../../shared/uberDirect.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { fulfilmentOf } from '../../shared/fulfilment.ts';
 
 // Uber Direct delivery-as-a-service — the vendor-facing control surface.
 //
@@ -371,7 +372,7 @@ async function doResolveFailure(base44: any, user: any, body: any) {
       base44,
       order,
       toStatus: order.status === 'cancelled' ? null : 'ready',
-      patch: { order_type: 'pickup', delivery_type: 'pickup' },
+      patch: { order_type: 'pickup', delivery_type: fulfilmentOf('pickup') },
       actor: { name: 'uber direct', type: 'partner' },
       reason: 'dispatch failed — switched to pickup',
       force: true,

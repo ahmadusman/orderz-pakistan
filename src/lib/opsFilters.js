@@ -9,6 +9,8 @@
 // its own tab, where the vendor can inspect (and cancel) it. Cash / COD
 // orders are unpaid but REAL and always visible.
 
+import { orderFulfilment } from './fulfilment';
+
 export const OPS_STATUS_TABS = [
   { value: 'today', label: 'Today' },
   { value: 'new', label: 'New', statuses: ['scheduled', 'pending', 'confirmed'] },
@@ -33,10 +35,14 @@ export const OPS_CHANNELS = [
 
 // Coarse fulfilment channel of an order. Counter and kiosk sales are
 // labelled "Walk-in" everywhere (the reporting convention).
+//
+// Read from the CANONICAL order_type: the derived mirror never carried
+// 'counter'/'kiosk', so reading it first filed every walk-in sale as a pickup.
 export function channelOf(order) {
-  const t = order?.delivery_type || order?.order_type;
-  if (t === 'counter' || t === 'kiosk') return 'walk_in';
-  return t || 'unknown';
+  const canonical = order?.order_type || order?.delivery_type;
+  if (!canonical) return 'unknown';
+  if (canonical === 'counter' || canonical === 'kiosk') return 'walk_in';
+  return orderFulfilment(order);
 }
 
 export function channelMatches(order, channel) {

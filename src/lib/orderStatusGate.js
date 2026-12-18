@@ -4,10 +4,12 @@
 // delivered) with a backstop in manageRiderDelivery's complete-delivery path.
 // Mirrored at base44/shared/orderStatusGate.ts for tests — keep the two in sync.
 
+import { isDeliveryFulfilment } from './fulfilment';
+
 export const GATED_STATUSES = ['out_for_delivery', 'delivered'];
 
 export function isDeliveryOrder(order) {
-  return (order?.delivery_type || order?.order_type) === 'delivery';
+  return isDeliveryFulfilment(order);
 }
 
 export function isAggregatorOrder(order) {

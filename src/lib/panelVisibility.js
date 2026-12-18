@@ -5,8 +5,9 @@
 // truth the panel renders from, and tests/orderPanelVisibility.test.js
 // asserts the behaviour against real rendered output.
 
-export const isDeliveryOrder = (order) =>
-  (order?.delivery_type || order?.order_type) === 'delivery';
+import { isDeliveryFulfilment } from './fulfilment';
+
+export const isDeliveryOrder = (order) => isDeliveryFulfilment(order);
 
 export const isAggregatorOrder = (order) => order?.source === 'aggregator';
 

@@ -6,6 +6,7 @@ import {
   Globe, Smartphone, MessageCircle, QrCode, MonitorSmartphone,
   Receipt, Phone, Users,
 } from 'lucide-react';
+import { isDeliveryFulfilment } from '@/lib/fulfilment';
 
 export const BOARD_COLUMNS = [
   {
@@ -78,7 +79,7 @@ export function primaryAction(order) {
     case 'confirmed': return { label: 'Start Preparing', next: 'preparing' };
     case 'preparing': return { label: 'Mark Ready', next: 'ready' };
     case 'ready':
-      return order.delivery_type === 'delivery'
+      return isDeliveryFulfilment(order)
         ? { label: 'Out for Delivery', next: 'out_for_delivery' }
         : { label: 'Mark Collected', next: 'delivered' };
     case 'out_for_delivery': return { label: 'Mark Delivered', next: 'delivered' };
@@ -107,7 +108,7 @@ export function dropTargetStatus(order, columnId) {
     case 'new': return 'pending';
     case 'preparing': return 'preparing';
     case 'ready': return 'ready';
-    case 'out': return order.delivery_type === 'delivery' ? 'out_for_delivery' : 'delivered';
+    case 'out': return isDeliveryFulfilment(order) ? 'out_for_delivery' : 'delivered';
     default: return null;
   }
 }
