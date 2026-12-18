@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 // The status copy lives in ONE place: base44/shared/statusMessages.ts. This
 // function sends it as a push notification; the WhatsApp status-update
 // prompt derives its default templates from the same copy.
-import { STATUS_MESSAGES } from '../../shared/statusMessages.ts';
+import { resolveStatusMessage } from '../../shared/statusMessages.ts';
 
 // Helper: get FCM OAuth access token from service account
 async function getFCMAccessToken(serviceAccount) {
@@ -74,16 +74,26 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: 'no customer_fcm_token on order' });
     }
 
-    // Respect vendor's order status notification preference
+    // Respect vendor's order status notification preference, and load the same
+    // WhatsAppStatusConfig the WhatsApp channel uses so the vendor's own
+    // wording (Urdu / Roman Urdu) reaches the push too.
+    let vendorProfile = null;
+    let waConfig = null;
     if (order.vendor_id) {
-      const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: order.vendor_id });
-      const vendorProfile = profiles?.[0];
+      const [profiles, configs] = await Promise.all([
+        base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: order.vendor_id }),
+        base44.asServiceRole.entities.WhatsAppStatusConfig.filter({ vendor_id: order.vendor_id }),
+      ]);
+      vendorProfile = profiles?.[0] || null;
+      waConfig = configs?.[0] || null;
       if (vendorProfile && vendorProfile.order_status_notifications_enabled === false) {
         return Response.json({ skipped: true, reason: 'vendor disabled order status notifications' });
       }
     }
 
-    const notification = STATUS_MESSAGES[newStatus];
+    const notification = resolveStatusMessage({
+      order, vendor: vendorProfile, config: waConfig, status: newStatus,
+    });
     if (!notification) {
       return Response.json({ skipped: true, reason: `no notification template for status: ${newStatus}` });
     }

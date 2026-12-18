@@ -51,6 +51,64 @@ export function dropUnfilledLines(text) {
     .trim();
 }
 
+// True when a stored per-status template says exactly what the shared default
+// already says (or says nothing). Such a value is NOT an override: the settings
+// panel refuses to persist it and the migration clears it, so a vendor's
+// record never freezes today's default copy as their own.
+export function isDefaultTemplate(status, value) {
+  const stored = String(value ?? '').trim();
+  if (!stored) return true;
+  const dflt = defaultWhatsAppTemplate(status);
+  return !!dflt && stored === dflt.trim();
+}
+
+// Placeholder values shared by every channel (WhatsApp click-to-chat, push,
+// settings preview) so the same order always reads the same.
+export function statusMessageVars({ order, vendor, trackingUrl }) {
+  const currency = vendor?.vendor_currency || 'PKR';
+  const vars = {
+    customer_name: order?.customer_name || 'there',
+    order_number: order?.order_number || '',
+    restaurant_name: vendor?.vendor_store_name || 'your favourite restaurant',
+    total: `${currency} ${Number(order?.total_amount || 0).toFixed(2)}`,
+  };
+  if (trackingUrl) vars.tracking_url = trackingUrl;
+  return vars;
+}
+
+// THE resolver. One status message for every channel — push, WhatsApp
+// click-to-chat and the settings preview all read this, so the copy exists in
+// exactly one place.
+//   text  — the vendor's per-status template when non-empty, else the shared
+//           default, placeholders filled, unfilled lines dropped.
+//   title — the short status headline.
+//   body  — text minus the headline line.
+export function resolveStatusMessage({ order, vendor, config, status, trackingUrl }) {
+  const message = STATUS_MESSAGES[status];
+  if (!message) return null;
+  const override = String(config?.templates?.[status] || '').trim();
+  const template = override || defaultWhatsAppTemplate(status) || '';
+  const text = dropUnfilledLines(fillTemplate(template, statusMessageVars({ order, vendor, trackingUrl })));
+  const title = message.title;
+  const body = text
+    .split('\n')
+    .filter((line) => line.trim() !== title.trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { title, body: body || text, text };
+}
+
+// ── Master WhatsApp toggle default ────────────────────────────────────────
+// Until a vendor has a WhatsAppStatusConfig record, the Orders screen shows
+// ON for accounts created after the feature launched and OFF for older ones.
+// One definition, used by the screen, the settings save and the backfill.
+export const WA_MASTER_LAUNCH = new Date('2026-09-27T00:00:00Z');
+
+export function defaultMasterEnabled(createdDate) {
+  return !!(createdDate && new Date(createdDate) > WA_MASTER_LAUNCH);
+}
+
 // ── Phone normalisation ───────────────────────────────────────────────────
 // wa.me needs international digits. The vendor's country (derived from their
 // currency) tells us how to read local formats; numbers that still can't be

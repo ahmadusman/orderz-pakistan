@@ -4,6 +4,7 @@ import path from 'path';
 import {
   STATUS_MESSAGES, WHATSAPP_STATUSES, defaultWhatsAppTemplate, fillTemplate,
   dropUnfilledLines, normalizePhone, countryForCurrency, whatsappStatusPrompt,
+  resolveStatusMessage, isDefaultTemplate, defaultMasterEnabled,
 } from '../base44/shared/statusMessages';
 // The frontend mirror (src/lib) must expose the SAME copy — one source of
 // customer message text, enforced, not two that drift.
@@ -48,10 +49,14 @@ describe('whatsapp status templates', () => {
     for (const s of WHATSAPP_STATUSES) {
       expect(defaultWhatsAppTemplate(s)).toContain(STATUS_MESSAGES[s].body);
     }
-    // The FCM function imports the shared copy instead of redefining it.
-    const fcm = read('base44/functions/sendOrderStatusUpdate/entry.ts');
-    expect(fcm).toMatch(/shared\/statusMessages\.ts/);
-    expect(fcm).not.toContain('will be prepared soon.');
+    // BOTH notification functions import the shared copy instead of
+    // redefining it — the copy lives in one place only.
+    for (const fn of ['sendOrderStatusUpdate', 'sendCustomerStatusNotification']) {
+      const src = read(`base44/functions/${fn}/entry.ts`);
+      expect(src).toMatch(/shared\/statusMessages\.ts/);
+      expect(src).not.toContain('will be prepared soon.');
+      expect(src).toMatch(/resolveStatusMessage/);
+    }
   });
 
   it('frontend mirror stays in sync with the shared module', () => {
@@ -64,6 +69,61 @@ describe('whatsapp status templates', () => {
       .toBe(normalizePhone('0300 1234567', 'PK'));
     expect(mirror.whatsappStatusPrompt({ status: 'confirmed', customer_phone: '0300 1234567' }, {}).offer)
       .toBe(true);
+  });
+
+  // ── The one resolver every channel reads ─────────────────────────────────
+  describe('resolveStatusMessage', () => {
+    const order = { customer_name: 'Ayesha', order_number: '1042', total_amount: 1250 };
+    const vendor = { vendor_store_name: 'Karahi House', vendor_currency: 'PKR' };
+
+    it('returns the shared default as text/title/body when the vendor has no override', () => {
+      const r = resolveStatusMessage({ order, vendor, config: {}, status: 'confirmed' });
+      expect(r.title).toBe(STATUS_MESSAGES.confirmed.title);
+      expect(r.text).toContain('Ayesha');
+      expect(r.text).toContain('Karahi House');
+      expect(r.text).toContain(STATUS_MESSAGES.confirmed.title);
+      // body = text minus the headline line
+      expect(r.body).not.toContain(STATUS_MESSAGES.confirmed.title);
+      expect(r.body).toContain(STATUS_MESSAGES.confirmed.body);
+    });
+
+    it("uses the vendor's own wording (Urdu) when one is set, and drops unfilled lines", () => {
+      const r = resolveStatusMessage({
+        order, vendor, config: { templates: { confirmed: 'Salam {{customer_name}}!' } }, status: 'confirmed',
+      });
+      expect(r.text).toBe('Salam Ayesha!');
+      expect(r.title).toBe(STATUS_MESSAGES.confirmed.title);
+      expect(r.body).toBe('Salam Ayesha!');
+
+      const tracking = resolveStatusMessage({ order, vendor, config: {}, status: 'out_for_delivery' });
+      expect(tracking.text).not.toContain('{{tracking_url}}');
+      expect(tracking.text).not.toContain('Track your delivery');
+      const withLink = resolveStatusMessage({
+        order, vendor, config: {}, status: 'out_for_delivery', trackingUrl: 'https://track.example/x',
+      });
+      expect(withLink.text).toContain('https://track.example/x');
+    });
+
+    it('returns null for a status without copy', () => {
+      expect(resolveStatusMessage({ order, vendor, config: {}, status: 'pending' })).toBeNull();
+    });
+
+    it('is exposed identically by the frontend mirror', () => {
+      const args = { order, vendor, config: { templates: { ready: 'Ready {{customer_name}}' } }, status: 'ready' };
+      expect(mirror.resolveStatusMessage(args)).toEqual(resolveStatusMessage(args));
+      expect(mirror.isDefaultTemplate('ready', defaultWhatsAppTemplate('ready'))).toBe(true);
+      expect(mirror.defaultMasterEnabled('2026-12-01T00:00:00Z')).toBe(true);
+      expect(mirror.defaultMasterEnabled('2025-01-01T00:00:00Z')).toBe(false);
+    });
+
+    it('recognises defaults so they are never persisted as overrides', () => {
+      for (const s of WHATSAPP_STATUSES) {
+        expect(isDefaultTemplate(s, defaultWhatsAppTemplate(s))).toBe(true);
+        expect(isDefaultTemplate(s, '')).toBe(true);
+        expect(isDefaultTemplate(s, '  ')).toBe(true);
+      }
+      expect(isDefaultTemplate('ready', 'My own ready message')).toBe(false);
+    });
   });
 
   it('fills a vendor override and leaves unknown placeholders literal', () => {

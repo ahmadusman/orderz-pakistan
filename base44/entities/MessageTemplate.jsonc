@@ -14,14 +14,13 @@
       "type": "string",
       "enum": [
         "welcome",
-        "order_confirmation",
-        "order_update",
         "promotion",
         "reminder",
         "thank_you",
         "custom"
       ],
-      "default": "custom"
+      "default": "custom",
+      "description": "Marketing / outreach category only. Order-status messages are NOT sent from MessageTemplate \u2014 they come from the one resolver in base44/shared/statusMessages.ts (push + WhatsApp). order_confirmation / order_update were removed because nothing sends them."
     },
     "message": {
       "type": "string",

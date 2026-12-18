@@ -212,8 +212,6 @@ export default function TemplateManagement() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="welcome">Welcome</SelectItem>
-                      <SelectItem value="order_confirmation">Order Confirmation</SelectItem>
-                      <SelectItem value="order_update">Order Update</SelectItem>
                       <SelectItem value="promotion">Promotion</SelectItem>
                       <SelectItem value="reminder">Reminder</SelectItem>
                       <SelectItem value="thank_you">Thank You</SelectItem>

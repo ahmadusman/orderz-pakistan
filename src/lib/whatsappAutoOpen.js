@@ -9,25 +9,16 @@
 //   abandonAutoOpen — closes the claimed tab when the change fails, so the
 //                    vendor never messages a status that didn't apply.
 import {
-  defaultWhatsAppTemplate, fillTemplate, dropUnfilledLines,
+  resolveStatusMessage,
   normalizePhone, countryForCurrency, whatsappStatusPrompt,
 } from './statusMessages';
 
-// Builds the prefilled WhatsApp message from the vendor's template (or the
-// shared default — the same copy the push notification sends). The tracking
-// link is only woven in where one exists; unfilled placeholder lines are
-// dropped instead of sending the customer a literal {{tracking_url}}.
+// Builds the prefilled WhatsApp message through THE resolver — the same call
+// the push notification and the settings preview make, so the copy can never
+// differ between channels. The tracking link is only woven in where one
+// exists; unfilled placeholder lines are dropped rather than sent literally.
 export function buildWhatsAppMessage(order, vendor, config, status, trackingUrl) {
-  const template = (config?.templates && config.templates[status]) || defaultWhatsAppTemplate(status) || '';
-  const currency = vendor?.vendor_currency || 'PKR';
-  const vars = {
-    customer_name: order?.customer_name || 'there',
-    order_number: order?.order_number || '',
-    restaurant_name: vendor?.vendor_store_name || 'your favourite restaurant',
-    total: `${currency} ${Number(order?.total_amount || 0).toFixed(2)}`,
-  };
-  if (trackingUrl) vars.tracking_url = trackingUrl;
-  return dropUnfilledLines(fillTemplate(template, vars));
+  return resolveStatusMessage({ order, vendor, config, status, trackingUrl })?.text || '';
 }
 
 // wa.me click-to-chat URL with the message prefilled, or null when the phone

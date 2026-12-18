@@ -100,9 +100,14 @@ describe('Orders page status-change path (WhatsApp auto-open)', () => {
     const src = read('src/pages/OrderManagement.jsx');
     expect(src).toMatch(/update\(waConfigRecord\.id, \{ master_enabled: next \}\)/);
     expect(src).toMatch(/waConfigRecord\?\.master_enabled === true/);
-    // The settings section persists the per-status keys the prompt reads.
+    // The settings section persists the per-status keys the prompt reads, and
+    // ALWAYS writes master_enabled so a template-only save can't switch the
+    // vendor off; templates are persisted as genuine overrides only.
     const settings = read('src/components/settings/WhatsAppStatusSettings.jsx');
-    expect(settings).toMatch(/statuses, templates/);
+    expect(settings).toMatch(/^\s*statuses,$/m);
+    expect(settings).toMatch(/^\s*templates: Object\.fromEntries\(/m);
+    expect(settings).toMatch(/master_enabled: \(record\?\.master_enabled \?\? defaultMasterEnabled/);
+    expect(settings).toMatch(/isDefaultTemplate\(s, templates\[s\]\) \? '' : templates\[s\]/);
     // Rendered by the extracted Features tab since the Store Settings split.
     expect(read('src/components/settings/FeaturesSection.jsx')).toMatch(/<WhatsAppStatusSettings vendor=\{user\} \/>/);
   });

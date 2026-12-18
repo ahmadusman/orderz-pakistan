@@ -35,6 +35,7 @@ import { orderFulfilment } from '@/lib/fulfilment';
 import { refundFromPanel, recordCodCollected } from '@/lib/opsMoney';
 import { riderGate as checkRiderGate } from '@/lib/orderStatusGate';
 import { aimAutoOpen, abandonAutoOpen } from '@/lib/whatsappAutoOpen';
+import { defaultMasterEnabled } from '@/lib/statusMessages';
 import { makeStatusChangeHandler } from '@/lib/opsStatusChange';
 import { NEXT_STATUS } from '@/components/ops/OrderRow';
 import { useModuleGate } from '@/hooks/useModuleGate';
@@ -44,10 +45,11 @@ import { planLabel } from '@/lib/vendorNav';
 // the wrapped app has always used.
 const BOARD_ORDER_STATUSES = ['scheduled', 'pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'];
 
-// Master WhatsApp toggle default cutoff: vendor accounts created BEFORE this
-// instant start OFF (the feature must never surprise an operating store);
-// accounts created after it start ON.
-const WA_MASTER_LAUNCH = new Date('2026-09-27T00:00:00Z');
+// The master WhatsApp toggle's default lives with the message copy
+// (src/lib/statusMessages.js → defaultMasterEnabled): vendor accounts created
+// BEFORE the launch cutoff start OFF so the feature never surprises an
+// operating store; accounts created after it start ON. The settings save and
+// the backfill use the same rule.
 
 // Phone check: the detail panel opens as a full-height sheet below this width.
 function useIsPhone() {
@@ -214,7 +216,7 @@ export default function OrderManagement() {
   // it resets only when a save fails.
   const [masterOverride, setMasterOverride] = useState(null);
   const masterDefault = useMemo(
-    () => !!(user?.created_date && new Date(user.created_date) > WA_MASTER_LAUNCH),
+    () => defaultMasterEnabled(user?.created_date),
     [user?.created_date]
   );
   const waMaster = masterOverride !== null

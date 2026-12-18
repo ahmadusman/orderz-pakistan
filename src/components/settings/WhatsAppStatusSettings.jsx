@@ -7,21 +7,25 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/lib/dialogs';
 import { MessageCircle } from 'lucide-react';
-import { WHATSAPP_STATUSES, defaultWhatsAppTemplate, fillTemplate } from '@/lib/statusMessages';
+import {
+  WHATSAPP_STATUSES, defaultWhatsAppTemplate, isDefaultTemplate,
+  resolveStatusMessage, defaultMasterEnabled,
+} from '@/lib/statusMessages';
 
 const STATUS_LABELS = {
   confirmed: 'Confirmed', preparing: 'Preparing', ready: 'Ready',
   out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled',
 };
 
-// Live-preview sample values — the vendor sees exactly what the customer
-// would receive, with their own store name and currency woven in.
-const SAMPLE_VARS = {
+// Live-preview sample order — the preview runs the REAL resolver, so the
+// vendor sees exactly what the customer receives (and what the push sends),
+// with their own store name and currency woven in.
+const SAMPLE_ORDER = {
   customer_name: 'Ayesha',
   order_number: '1042',
-  total: '1,250.00',
-  tracking_url: 'https://track.example/abcd',
+  total_amount: 1250,
 };
+const SAMPLE_TRACKING_URL = 'https://track.example/abcd';
 
 // Vendor settings for the WhatsApp status-update prompt shown on the Orders
 // screen. One record per vendor (WhatsAppStatusConfig): per-status on/off
@@ -53,15 +57,30 @@ export default function WhatsAppStatusSettings({ vendor }) {
     });
   }, [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sampleVars = {
-    ...SAMPLE_VARS,
-    restaurant_name: vendor?.vendor_store_name || 'Your restaurant',
-    total: `${vendor?.vendor_currency || 'PKR'} 1,250.00`,
-  };
+  // The preview is the resolved message, not a raw template dump.
+  const previewFor = (status) => resolveStatusMessage({
+    order: SAMPLE_ORDER,
+    vendor,
+    config: { templates: { [status]: templates[status] } },
+    status,
+    trackingUrl: status === 'out_for_delivery' ? SAMPLE_TRACKING_URL : null,
+  })?.text || '';
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const payload = { vendor_id: vendor.id, statuses, templates };
+      const payload = {
+        vendor_id: vendor.id,
+        // ALWAYS written: a vendor who only saves templates must never leave
+        // the record defaulting to OFF and silently switch updates off.
+        master_enabled: (record?.master_enabled ?? defaultMasterEnabled(vendor?.created_date)),
+        statuses,
+        // Only genuine overrides are persisted — a template still identical to
+        // the shared default is stored empty, so future default copy reaches
+        // this vendor instead of being frozen as their own wording.
+        templates: Object.fromEntries(
+          WHATSAPP_STATUSES.map((s) => [s, isDefaultTemplate(s, templates[s]) ? '' : templates[s]])
+        ),
+      };
       if (record) return base44.entities.WhatsAppStatusConfig.update(record.id, payload);
       return base44.entities.WhatsAppStatusConfig.create(payload);
     },
@@ -119,7 +138,7 @@ export default function WhatsAppStatusSettings({ vendor }) {
               <div className="bg-gray-50 border rounded-lg p-2">
                 <p className="text-xs font-semibold text-gray-500 mb-1">Preview</p>
                 <p className="text-sm text-gray-800 whitespace-pre-wrap">
-                  {fillTemplate(templates[status] || defaultWhatsAppTemplate(status) || '', sampleVars)}
+                  {previewFor(status)}
                 </p>
               </div>
             </div>

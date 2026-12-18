@@ -1,4 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+// No copy of its own: the status message comes from THE resolver in
+// base44/shared/statusMessages.ts — the same one the WhatsApp channel and the
+// settings preview read.
+import { resolveStatusMessage } from '../../shared/statusMessages.ts';
 
 // Helper: get FCM OAuth access token from service account
 async function getFCMAccessToken(serviceAccount) {
@@ -40,14 +44,7 @@ async function getFCMAccessToken(serviceAccount) {
   return tokenData.access_token;
 }
 
-const STATUS_MESSAGES = {
-  confirmed: { title: '✅ Order Confirmed!', body: 'Your order has been confirmed and will be prepared soon.' },
-  preparing: { title: '👨‍🍳 Being Prepared', body: 'Your delicious food is being prepared right now!' },
-  ready: { title: '✅ Order Ready!', body: 'Your order is ready! It will be delivered/available for pickup shortly.' },
-  out_for_delivery: { title: '🛵 Out for Delivery!', body: 'Your order is on its way to you!' },
-  delivered: { title: '🎉 Delivered!', body: 'Your order has been delivered. Enjoy your meal!' },
-  cancelled: { title: '❌ Order Cancelled', body: 'Your order has been cancelled. Contact us if you have questions.' }
-};
+
 
 Deno.serve(async (req) => {
   try {
@@ -76,16 +73,26 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: 'no customer_fcm_token on order' });
     }
 
-    // Respect vendor's order status notification preference
+    // Respect vendor's order status notification preference, and read the same
+    // WhatsAppStatusConfig the WhatsApp channel uses so the vendor's wording
+    // reaches this notification too.
+    let vendorProfile = null;
+    let waConfig = null;
     if (order?.vendor_id) {
-      const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: order.vendor_id });
-      const vendorProfile = profiles?.[0];
+      const [profiles, configs] = await Promise.all([
+        base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: order.vendor_id }),
+        base44.asServiceRole.entities.WhatsAppStatusConfig.filter({ vendor_id: order.vendor_id }),
+      ]);
+      vendorProfile = profiles?.[0] || null;
+      waConfig = configs?.[0] || null;
       if (vendorProfile && vendorProfile.order_status_notifications_enabled === false) {
         return Response.json({ skipped: true, reason: 'vendor disabled order status notifications' });
       }
     }
 
-    const notification = STATUS_MESSAGES[newStatus];
+    const notification = resolveStatusMessage({
+      order, vendor: vendorProfile, config: waConfig, status: newStatus,
+    });
     if (!notification) {
       return Response.json({ skipped: true, reason: `no notification template for status: ${newStatus}` });
     }
