@@ -39,6 +39,7 @@ import { groupScopeId } from '../../shared/restaurantGroup.ts';
 import { isWithinDeliveryZone } from '../../shared/orderPricing.ts';
 import { resolveVendorTaxRate } from '../../shared/taxAuthority.ts';
 import { fulfilmentOf } from '../../shared/fulfilment.ts';
+import { channelOf, legacySourceFor } from '../../shared/orderChannel.ts';
 
 // ── DELIVERY AREA ────────────────────────────────────────────────────────────
 // An address outside every delivery zone can never receive delivery. Pickup and
@@ -102,6 +103,11 @@ export default async function(req: Request) {
       trusted, order_number, status: clientStatus, client_order_id,
       loyalty_discount_amount, loyalty_reward_id, loyalty_reservation_id,
     } = body || {};
+
+    // CHANNEL: `source` is canonical. A caller that still sends only the legacy
+    // `order_source` has it expanded by channelOf(); the stored mirror is
+    // derived from the canonical value alone (shared/orderChannel.ts).
+    const canonicalSource = channelOf({ source, order_source });
 
     if (!vendor_id || typeof vendor_id !== 'string') {
       return Response.json({ error: 'vendor_id is required' }, { status: 400 });
@@ -335,7 +341,7 @@ export default async function(req: Request) {
       // required, so neither alone can redeem.
       const kioskMemberCode = String((body as any)?.loyalty_member_code || '').trim();
       if (kioskMemberCode) {
-        if (String(source || order_source || '') !== 'kiosk') {
+        if (canonicalSource !== 'kiosk') {
           return Response.json(
             { error: 'Loyalty card redemption is only available at a kiosk.' },
             { status: 403 }
@@ -549,11 +555,13 @@ export default async function(req: Request) {
     let finalToken = order_token || '';
     if (!finalToken) {
       try {
-        const tk = await generateToken(base44, vendor_id, order_source || 'online');
+        // The token series is keyed on the LEGACY channel (P/K/T/O prefixes and
+        // the per-channel OrderCounter) — the mirror, never the canonical value.
+        const tk = await generateToken(base44, vendor_id, legacySourceFor(canonicalSource));
         finalToken = tk.full_token;
       } catch {
         // Non-fatal — fall back to a compact local id so creation never blocks.
-        finalToken = `${(order_source || 'O')[0].toUpperCase()}${Date.now().toString().slice(-4)}`;
+        finalToken = `${legacySourceFor(canonicalSource)[0].toUpperCase()}${Date.now().toString().slice(-4)}`;
       }
     }
     const finalNumber = finalToken;
@@ -582,8 +590,10 @@ export default async function(req: Request) {
       customer_user_id: useTrusted ? null : (sessionUser?.id || null),
       order_number: finalNumber,
       order_token: finalToken,
-      order_source: order_source || 'online',
-      source: source || 'unknown',
+      // MIRROR ONLY — derived from the canonical channel, never the
+      // client-supplied legacy value (see shared/orderChannel.ts).
+      order_source: legacySourceFor(canonicalSource),
+      source: canonicalSource,
       aggregator_platform: aggregator_platform || null,
       referring_channel: referring_channel || null,
       table_id: table_id || null,

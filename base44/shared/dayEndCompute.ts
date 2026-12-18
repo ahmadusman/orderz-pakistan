@@ -10,6 +10,7 @@ import {
 import { computeRevenue, orderNetContribution, tipKeptOf } from "./revenue.ts";
 import { riderFloats, cashNet, isPhysicalCash, isCashSaleSplit, paymentMethodKind } from "./cashCompute.ts";
 import { commissionSavedFor } from "./orderSources.ts";
+import { channelOf } from "./orderChannel.ts";
 import { sumOverrideValue } from "./overrideAudit.ts";
 import { orderFulfilment } from "./fulfilment.ts";
 
@@ -40,13 +41,17 @@ function money(currency: string, n: number | null | undefined): number {
 }
 
 function mapChannel(order: any): string {
-  const src = order.order_source;
-  if (src === "counter") return "pos_counter";
+  // The CANONICAL channel (order.source), not the coarse legacy mirror — so a
+  // WhatsApp or aggregator sale is attributed to its own bucket instead of
+  // being flattened into "web menu".
+  const src = channelOf(order);
+  if (src === "pos") return "pos_counter";
   if (src === "kiosk") return "kiosk";
-  if (src === "table") return "qr_table";
-  // online covers web menu; WhatsApp/aggregator are not separable on the order
-  // record, so we cannot attribute them without inventing data — kept distinct
-  // but null until a reliable marker exists.
+  if (src === "table_ordering" || src === "qr_table") return "qr_table";
+  if (src === "whatsapp") return "whatsapp";
+  if (src === "aggregator") return "aggregator";
+  // Everything customer-facing that is not separately bucketed (web menu, app,
+  // phone, generic QR) is the direct web channel.
   return "web_menu";
 }
 

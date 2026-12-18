@@ -491,7 +491,6 @@ export default function KioskView() {
       const payload = {
         vendor_id: vendorId,
         order_token: orderToken,
-        order_source: 'kiosk',
         source: 'kiosk',
         order_type: orderType === 'dine_in' ? 'dine_in' : 'kiosk',
         table_number: tableNumber || '',

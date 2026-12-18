@@ -7,6 +7,7 @@ import {
   Receipt, Phone, Users,
 } from 'lucide-react';
 import { isDeliveryFulfilment } from '@/lib/fulfilment';
+import { channelOf } from '@/lib/orderChannel';
 
 export const BOARD_COLUMNS = [
   {
@@ -113,28 +114,25 @@ export function dropTargetStatus(order, columnId) {
   }
 }
 
-// Order source → small icon + text label. The structured `source` wins; the
-// legacy coarse `order_source` is the fallback. Never a third-party logo —
-// aggregator orders get a generic "Platform" label.
+// Order channel → small icon + text label, read through channelOf() (canonical
+// `source`, legacy-derived only for rows the backfill has not reached). Never a
+// third-party logo — aggregator orders get a generic "Platform" label.
 const SOURCE_META = {
   web_menu: { label: 'Web', icon: Globe },
-  online: { label: 'Web', icon: Globe },
   mobile_app: { label: 'App', icon: Smartphone },
   whatsapp: { label: 'WhatsApp', icon: MessageCircle },
   qr_table: { label: 'QR Table', icon: QrCode },
   qr_general: { label: 'QR', icon: QrCode },
   kiosk: { label: 'Kiosk', icon: MonitorSmartphone },
   pos: { label: 'POS', icon: Receipt },
-  counter: { label: 'POS', icon: Receipt },
   table_ordering: { label: 'Table', icon: Users },
-  table: { label: 'Table', icon: Users },
   phone: { label: 'Phone', icon: Phone },
   aggregator: { label: 'Platform', icon: Globe },
   unknown: { label: 'Order', icon: Globe },
 };
 
 export function orderSourceMeta(order) {
-  return SOURCE_META[order?.source] || SOURCE_META[order?.order_source] || SOURCE_META.unknown;
+  return SOURCE_META[channelOf(order)] || SOURCE_META.unknown;
 }
 
 // Elapsed-time escalation — same thresholds as the Live Orders strip.

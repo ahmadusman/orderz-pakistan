@@ -691,7 +691,6 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
   const buildOrderPayload = (orderData, { paid = false, reference = '' } = {}) => ({
     vendor_id: vendorId,
     customer_user_id: currentUser?.id || null,
-    order_source: tableId ? 'table' : 'online',
     source: tableId ? 'qr_table' : 'web_menu',
     table_id: tableId || null,
     table_number: profile?.tables?.find(t => t.id === tableId)?.table_number || null,

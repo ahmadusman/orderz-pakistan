@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { visibilityPollOptions } from '@/hooks/useVisibilityPoll';
+import { channelShortLabel } from '@/lib/orderChannel';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import useStandalone from '@/hooks/useStandalone';
 import StandaloneManifest from '@/components/standalone/StandaloneManifest';
@@ -24,7 +25,7 @@ function TokenCard({ order, highlight, big }) {
       style={{ backgroundColor: st.bg, borderColor: st.border }}
     >
       <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: st.text }}>
-        {order.order_source === 'kiosk' ? 'Kiosk' : order.order_source === 'counter' ? 'Counter' : order.order_source === 'table' ? 'Table' : 'Order'}
+        {channelShortLabel(order)}
       </p>
       <p className={big ? 'text-6xl xl:text-7xl' : 'text-5xl'} font-black style={{ color: st.text }}>{order.order_token || order.order_number}</p>
       {order.table_number && (

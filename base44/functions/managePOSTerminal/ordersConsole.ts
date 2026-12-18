@@ -70,7 +70,8 @@ export async function handleOrdersConsoleAction({
     const live = await base44.asServiceRole.entities.Order.filter(
       {
         vendor_id: terminal.vendor_id,
-        order_source: { $nin: ['counter', 'table'] },
+        // Canonical channel only — the legacy mirror is never queried.
+        source: { $nin: ['pos', 'table_ordering', 'qr_table'] },
         status: { $nin: ['completed', 'delivered', 'cancelled'] },
         payment_status: { $ne: 'failed' },
         ...kitchenPaymentQueryClause(),

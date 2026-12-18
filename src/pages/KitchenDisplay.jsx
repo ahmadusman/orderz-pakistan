@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { isItemLocked, NAV_ITEMS_BY_ID } from '@/lib/vendorNav';
 import { capClaimedPackage } from '@/lib/packageTier';
+import { channelOf } from '@/lib/orderChannel';
 import FeatureGateScreen from '@/components/dashboard/FeatureGateScreen';
 import useStandalone from '@/hooks/useStandalone';
 import StandaloneManifest from '@/components/standalone/StandaloneManifest';
@@ -16,6 +17,22 @@ import { useKitchenAlert } from '@/hooks/useKitchenAlert';
 import KitchenAlertBanner from '@/components/kitchen/KitchenAlertBanner';
 import { useOrderAlertContext } from '@/components/alerts/OrderAlertProvider';
 import { kitchenPaymentVisible, kitchenPaymentQueryClause } from '@/lib/paymentBadge';
+
+// Channel chip per CANONICAL channel (lib/orderChannel) — the kitchen reads the
+// structured source, never the legacy coarse mirror.
+const CHANNEL_CHIP = {
+  web_menu: { label: 'Online', cls: 'bg-blue-100 text-blue-700' },
+  mobile_app: { label: 'App', cls: 'bg-blue-100 text-blue-700' },
+  whatsapp: { label: 'WhatsApp', cls: 'bg-blue-100 text-blue-700' },
+  phone: { label: 'Phone', cls: 'bg-blue-100 text-blue-700' },
+  qr_general: { label: 'QR', cls: 'bg-blue-100 text-blue-700' },
+  aggregator: { label: 'Platform', cls: 'bg-blue-100 text-blue-700' },
+  unknown: { label: 'Online', cls: 'bg-blue-100 text-blue-700' },
+  pos: { label: 'POS', cls: 'bg-purple-100 text-purple-700' },
+  kiosk: { label: 'Kiosk', cls: 'bg-orange-100 text-orange-700' },
+  table_ordering: { label: 'Table', cls: 'bg-teal-100 text-teal-700' },
+  qr_table: { label: 'Table', cls: 'bg-teal-100 text-teal-700' },
+};
 
 // Split a check's lines into fired rounds. Lines without fired_at (legacy
 // online/POS orders) form one implicit round keyed ''. Voided lines stay in
@@ -359,24 +376,9 @@ export default function KitchenDisplay() {
                       </div>
                       <div className="text-right">
                         <div className="flex items-center gap-1 justify-end mb-1">
-                          {ticket.order_source === 'online' && (
-                            <span className="inline-block bg-blue-100 text-blue-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-                              Online
-                            </span>
-                          )}
-                          {ticket.order_source === 'counter' && (
-                            <span className="inline-block bg-purple-100 text-purple-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-                              POS
-                            </span>
-                          )}
-                          {ticket.order_source === 'kiosk' && (
-                            <span className="inline-block bg-orange-100 text-orange-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-                              Kiosk
-                            </span>
-                          )}
-                          {ticket.order_source === 'table' && (
-                            <span className="inline-block bg-teal-100 text-teal-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-                              Table
+                          {CHANNEL_CHIP[channelOf(ticket)] && (
+                            <span className={`inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${CHANNEL_CHIP[channelOf(ticket)].cls}`}>
+                              {CHANNEL_CHIP[channelOf(ticket)].label}
                             </span>
                           )}
                         </div>

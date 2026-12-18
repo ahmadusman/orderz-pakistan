@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   buildQueueFilter,
   projectQueueToken,
-  QUEUE_SOURCES,
   QUEUE_STATUSES,
 } from '../base44/shared/queueDisplay.ts';
 
@@ -20,7 +19,7 @@ describe('projectQueueToken', () => {
       order_token: 'K001',
       order_number: 'ORD-ABC',
       status: 'ready',
-      order_source: 'kiosk',
+      source: 'kiosk',
       table_number: 'T5',
       created_date: '2026-08-14T02:00:00.000Z',
       // PII / sensitive fields that must NOT survive the projection:
@@ -45,7 +44,7 @@ describe('projectQueueToken', () => {
       order_token: 'K001',
       order_number: 'ORD-ABC',
       status: 'ready',
-      order_source: 'kiosk',
+      source: 'kiosk',
       table_number: 'T5',
       created_date: '2026-08-14T02:00:00.000Z',
     });
@@ -97,7 +96,6 @@ describe('buildQueueFilter — vendor scoping', () => {
   it('scopes the query strictly to the requested vendor', () => {
     const f = buildQueueFilter('vendorA');
     expect(f.vendor_id).toBe('vendorA');
-    expect(f.order_source.$in).toEqual([...QUEUE_SOURCES]);
     expect(f.status.$in).toEqual([...QUEUE_STATUSES]);
   });
 
@@ -109,15 +107,14 @@ describe('buildQueueFilter — vendor scoping', () => {
     expect(f.vendor_id.length).toBeGreaterThan(0);
   });
 
-  it('excludes delivered/cancelled and includes online orders in the sources', () => {
+  it('excludes delivered/cancelled and never filters a token out by channel', () => {
     const f = buildQueueFilter('vendorA');
     expect(f.status.$in).not.toContain('delivered');
     expect(f.status.$in).not.toContain('cancelled');
-    // Online pickup orders carry tokens too — they were missing from the
-    // board (round-2 regression), so the source list must include them.
-    expect(f.order_source.$in).toContain('online');
-    expect(f.order_source.$in).toEqual(
-      expect.arrayContaining(['counter', 'kiosk', 'table'])
-    );
+    // EVERY channel issues a token (counter P, kiosk K, table T, online O), so
+    // there is no channel clause at all — an allowlist is what hid online
+    // pickup orders from the board before (round-2 regression).
+    expect(f).not.toHaveProperty('source');
+    expect(f).not.toHaveProperty('order_source');
   });
 });

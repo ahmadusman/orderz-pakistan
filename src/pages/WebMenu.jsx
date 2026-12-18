@@ -492,7 +492,6 @@ export default function WebMenu({ previewMode, previewData } = {}) {
       // Choices only — totals are recomputed server-side from stored menu prices.
       const payload = {
         vendor_id: vendorId,
-        order_source: 'online',
         source: detectWebSource(),
         referring_channel: referringChannelFromURL(),
         customer_name: data.customer_name,

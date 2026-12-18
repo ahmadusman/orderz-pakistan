@@ -26,6 +26,7 @@ import { handleVoidCheckLine } from './voidCheckLine.ts';
 import { recordOverrideTrail } from './overrideTrail.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 import { fulfilmentOf } from '../../shared/fulfilment.ts';
+import { legacySourceFor } from '../../shared/orderChannel.ts';
 import { ORDERS_CONSOLE_ACTIONS, handleOrdersConsoleAction } from './ordersConsole.ts';
 import {
   resolveGuestContext,
@@ -593,12 +594,12 @@ Deno.serve(async (req) => {
       const orders = await base44.asServiceRole.entities.Order.filter(
         {
           vendor_id: terminal.vendor_id,
-          // Every customer-placed source, not a positive list: 'online' plus
-          // the free-form values other surfaces write ('web', 'app', …). Only
-          // the terminal-owned sources are excluded — counter sales ring up
-          // on this till, and table checks live in the Open Checks tab — so
-          // a new channel can never be silently hidden again.
-          order_source: { $nin: ['counter', 'table'] },
+          // Every customer-placed channel, not a positive list: only the
+          // terminal-owned channels are excluded — counter sales ring up on
+          // this till, and table checks live in the Open Checks tab — so a new
+          // channel can never be silently hidden again. Read on the CANONICAL
+          // `source`, never the legacy mirror.
+          source: { $nin: ['pos', 'table_ordering', 'qr_table'] },
           // The Orders tab is the day's online trade, not a to-do list: keep
           // every active status visible (pending, confirmed, preparing, ready,
           // out_for_delivery, scheduled) and exclude only the terminal states
@@ -1467,7 +1468,9 @@ Deno.serve(async (req) => {
           order_number: orderNumber,
           order_token: posToken,
           client_order_id: clientOrderId || null,
-          order_source: 'counter',
+          // MIRROR ONLY — derived from the canonical channel (shared/orderChannel.ts).
+          order_source: legacySourceFor('pos'),
+          source: 'pos',
           order_type: order_data.order_type || 'counter',
           table_id: order_data.table_id || null,
           table_number: order_data.table_number || null,
@@ -2180,10 +2183,11 @@ Deno.serve(async (req) => {
         order_number: checkToken,
         order_token: checkToken,
         client_order_id: clientId || null,
-        order_source: 'table',
         // 'qr_table' rides the existing reporting channel split; the
-        // accountable human stays unset for guest-opened checks.
+        // accountable human stays unset for guest-opened checks. The legacy
+        // mirror is derived from that canonical channel, never written by hand.
         source: isGuest ? 'qr_table' : 'table_ordering',
+        order_source: legacySourceFor(isGuest ? 'qr_table' : 'table_ordering'),
         order_type: 'dine_in',
         delivery_type: fulfilmentOf('dine_in'),
         table_id,

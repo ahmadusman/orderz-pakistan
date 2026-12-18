@@ -7,6 +7,7 @@
 // returns exactly that projection (~0.17KB per order, ~14x smaller), scoped
 // to the authenticated vendor only.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { channelOf } from '../../shared/orderChannel.ts';
 
 export default async function(req) {
   try {
@@ -21,7 +22,7 @@ export default async function(req) {
       id: o.id,
       created_date: o.created_date,
       status: o.status,
-      source: o.source || o.order_source,
+      source: channelOf(o),
       order_type: o.order_type,
     }));
     return Response.json({ orders: signal });

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { channelOf } from '../../shared/orderChannel.ts';
 
 // Public endpoint the customer review form calls. Two actions:
 //   getContext — returns order context so the form can render (store name,
@@ -53,7 +54,7 @@ export default async function(req) {
             .filter((r) => r && r.name && r.rating >= 1 && r.rating <= 5)
             .map((r) => ({ name: String(r.name).slice(0, 200), rating: Math.round(r.rating) }))
         : [],
-      order_source: order.source || order.order_source || 'unknown',
+      order_source: channelOf(order),
       fulfilment_type: order.order_type || order.delivery_type || 'dine_in',
       request_channel: 'link',
       status: 'new',

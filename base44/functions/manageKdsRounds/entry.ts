@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { isCounterChannel } from '../../shared/orderChannel.ts';
 
 // Kitchen Display System round lifecycle.
 //
@@ -79,7 +80,7 @@ export default async function (req: Request) {
     const allReady = live.every((l: any) => l.item_status === 'ready');
     let status = fresh.status;
     const boardActor = { name: 'kitchen board', type: 'system' as const };
-    if (allReady && fresh.payment_status === 'paid' && fresh.order_source === 'counter' && fresh.status !== 'delivered') {
+    if (allReady && fresh.payment_status === 'paid' && isCounterChannel(fresh) && fresh.status !== 'delivered') {
       // A counter order paid up front has nothing left to collect once it's
       // cooked — complete it instead of parking it at 'ready' (also clears
       // orders already stuck at 'ready' from before this rule existed).

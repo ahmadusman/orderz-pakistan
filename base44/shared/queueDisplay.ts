@@ -10,9 +10,10 @@
 // unit-testable independent of the network/DB layer.
 
 export const QUEUE_STATUSES = ['pending', 'confirmed', 'preparing', 'ready'] as const;
-// Online orders carry an order token too (channel 'online' → "O001"), so they
-// belong on the board alongside counter/kiosk/table tickets.
-export const QUEUE_SOURCES = ['counter', 'kiosk', 'table', 'online'] as const;
+// EVERY channel issues a token (counter "P", kiosk "K", table "T", online "O"),
+// so the board carries no channel clause at all: an allowlist here could only
+// ever risk hiding a token — which is exactly what happened to online pickup
+// orders before. Channel labels are read through channelOf() at display time.
 
 // Same payment visibility as the kitchen (base44/shared/cardPending.ts
 // kitchenPaymentQueryClause) — inlined here because a shared module cannot
@@ -30,7 +31,6 @@ export const QUEUE_PAYMENT_CLAUSE = {
 export function buildQueueFilter(vendorId: string) {
   return {
     vendor_id: vendorId,
-    order_source: { $in: [...QUEUE_SOURCES] },
     status: { $in: [...QUEUE_STATUSES] },
     // A payment-failed (or card-pending) order's token must not sit on the
     // lobby board as if it were waiting — same visibility rule as the kitchen.
@@ -46,7 +46,7 @@ const ALLOWED_FIELDS = [
   'order_token',
   'order_number',
   'status',
-  'order_source',
+  'source',
   'table_number',
   'created_date',
 ] as const;

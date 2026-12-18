@@ -10,6 +10,7 @@
  * with "sandbox-", production ones with "sq0idb-".
  */
 import { secrets } from "base44:runtime";
+import { channelOf } from "./orderChannel.ts";
 
 // ISO-4217 minor-unit exponents for currencies the platform supports that are
 // not exponent-2. Everything else defaults to 2.
@@ -227,7 +228,7 @@ export async function pushCompletedOrderRecord(token, integration, order, curren
         ...(discount ? { discount } : {}),
         metadata: {
           orderflow_order_id: order.id,
-          orderflow_source: order.source || order.order_source || "unknown",
+          orderflow_source: channelOf(order),
           orderflow_type: order.order_type || "",
         },
       },

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { channelOf, channelShortLabel } from '@/lib/orderChannel';
 
 // Elapsed-time urgency — the same thresholds as the dashboard Kitchen Display
 // (>30m red, >15m orange, else blue), sized to be read from two metres.
@@ -14,11 +15,19 @@ function urgency(order, now) {
   return { mins, bar: 'bg-blue-500', text: 'text-blue-600' };
 }
 
+// Channel chip colours, keyed by the CANONICAL channel (see lib/orderChannel).
 const SOURCE_CHIP = {
-  online: 'bg-blue-100 text-blue-800',
-  counter: 'bg-purple-100 text-purple-800',
+  web_menu: 'bg-blue-100 text-blue-800',
+  mobile_app: 'bg-blue-100 text-blue-800',
+  whatsapp: 'bg-blue-100 text-blue-800',
+  phone: 'bg-blue-100 text-blue-800',
+  qr_general: 'bg-blue-100 text-blue-800',
+  aggregator: 'bg-blue-100 text-blue-800',
+  unknown: 'bg-blue-100 text-blue-800',
+  pos: 'bg-purple-100 text-purple-800',
   kiosk: 'bg-orange-100 text-orange-800',
-  table: 'bg-teal-100 text-teal-800',
+  table_ordering: 'bg-teal-100 text-teal-800',
+  qr_table: 'bg-teal-100 text-teal-800',
 };
 
 // One kitchen ticket, wall-display sized: huge numbers, huge names, one giant
@@ -55,9 +64,9 @@ export default function StandaloneKitchenTicket({ order, now, isNew, tab, isPend
             <div className="min-w-0">
               <h2 className="text-4xl font-black leading-tight truncate">{title}</h2>
               <div className="flex items-center gap-2 mt-1 text-lg text-gray-500 flex-wrap">
-                {SOURCE_CHIP[order.order_source] && (
-                  <span className={cn('text-xs font-bold uppercase px-2 py-0.5 rounded-full', SOURCE_CHIP[order.order_source])}>
-                    {order.order_source}
+                {SOURCE_CHIP[channelOf(order)] && (
+                  <span className={cn('text-xs font-bold uppercase px-2 py-0.5 rounded-full', SOURCE_CHIP[channelOf(order)])}>
+                    {channelShortLabel(order)}
                   </span>
                 )}
                 <span className="font-semibold">

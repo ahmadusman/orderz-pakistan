@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { channelOf } from '../../shared/orderChannel.ts';
 import {
   SETUP_STEPS, evaluateSetup, detectPattern, isStalled, computeStallScore,
 } from '../../shared/trialHealth.ts';
@@ -318,7 +319,7 @@ async function account(base44, vendorId) {
   timeline.push({ at: user.created_date, label: 'Signed up' });
   if (menuItems.length) timeline.push({ at: menuItems[menuItems.length - 1].created_date, label: 'First menu item added' });
   if (profile?.updated_date) timeline.push({ at: profile.updated_date, label: 'Store settings updated' });
-  for (const o of orders.slice(0, 20)) timeline.push({ at: o.created_date, label: `Order ${o.order_number || ''} (${o.source || o.order_source || 'unknown'})` });
+  for (const o of orders.slice(0, 20)) timeline.push({ at: o.created_date, label: `Order ${o.order_number || ''} (${channelOf(o)})` });
   for (const c of contacts) timeline.push({ at: c.created_date, label: `Contact: ${c.channel} — ${c.outcome}` });
   timeline.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
@@ -332,7 +333,7 @@ async function account(base44, vendorId) {
   return Response.json({
     summary,
     timeline,
-    orders: orders.slice(0, 50).map((o) => ({ order_number: o.order_number, source: o.source || o.order_source, total: o.total_amount, status: o.status, created_date: o.created_date })),
+    orders: orders.slice(0, 50).map((o) => ({ order_number: o.order_number, source: channelOf(o), total: o.total_amount, status: o.status, created_date: o.created_date })),
     menu_count: menuItems.length,
     menu_with_photos: menuItems.filter((m) => m.image_url).length,
     features,

@@ -27,6 +27,7 @@ import React, {
 import { useLocation } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { isCounterChannel } from '@/lib/orderChannel';
 import {
   playOnce, unlock, isBlocked, getSettings, setSettings, subscribeSettings,
 } from '@/lib/orderAlarm';
@@ -45,11 +46,7 @@ export function useOrderAlertContext() {
 
 // True when this order was rung up at a till.
 export function isCounterOrder(order) {
-  return (
-    order?.order_source === 'counter' ||
-    order?.source === 'pos' ||
-    order?.order_type === 'counter'
-  );
+  return isCounterChannel(order) || order?.order_type === 'counter';
 }
 
 // Does this order still need someone to look at it? An ONLINE order starts at
