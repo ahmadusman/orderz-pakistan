@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronRight, Truck } from 'lucide-react';
 import { moneyDue } from '@/lib/opsMoney';
 import { workState } from '@/lib/paymentBadge';
+import { isDeliveryFulfilment } from '@/lib/fulfilment';
 
 const STATUS_CHIP = {
   scheduled: 'bg-vd-infoChip text-vd-infoChipText',
@@ -23,7 +24,7 @@ const STATUS_LABEL = {
 
 // The next status in the order's lifecycle, or null at a terminal state.
 export function NEXT_STATUS(order) {
-  const isDelivery = (order?.delivery_type || order?.order_type) === 'delivery';
+  const isDelivery = isDeliveryFulfilment(order);
   const map = {
     scheduled: 'confirmed',
     pending: 'confirmed',

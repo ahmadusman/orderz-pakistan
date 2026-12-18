@@ -114,7 +114,7 @@ async function setStatus(base44: any, user: any, body: any) {
         vendor_id: order.vendor_id,
         order_number: order.order_number,
         status: order.status,
-        delivery_type: order.delivery_type,
+        order_type: order.order_type,
         delivery_fee: Number(order.delivery_fee) || 0,
         total_amount: order.total_amount,
         payment_status: order.payment_status,

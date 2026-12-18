@@ -114,7 +114,11 @@ describe('fulfilment — no surface buckets by the mirror', () => {
   it('every bucketing / filtering / labelling file reads the canonical field only', () => {
     const offenders = [];
     for (const path of CANONICAL_ONLY) {
-      const code = codeOnly(read(path));
+      // A WRITE derived from the canonical map is the one legitimate use of the
+      // mirror's name (`delivery_type: fulfilmentOf(...)`); every READ of it is
+      // a defect. Strip the derived writes, then nothing may remain.
+      const code = codeOnly(read(path))
+        .replace(/delivery_type\s*:\s*fulfilmentOf\([^)]*\)/g, '');
       if (/delivery_type/.test(code)) offenders.push(path);
     }
     expect(offenders).toEqual([]);

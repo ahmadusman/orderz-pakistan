@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { orderNetContribution } from '@/lib/revenue';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/dialogs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -273,10 +274,10 @@ export default function CustomerOrderHistory() {
                               <span>{new Date(order?.created_date).toLocaleString()}</span>
                               <span>•</span>
                               <span>{(order?.items ?? []).length} items</span>
-                              {order?.delivery_type && (
+                              {orderFulfilment(order) && (
                                 <>
                                   <span>•</span>
-                                  <span className="capitalize">{order.delivery_type.replace('_', ' ')}</span>
+                                  <span className="capitalize">{orderFulfilment(order).replace('_', ' ')}</span>
                                 </>
                               )}
                             </div>
@@ -298,7 +299,7 @@ export default function CustomerOrderHistory() {
                             </div>
 
                             {/* Delivery Info */}
-                            {order?.delivery_type === 'delivery' && order?.customer_address && (
+                            {orderFulfilment(order) === 'delivery' && order?.customer_address && (
                               <div className="flex items-start gap-2 text-xs text-gray-600 bg-gray-50 p-2 rounded mt-2">
                                 <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
                                 <span>{order.customer_address}</span>

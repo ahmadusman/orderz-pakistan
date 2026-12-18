@@ -53,9 +53,9 @@ export default function StatusBoardCard({
       {/* Type · table · source badges */}
       <div className="flex items-center gap-1 flex-wrap mt-1.5">
         <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">
-          {order.delivery_type === 'delivery' ? 'Delivery' : order.delivery_type === 'pickup' ? 'Pickup' : 'Dine-in'}
+          {orderFulfilment(order) === 'delivery' ? 'Delivery' : orderFulfilment(order) === 'pickup' ? 'Pickup' : 'Dine-in'}
         </span>
-        {order.delivery_type !== 'delivery' && order.table_number && (
+        {orderFulfilment(order) !== 'delivery' && order.table_number && (
           <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">
             Table {order.table_number}
           </span>

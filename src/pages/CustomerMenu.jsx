@@ -2,6 +2,7 @@ import { toast } from '@/lib/dialogs';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { claimWhatsAppTab, discardWhatsAppTab, goToWhatsApp, buildWaUrl } from '@/lib/whatsappOrderWindow';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useMemo } from 'react';
@@ -724,7 +725,6 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
     tip_type: orderData.tip_type || 'none',
     tip_percent: orderData.tip_percent ?? null,
     tip_fixed: orderData.tip_fixed === '' ? null : (orderData.tip_fixed ?? null),
-    delivery_type: orderData.delivery_type,
     order_type: orderData.delivery_type,
     payment_method: orderData.payment_method,
     payment_status: paid ? 'paid' : 'pending',
@@ -809,10 +809,10 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
     // The customer's GPS position — stored on the order (delivery) or the
     // live-detected position (pickup) — always reaches the vendor's WhatsApp.
     const loc = order.delivery_location || customerLocation;
-    if (order.delivery_type === 'dine_in') {
+    if (orderFulfilment(order) === 'dine_in') {
       message += `📍 *Type*: Dine-in\n`;
       message += `🍽️ *Table*: ${order.table_number}\n\n`;
-    } else if (order.delivery_type === 'pickup') {
+    } else if (orderFulfilment(order) === 'pickup') {
       message += `📍 *Type*: Pickup\n${order.pickup_time ? `🛍️ *Pickup Time*: ${order.pickup_time === 'asap' ? 'ASAP' : new Date(order.pickup_time).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}\n` : ''}\n`;
       if (loc) {
         message += `🗺️ *Customer Location*: https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lng}\n`;

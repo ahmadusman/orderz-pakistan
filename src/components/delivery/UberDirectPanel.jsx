@@ -28,7 +28,7 @@ export default function UberDirectPanel({ user }) {
   });
   const { data: deliveryOrders = [] } = useQuery({
     queryKey: ['uber-eligible-orders', user?.id],
-    queryFn: () => base44.entities.Order.filter({ vendor_id: user.id, delivery_type: 'delivery' }, '-created_date', 50),
+    queryFn: () => base44.entities.Order.filter({ vendor_id: user.id, order_type: 'delivery' }, '-created_date', 50),
     enabled: !!user?.id,
   });
 

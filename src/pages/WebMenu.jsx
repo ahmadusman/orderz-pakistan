@@ -499,7 +499,6 @@ export default function WebMenu({ previewMode, previewData } = {}) {
         customer_phone: data.customer_phone,
         customer_address: data.customer_address,
         delivery_location: data.delivery_location || customerLocation || null,
-        delivery_type: orderType,
         order_type: orderType,
         is_scheduled: advanceMode || orderForm.is_scheduled,
         scheduled_for: orderForm.scheduled_for || null,

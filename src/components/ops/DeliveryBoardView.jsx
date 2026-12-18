@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import EmptyState from '@/components/dashboard/EmptyState';
 import UberDirectPanel from '@/components/delivery/UberDirectPanel';
 import { confirmDialog } from '@/lib/dialogs';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { Truck, Bike, Package, XCircle } from 'lucide-react';
 
 // VIEW 2 — DELIVERY BOARD. Everything the old Delivery Management screen did,
@@ -37,7 +38,7 @@ export default function DeliveryBoardView({
 
   // Groups, in dispatch-state order.
   const deliveryOrders = (orders || []).filter(
-    (o) => (o.delivery_type || o.order_type) === 'delivery' && o.source !== 'aggregator' && o.status !== 'cancelled'
+    (o) => orderFulfilment(o) === 'delivery' && o.source !== 'aggregator' && o.status !== 'cancelled'
   );
   const needsRider = deliveryOrders.filter(
     (o) => ['confirmed', 'preparing', 'ready'].includes(o.status) && gateFor(o)

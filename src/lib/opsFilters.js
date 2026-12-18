@@ -39,7 +39,7 @@ export const OPS_CHANNELS = [
 // Read from the CANONICAL order_type: the derived mirror never carried
 // 'counter'/'kiosk', so reading it first filed every walk-in sale as a pickup.
 export function channelOf(order) {
-  const canonical = order?.order_type || order?.delivery_type;
+  const canonical = order?.order_type;
   if (!canonical) return 'unknown';
   if (canonical === 'counter' || canonical === 'kiosk') return 'walk_in';
   return orderFulfilment(order);

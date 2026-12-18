@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -128,7 +129,7 @@ export default function OrderActionsDialog({ order, open, onOpenChange, vendor, 
           </TabsList>
 
           <TabsContent value="actions" className="space-y-4 mt-4">
-            {(order.delivery_type === 'delivery' || order.order_type === 'delivery' || order.status === 'out_for_delivery') && onAssignRider && !standalone && (
+            {(orderFulfilment(order) === 'delivery' || order.status === 'out_for_delivery') && onAssignRider && !standalone && (
               <RiderSection order={order} riders={riders} onAssignRider={onAssignRider} vendorId={vendor?.id} onRiderCreated={onRiderCreated} />
             )}
             {order.status !== 'cancelled' && (

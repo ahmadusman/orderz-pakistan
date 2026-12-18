@@ -4,7 +4,7 @@ import {
   requestUberQuote, applyDeliveryUpdate,
 } from '../../shared/uberDirect.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
-import { fulfilmentOf } from '../../shared/fulfilment.ts';
+import { fulfilmentOf, isDeliveryFulfilment } from '../../shared/fulfilment.ts';
 
 // Uber Direct delivery-as-a-service — the vendor-facing control surface.
 //
@@ -118,7 +118,7 @@ async function doDispatch(base44: any, user: any, body: any) {
   if (order.status === 'cancelled') {
     return Response.json({ error: 'Cannot dispatch a cancelled order' }, { status: 400 });
   }
-  const isDelivery = order.delivery_type === 'delivery' || order.order_type === 'delivery';
+  const isDelivery = isDeliveryFulfilment(order);
   if (!isDelivery) {
     return Response.json({ error: 'Order is not a delivery order' }, { status: 400 });
   }

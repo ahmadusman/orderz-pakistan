@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { moneyDue } from '@/lib/opsMoney';
 import { showCancel, showDeliveryColumn } from '@/lib/panelVisibility';
+import { isDeliveryFulfilment } from '@/lib/fulfilment';
 import OrderColumn from '@/components/ops/panel/OrderColumn';
 import DeliveryColumn from '@/components/ops/panel/DeliveryColumn';
 import MoneyColumn from '@/components/ops/panel/MoneyColumn';
@@ -47,7 +48,7 @@ export default function OrderDetailPanel({
     enabled: !!order?.id,
   });
 
-  const isDelivery = (order?.delivery_type || order?.order_type) === 'delivery';
+  const isDelivery = isDeliveryFulfilment(order);
   const aggregator = order?.source === 'aggregator';
   const deliveryColumn = showDeliveryColumn(order);
 

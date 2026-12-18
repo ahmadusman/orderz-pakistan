@@ -494,7 +494,6 @@ export default function KioskView() {
         order_source: 'kiosk',
         source: 'kiosk',
         order_type: orderType === 'dine_in' ? 'dine_in' : 'kiosk',
-        delivery_type: orderType === 'dine_in' ? 'dine_in' : 'counter',
         table_number: tableNumber || '',
         customer_name: customerName || 'Kiosk Customer',
         customer_phone: (customerPhone || '').trim(),

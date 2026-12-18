@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
+import { orderFulfilment } from '@/lib/fulfilment';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { visibilityPollOptions } from '@/hooks/useVisibilityPoll';
 import { Button } from '@/components/ui/button';
@@ -152,7 +153,7 @@ export default function OrderManagementMobile() {
                           {statusConfig.label}
                         </Badge>
                       </div>
-                      <p className="text-xs text-gray-500">{age}m ago • {order.delivery_type}</p>
+                      <p className="text-xs text-gray-500">{age}m ago • {orderFulfilment(order)}</p>
                     </div>
                     <p className="text-xl font-bold text-blue-600">{currency} {order.total_amount?.toFixed(2)}</p>
                   </div>

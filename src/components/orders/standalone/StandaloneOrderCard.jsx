@@ -5,6 +5,7 @@ import {
   elapsedMinutes, elapsedLabel, elapsedTone, isNewArrival,
 } from '@/components/orders/board/boardConfig';
 import { workState } from '@/lib/paymentBadge';
+import { orderFulfilment } from '@/lib/fulfilment';
 
 // Touch-first order card for the standalone board. Same state machine as the
 // dashboard card (helpers shared via boardConfig) — only the layout changes:
@@ -50,9 +51,9 @@ export default function StandaloneOrderCard({
 
       <div className="flex items-center gap-1.5 flex-wrap mt-2">
         <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">
-          {order.delivery_type === 'delivery' ? 'Delivery' : order.delivery_type === 'pickup' ? 'Pickup' : 'Dine-in'}
+          {orderFulfilment(order) === 'delivery' ? 'Delivery' : orderFulfilment(order) === 'pickup' ? 'Pickup' : 'Dine-in'}
         </span>
-        {order.delivery_type !== 'delivery' && order.table_number && (
+        {orderFulfilment(order) !== 'delivery' && order.table_number && (
           <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-orange-100 text-orange-700">
             Table {order.table_number}
           </span>

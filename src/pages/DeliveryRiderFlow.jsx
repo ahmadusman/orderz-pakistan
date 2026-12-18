@@ -69,7 +69,7 @@ export default function DeliveryRiderFlow() {
   // Fetch delivery orders (for pending assignment + order details)
   const { data: deliveryOrders = [] } = useQuery({
     queryKey: ['rider-flow-orders', user?.id],
-    queryFn: () => base44.entities.Order.filter({ vendor_id: user?.id, delivery_type: 'delivery' }, '-created_date', 50),
+    queryFn: () => base44.entities.Order.filter({ vendor_id: user?.id, order_type: 'delivery' }, '-created_date', 50),
     enabled: !!user?.id,
     ...visibilityPollOptions(15000),
   });

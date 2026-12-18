@@ -6,6 +6,7 @@ import OrderRow, { NEXT_STATUS } from '@/components/ops/OrderRow';
 import OrderColumn from '@/components/ops/panel/OrderColumn';
 import { moneyDue } from '@/lib/opsMoney';
 import { CANCEL_REASONS, REASON_LABELS } from '@/lib/orderIssues';
+import { orderFulfilment } from '@/lib/fulfilment';
 import POSManagerActionDialog from './POSManagerActionDialog';
 
 // THE POS ORDERS CONSOLE — a slide-over over the till, never a navigation.
@@ -266,7 +267,7 @@ export default function POSOrdersConsole({
                               ...((order.issues || []).length > 0
                                 ? [{ action: 'resolve_issue', label: `Resolve (${order.issues.length})` }]
                                 : []),
-                              ...((order.delivery_type || order.order_type) === 'delivery'
+                              ...(orderFulfilment(order) === 'delivery'
                                 ? [{ action: 'dispatch', label: 'Dispatch' }]
                                 : []),
                             ].map((m) => (
