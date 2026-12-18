@@ -39,17 +39,12 @@ const EXCLUDE_DIRS = new Set(['node_modules', '.git', 'archive']);
 // relPath -> reason. Keep entries alphabetical. Every entry must still write
 // Order.status — the "no dead entries" test below removes the temptation to
 // grandfather modules that no longer need it.
+// Only CREATION is exempt now: stamping a status on a brand-new record is not
+// a transition, so there is nothing to route. Every transition — dashboard,
+// POS, kitchen board, rider, gateway, partner webhook, customer cancel — goes
+// through setOrderStatus in base44/shared/orderStatusWriter.ts.
 const ALLOWED_STATUS_WRITERS = {
-  'base44/functions/activateScheduledOrders/entry.ts': 'Scheduled → pending when the pickup window opens (timer-driven, not a staff transition).',
-  'base44/functions/manageKdsRounds/entry.ts': 'KDS board advance (item/board status), not a fulfillment transition.',
-  'base44/functions/manageOrderIssue/entry.ts': 'Issue-driven cancellation writes the frozen cancellation record alongside status.',
-  'base44/functions/managePOSTerminal/entry.ts': 'POS settle_check (paid + delivered in one settlement write) and terminal order creation (initial status, not a transition).',
-  'base44/functions/manageRiderDelivery/entry.ts': 'assign_rider stamps rider + out_for_delivery atomically (safe today: same write carries the rider); cancel_dispatch restores confirmed; complete_delivery marks delivered from the rider flow. FLAGGED for routing through the gate.',
-  'base44/functions/manageUberDelivery/entry.ts': 'resolve_failure switches a failed dispatch to pickup/ready through the canonical refund path.',
-  'base44/functions/payfastCallback/entry.ts': 'Verified gateway callback writes paid + confirmed in ONE write (a payment status alone would leave a paid order unworkable); the trust boundary is the SHA-256 signature check, not a staff action.',
-  'base44/functions/verifyManualPayment/entry.ts': 'Vendor confirms a manual transfer: paid + confirmed in ONE write so an order is never paid but unworkable.',
-  'base44/functions/updateOrderStatus/entry.ts': 'THE canonical status function — owns the rider gate.',
-  'base44/shared/uberDirect.ts': 'Uber Direct driver-webhook mirror (partner reports pickup/delivered; trust boundary is the webhook signature check).',
+  'base44/functions/managePOSTerminal/entry.ts': 'Terminal order CREATION stamps the initial status on the new record (not a transition).',
 };
 
 function walk(dir, acc = []) {
@@ -82,9 +77,34 @@ function firstObjectArgBlock(src, callStartIdx) {
   return null;
 }
 
-const STATUS_KEY_EXPLICIT = /(^|[^a-zA-Z_])status\s*:/;
-const STATUS_KEY_SHORTHAND = /[{,]\s*status\s*[,}]/;
+const STATUS_KEY_EXPLICIT = /^\s*status\s*:/;
+const STATUS_KEY_SHORTHAND = /^\s*status\s*$/;
 const CALL_RE = /entities\.Order\.(update|updateMany|bulkUpdate|create|bulkCreate)\s*\(/g;
+
+// Only a key at the TOP level of the written object is Order.status. A nested
+// `status:` (tax_response.status, a refund's status, …) is a different field —
+// the tax-reporting drivers set exactly that and were false positives here.
+function topLevelSegments(block) {
+  const inner = block.slice(1, -1);
+  const segments = [];
+  let depth = 0;
+  let cur = '';
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === '{' || ch === '[' || ch === '(') { depth++; if (depth === 1) continue; }
+    else if (ch === '}' || ch === ']' || ch === ')') { depth--; continue; }
+    if (ch === ',' && depth === 0) { segments.push(cur); cur = ''; continue; }
+    if (depth === 0) cur += ch;
+  }
+  segments.push(cur);
+  return segments;
+}
+
+function blockWritesStatus(block) {
+  return topLevelSegments(block).some(
+    (seg) => STATUS_KEY_EXPLICIT.test(seg) || STATUS_KEY_SHORTHAND.test(seg)
+  );
+}
 
 function statusWriteOffenders() {
   const offenders = [];
@@ -95,7 +115,7 @@ function statusWriteOffenders() {
     CALL_RE.lastIndex = 0;
     while ((m = CALL_RE.exec(src))) {
       const block = firstObjectArgBlock(src, m.index + m[0].length);
-      if (block && (STATUS_KEY_EXPLICIT.test(block) || STATUS_KEY_SHORTHAND.test(block))) {
+      if (block && blockWritesStatus(block)) {
         const line = src.slice(0, m.index).split('\n').length;
         offenders.push({ file: path.relative(REPO_ROOT, abs), line, method: m[1] });
       }
@@ -119,6 +139,20 @@ describe('Order.status write guard', () => {
     const filesWithWrites = new Set(statusWriteOffenders().map((o) => o.file));
     const dead = Object.keys(ALLOWED_STATUS_WRITERS).filter((k) => !filesWithWrites.has(k));
     expect(dead, 'These allowlist entries no longer write Order.status — remove them: ' + dead.join(', ')).toEqual([]);
+  });
+
+  it('the dashboard transition path writes through the canonical writer', () => {
+    const src = fs.readFileSync(
+      path.join(REPO_ROOT, 'base44/functions/updateOrderStatus/entry.ts'), 'utf8'
+    );
+    expect(
+      src,
+      'updateOrderStatus must move status through setOrderStatus — a direct ' +
+      'Order.update here would bypass the audit trail and the transition hooks.'
+    ).toMatch(/setOrderStatus\(/);
+    expect(src, 'no direct status write may survive in updateOrderStatus').not.toMatch(
+      /entities\.Order\.update\([^)]*\{\s*status/
+    );
   });
 
   it("OrderManagement's dynamic Order.update still routes status through updateOrderStatus", () => {

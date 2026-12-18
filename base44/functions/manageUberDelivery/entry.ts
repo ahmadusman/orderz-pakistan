@@ -3,6 +3,7 @@ import {
   loadUberConfig, isUberConfigActive, uberApi, customerPath,
   requestUberQuote, applyDeliveryUpdate,
 } from '../../shared/uberDirect.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
 // Uber Direct delivery-as-a-service — the vendor-facing control surface.
 //
@@ -364,10 +365,16 @@ async function doResolveFailure(base44: any, user: any, body: any) {
       whatsappUrl = res.data.whatsappUrl || null;
       mode = res.data.mode;
     }
-    await base44.entities.Order.update(order.id, {
-      order_type: 'pickup',
-      delivery_type: 'pickup',
-      status: order.status === 'cancelled' ? order.status : 'ready',
+    // Back on the ready list (a cancelled order keeps its status — the writer
+    // simply writes the pickup fields without touching it).
+    await setOrderStatus({
+      base44,
+      order,
+      toStatus: order.status === 'cancelled' ? null : 'ready',
+      patch: { order_type: 'pickup', delivery_type: 'pickup' },
+      actor: { name: 'uber direct', type: 'partner' },
+      reason: 'dispatch failed — switched to pickup',
+      force: true,
     });
     await base44.entities.DeliveryDispatch.update(dispatch_id, { resolution: 'fee_refunded_pickup' });
     return Response.json({

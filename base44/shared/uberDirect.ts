@@ -5,6 +5,8 @@
 // the v1 Deliveries API calls, fee conversion, status mapping and webhook
 // signature verification. Never duplicated between the two functions.
 
+import { setOrderStatus } from './orderStatusWriter.ts';
+
 export const UBER_AUTH_URL = 'https://auth.uber.com/oauth/v2/token';
 export const UBER_API_BASE = 'https://api.uber.com';
 export const UBER_TOKEN_SCOPE = 'eats.deliveries';
@@ -196,14 +198,15 @@ export async function applyDeliveryUpdate(base44: any, dispatch: any, delivery: 
     const orders = await base44.entities.Order.filter({ id: dispatch.order_id }).catch(() => []);
     const order = orders && orders.length ? orders[0] : null;
     if (order) {
+      const courier = { name: 'uber direct', type: 'partner' as const };
       if ((newStatus === 'picked_up' || newStatus === 'in_transit') && order.status !== 'delivered' && order.status !== 'cancelled') {
-        await base44.entities.Order.update(order.id, { status: 'out_for_delivery' });
+        await setOrderStatus({ base44, order, toStatus: 'out_for_delivery', actor: courier, reason: 'courier picked up', force: true });
       } else if (newStatus === 'delivered' && order.status !== 'cancelled') {
-        await base44.entities.Order.update(order.id, { status: 'delivered' });
+        await setOrderStatus({ base44, order, toStatus: 'delivered', actor: courier, reason: 'courier delivered', force: true });
       } else if (newStatus === 'failed' && order.status !== 'cancelled' && order.status !== 'delivered') {
         // Food is back with the vendor — put the order back on the ready list
         // and log the failure as an issue (drives existing alert surfaces).
-        await base44.entities.Order.update(order.id, { status: 'ready', has_issues: true });
+        await setOrderStatus({ base44, order, toStatus: 'ready', patch: { has_issues: true }, actor: courier, reason: 'dispatch failed', force: true });
         await base44.entities.OrderIssue.create({
           vendor_id: order.vendor_id,
           order_id: order.id,

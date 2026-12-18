@@ -9,6 +9,7 @@ import { awaitingTransition } from './awaitingPayment.ts';
 import { sendFcmToVendorDevices } from './fcm.ts';
 import { creditOrderPoints } from './loyaltyEngine.ts';
 import { clearNeedsBillOnPayment } from './clearNeedsBillOnPayment.ts';
+import { setOrderStatus } from './orderStatusWriter.ts';
 
 // The new-order alert fired when an awaiting-payment order becomes real.
 export async function fireNewOrderAlert(base44: any, vendorId: string, order: any, extraBody = '') {
@@ -63,11 +64,20 @@ export async function promoteOrderPaid(
     payment_reference: payment_reference || order.payment_reference || '',
     amount_paid: Number(order.total_amount) || 0,
     payment_failure_reason: null, // a paid order has no failure to show
-    ...(trans ? { status: trans.toStatus } : {}),
   };
   if (paypal_capture_id) patch.paypal_capture_id = paypal_capture_id;
 
-  const updated = await base44.asServiceRole.entities.Order.update(order.id, patch);
+  // Paid + on the board in ONE write through the canonical writer: the status
+  // rides the payment write, so an order is never paid but unworkable.
+  const { order: updated } = await setOrderStatus({
+    base44: base44.asServiceRole,
+    order,
+    toStatus: trans?.toStatus || null,
+    patch,
+    actor: { name: 'payment gateway', type: 'partner' },
+    reason: arrived_late ? 'payment captured (arrived late)' : 'payment captured',
+    force: true,
+  });
   // Table paid via QR / online checkout: clear its "needs bill" flag.
   // Best-effort — never blocks or fails the payment.
   await clearNeedsBillOnPayment(base44, order.vendor_id, order.table_id, order.id);

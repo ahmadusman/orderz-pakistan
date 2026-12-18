@@ -5,6 +5,7 @@ import {
   statusAfterManualVerification,
 } from '../../shared/manualPayments.ts';
 import { creditLoyaltyOnCapture } from '../../shared/gatewayCapture.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
 // PAYFAST CALLBACK — the ONLY place a PayFast order becomes paid.
 //
@@ -182,28 +183,37 @@ export default async function (req: Request) {
     const underpaid = paidAmount + 0.01 < total;
     const nextStatus = statusAfterManualVerification(order);
 
-    const updated = await base44.asServiceRole.entities.Order.update(order.id, {
-      payment_status: underpaid ? 'partial' : 'paid',
-      amount_paid: paidAmount,
-      payment_reference: transactionId || str(order.payment_reference) || basketId,
-      payment_failure_reason: null,
-      ...(nextStatus && nextStatus !== order.status ? { status: nextStatus } : {}),
-      payment_verification: {
-        action: 'verified',
-        by_id: '',
-        by_name: 'PayFast',
-        at: nowIso,
-        reason: `PayFast transaction ${transactionId || basketId}`,
+    // Verified signature → paid + on the board in ONE write through the
+    // canonical writer (an order is never paid but unworkable).
+    const { order: updated } = await setOrderStatus({
+      base44: base44.asServiceRole,
+      order,
+      toStatus: nextStatus || null,
+      actor: { name: 'PayFast', type: 'partner' },
+      reason: `PayFast transaction ${transactionId || basketId}`,
+      force: true,
+      patch: {
+        payment_status: underpaid ? 'partial' : 'paid',
+        amount_paid: paidAmount,
+        payment_reference: transactionId || str(order.payment_reference) || basketId,
+        payment_failure_reason: null,
+        payment_verification: {
+          action: 'verified',
+          by_id: '',
+          by_name: 'PayFast',
+          at: nowIso,
+          reason: `PayFast transaction ${transactionId || basketId}`,
+        },
+        payment_audit: appendAudit(order.payment_audit, auditEntry({
+          action: 'verified',
+          actor_id: '',
+          actor_name: 'PayFast',
+          actor_role: 'system',
+          amount: paidAmount,
+          method: 'payfast',
+          note: `err_code ${errCode} · transaction ${transactionId || basketId}${underpaid ? ` · underpaid (order total ${total.toFixed(2)})` : ''}`,
+        })),
       },
-      payment_audit: appendAudit(order.payment_audit, auditEntry({
-        action: 'verified',
-        actor_id: '',
-        actor_name: 'PayFast',
-        actor_role: 'system',
-        amount: paidAmount,
-        method: 'payfast',
-        note: `err_code ${errCode} · transaction ${transactionId || basketId}${underpaid ? ` · underpaid (order total ${total.toFixed(2)})` : ''}`,
-      })),
     });
 
     if (!underpaid) {

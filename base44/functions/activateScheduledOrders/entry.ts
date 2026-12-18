@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
 // Helper: get FCM OAuth access token from service account
 async function getFCMAccessToken(serviceAccount) {
@@ -119,7 +120,16 @@ export default async function(req: Request): Promise<Response> {
 
     // Activate due orders and send notifications
     const results = await Promise.all(dueOrders.map(async (order) => {
-      await base44.asServiceRole.entities.Order.update(order.id, { status: 'pending' });
+      // Timer-driven transition (no staff actor): scheduled → pending when the
+      // pickup window opens. Its own vendor notification follows, so the
+      // writer's hooks stay off.
+      await setOrderStatus({
+        base44: base44.asServiceRole,
+        order,
+        toStatus: 'pending',
+        actor: { name: 'scheduler', type: 'system' },
+        reason: 'scheduled pickup window opened',
+      });
       await sendVendorNotification(base44, order.vendor_id, order);
       return { order_id: order.id, order_number: order.order_number };
     }));

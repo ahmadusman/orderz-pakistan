@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { riderFloat } from '../../shared/cashCompute.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -66,11 +67,18 @@ Deno.serve(async (req) => {
       // RiderGateDialog and Order Management's assign already write — display
       // surfaces and receipts read delivery_rider_name, and
       // tests/riderFieldConsistency.test.js fails any id-only write.
-      await base44.entities.Order.update(order.id, {
-        delivery_rider_id: rider.id,
-        delivery_rider_name: rider.name,
-        delivery_rider_phone: rider.phone,
-        status: 'out_for_delivery'
+      await setOrderStatus({
+        base44,
+        order,
+        toStatus: 'out_for_delivery',
+        patch: {
+          delivery_rider_id: rider.id,
+          delivery_rider_name: rider.name,
+          delivery_rider_phone: rider.phone,
+        },
+        actor: { id: user.id, name: user.full_name || user.vendor_store_name || 'Staff', type: 'vendor' },
+        reason: 'rider assigned',
+        force: true,
       });
 
       // Update rider status
@@ -149,7 +157,7 @@ Deno.serve(async (req) => {
       // float: the rider owes what they collected, nothing more. A zero
       // collection (refused cash) keeps the order honestly unpaid — it stays
       // visible as an unpaid delivered order in Orders and Money.
-      const orderUpdate = { status: 'delivered' };
+      const orderUpdate: any = {};
       if (amountPaid > 0 || isCod) {
         orderUpdate.amount_paid = Math.round(amountPaid * 100) / 100;
         orderUpdate.payment_status = amountPaid <= 0 ? 'pending'
@@ -185,8 +193,18 @@ Deno.serve(async (req) => {
         cash_on_delivery_amount: cash_collected ? (cash_amount || 0) : 0
       });
 
-      // Update order: status + derived payment state + shortfall record.
-      await base44.entities.Order.update(dispatch.order_id, orderUpdate);
+      // Update order: status + derived payment state + shortfall record — ONE
+      // write through the canonical writer, exactly as atomic as before.
+      await setOrderStatus({
+        base44,
+        order,
+        orderId: dispatch.order_id,
+        toStatus: 'delivered',
+        patch: orderUpdate,
+        actor: { id: user.id, name: user.full_name || user.vendor_store_name || 'Staff', type: 'rider' },
+        reason: 'delivery completed',
+        force: true,
+      });
 
       // A short collection must not surface later as a phantom drawer variance:
       // a session's expected cash counts the order GROSS (sessionExpected's
@@ -413,7 +431,15 @@ Deno.serve(async (req) => {
 
       // Reset order status
       if (dispatch.order_id) {
-        await base44.entities.Order.update(dispatch.order_id, { status: 'confirmed' });
+        // The dispatch went back to the vendor: the order returns to confirmed.
+        await setOrderStatus({
+          base44,
+          orderId: dispatch.order_id,
+          toStatus: 'confirmed',
+          actor: { id: user.id, name: user.full_name || user.vendor_store_name || 'Staff', type: 'vendor' },
+          reason: 'dispatch cancelled',
+          force: true,
+        });
       }
 
       return Response.json({ success: true, dispatch: updated });

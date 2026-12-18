@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
 // Kitchen Display System round lifecycle.
 //
@@ -77,18 +78,19 @@ export default async function (req: Request) {
     const live = (fresh.items || []).filter((l: any) => !voidedIds.has(l.line_id));
     const allReady = live.every((l: any) => l.item_status === 'ready');
     let status = fresh.status;
+    const boardActor = { name: 'kitchen board', type: 'system' as const };
     if (allReady && fresh.payment_status === 'paid' && fresh.order_source === 'counter' && fresh.status !== 'delivered') {
       // A counter order paid up front has nothing left to collect once it's
       // cooked — complete it instead of parking it at 'ready' (also clears
       // orders already stuck at 'ready' from before this rule existed).
       status = 'delivered';
-      await base44.asServiceRole.entities.Order.update(order_id, { status });
+      await setOrderStatus({ base44: base44.asServiceRole, order: fresh, toStatus: status, actor: boardActor, reason: 'check cooked' });
     } else if (allReady && fresh.status !== 'ready') {
       status = 'ready';
-      await base44.asServiceRole.entities.Order.update(order_id, { status });
+      await setOrderStatus({ base44: base44.asServiceRole, order: fresh, toStatus: status, actor: boardActor, reason: 'check cooked' });
     } else if (!allReady && fresh.status === 'ready') {
       status = 'preparing';
-      await base44.asServiceRole.entities.Order.update(order_id, { status });
+      await setOrderStatus({ base44: base44.asServiceRole, order: fresh, toStatus: status, actor: boardActor, reason: 'new round fired' });
     }
 
     return Response.json({

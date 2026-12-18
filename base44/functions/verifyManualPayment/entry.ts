@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { creditOrderPoints } from '../../shared/loyaltyEngine.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 import {
   AWAITING_VERIFICATION_STATUS,
   auditEntry,
@@ -65,27 +66,36 @@ export default async function (req: Request) {
 
     if (action === 'mark_paid') {
       const nextStatus = order.status === 'scheduled' ? 'scheduled' : 'confirmed';
-      const updated = await base44.entities.Order.update(order.id, {
-        payment_status: 'paid',
-        amount_paid: total,
-        payment_failure_reason: null,
-        status: nextStatus,
-        payment_verification: {
-          action: 'verified',
-          by_id: actor.id,
-          by_name: actor.name,
-          at: nowIso,
-          reason: note ? String(note) : '',
+      // Paid + workable in ONE write through the canonical writer: an order is
+      // never left paid but off the board.
+      const { order: updated } = await setOrderStatus({
+        base44,
+        order,
+        toStatus: nextStatus,
+        actor: { id: actor.id, name: actor.name, type: actor.role as any },
+        reason: 'manual transfer verified',
+        force: true,
+        patch: {
+          payment_status: 'paid',
+          amount_paid: total,
+          payment_failure_reason: null,
+          payment_verification: {
+            action: 'verified',
+            by_id: actor.id,
+            by_name: actor.name,
+            at: nowIso,
+            reason: note ? String(note) : '',
+          },
+          payment_audit: appendAudit(order.payment_audit, auditEntry({
+            action: 'verified',
+            actor_id: actor.id,
+            actor_name: actor.name,
+            actor_role: actor.role as any,
+            amount: total,
+            method: order.payment_method,
+            note: note ? String(note) : '',
+          })),
         },
-        payment_audit: appendAudit(order.payment_audit, auditEntry({
-          action: 'verified',
-          actor_id: actor.id,
-          actor_name: actor.name,
-          actor_role: actor.role as any,
-          amount: total,
-          method: order.payment_method,
-          note: note ? String(note) : '',
-        })),
       });
 
       // Points are earned when the money is real, not when the order is placed.

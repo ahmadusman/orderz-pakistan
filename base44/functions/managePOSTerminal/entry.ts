@@ -24,6 +24,7 @@ import { SUSPEND_ACTIONS, handleSuspendedAction } from './suspendedSales.ts';
 import { CUSTOMER_DISPLAY_ACTIONS, handleCustomerDisplayAction } from './customerDisplay.ts';
 import { handleVoidCheckLine } from './voidCheckLine.ts';
 import { recordOverrideTrail } from './overrideTrail.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 import {
   resolveGuestContext,
   findOpenCheck,
@@ -749,17 +750,25 @@ Deno.serve(async (req) => {
         giftCard = gcCheck.card;
       }
 
-      await base44.asServiceRole.entities.Order.update(order_id, {
-        payment_status: 'paid',
-        payment_method: method,
-        amount_paid: Number(order.total_amount) || 0,
-        // A settled dine-in check is served AND paid → completed on the board.
-        status: 'delivered',
-        // A phone keyed at settlement is kept on the check, so the customer's
-        // card shows this sale and a later re-read never loses the identity.
-        ...(settlePhone && settlePhone !== order.customer_phone
-          ? { customer_phone: settlePhone }
-          : {}),
+      // Paid + completed in ONE write through the canonical writer: a settled
+      // dine-in check is served AND paid, so it lands on the board as done.
+      await setOrderStatus({
+        base44: base44.asServiceRole,
+        order,
+        toStatus: 'delivered',
+        actor: { name: order.staff_name || 'POS', type: 'pos' },
+        reason: 'check settled',
+        force: true,
+        patch: {
+          payment_status: 'paid',
+          payment_method: method,
+          amount_paid: Number(order.total_amount) || 0,
+          // A phone keyed at settlement is kept on the check, so the customer's
+          // card shows this sale and a later re-read never loses the identity.
+          ...(settlePhone && settlePhone !== order.customer_phone
+            ? { customer_phone: settlePhone }
+            : {}),
+        },
       });
 
       // ── Loyalty earning (table / waiter check) ──
@@ -968,10 +977,17 @@ Deno.serve(async (req) => {
           { $set: { 'items.$.fired_at': confirmAt, 'items.$.item_status': 'pending' } }
         );
       }
-      await base44.asServiceRole.entities.Order.updateMany(
-        { id: order_id },
-        { $set: { awaiting_confirmation: false, status: 'confirmed' } }
-      );
+      await setOrderStatus({
+        base44: base44.asServiceRole,
+        orderId: order_id,
+        toStatus: 'confirmed',
+        patch: { awaiting_confirmation: false },
+        actor: confirmer
+          ? { id: confirmer.id, name: confirmer.name, type: 'pos' }
+          : { name: 'POS', type: 'pos' },
+        reason: 'guest QR order confirmed',
+        force: true,
+      });
 
       if (confirmer) {
         try {

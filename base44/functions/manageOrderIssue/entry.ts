@@ -5,6 +5,7 @@ import {
 } from '../../shared/orderIssues.ts';
 import { getAccessToken, squareApi } from '../../shared/squareClient.ts';
 import { clawbackOrderPoints } from '../../shared/loyaltyClawback.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 import { reportCreditNoteToKpra } from '../../shared/kpraReporting.ts';
 import {
   squareCheckoutAvailability, buildSquareRefundRequest,
@@ -51,17 +52,31 @@ async function doCancel(base44: any, user: any, body: any) {
   const vendorId = order.vendor_id;
   const vendor = await loadVendor(base44, vendorId, user);
 
-  await base44.entities.Order.update(order_id, {
-    status: 'cancelled',
-    cancellation: {
-      reason,
-      note: note || '',
-      initiator: user.role === 'admin' ? 'admin' : 'vendor',
-      cancelled_by_id: user.id,
-      cancelled_by_name: user.full_name || vendor?.vendor_store_name || 'Staff',
-      cancelled_at: new Date().toISOString(),
-      share_reason_with_customer: !!share_reason_with_customer,
+  // ONE write through the canonical writer; the frozen cancellation record
+  // rides the same update. This path runs its own loyalty/refund handling
+  // below, so the writer's hooks stay off — nothing fires twice.
+  await setOrderStatus({
+    base44,
+    order,
+    toStatus: 'cancelled',
+    patch: {
+      cancellation: {
+        reason,
+        note: note || '',
+        initiator: user.role === 'admin' ? 'admin' : 'vendor',
+        cancelled_by_id: user.id,
+        cancelled_by_name: user.full_name || vendor?.vendor_store_name || 'Staff',
+        cancelled_at: new Date().toISOString(),
+        share_reason_with_customer: !!share_reason_with_customer,
+      },
     },
+    actor: {
+      id: user.id,
+      name: user.full_name || vendor?.vendor_store_name || 'Staff',
+      type: user.role === 'admin' ? 'admin' : 'vendor',
+    },
+    reason,
+    force: true,
   });
 
   // Loyalty: an order that earned points gives them back, and points it spent

@@ -5,8 +5,7 @@ import { failedPaymentWorkGate } from '../../shared/cardPending.ts';
 import { customerCancelFailedGate } from '../../shared/customerCancelGate.ts';
 import { switchPaymentMethodGate } from '../../shared/switchPaymentGate.ts';
 import { manualVerificationWorkGate } from '../../shared/manualPayments.ts';
-import { clawbackOrderPoints } from '../../shared/loyaltyClawback.ts';
-import { releaseTableWhenOrderDone, isOrderDoneStatus } from '../../shared/tableOccupancy.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
 // The ONE gated entry for order status changes. Every writer that can move an
 // order to a gated status (out_for_delivery / delivered) routes through
@@ -142,46 +141,24 @@ async function setStatus(base44: any, user: any, body: any) {
       share_reason_with_customer: cancellationIn.share_reason_with_customer !== false,
     };
   }
-  const updated = await base44.entities.Order.update(order.id, { status, ...(cancellation ? { cancellation } : {}) });
-
-  // A completed dine-in order frees its table (done → available), unless
-  // another party is still seated on it. Best-effort: never blocks the status.
-  if (isOrderDoneStatus(status) && order.table_id) {
-    await releaseTableWhenOrderDone(base44, order.vendor_id, order.table_id, order.id);
-  }
-
-  // Loyalty: a cancelled order gives back exactly the points it moved (earned
-  // points off the wallet, points it spent back on). Idempotent and
-  // best-effort — it can never block the status change.
-  if (status === 'cancelled') {
-    await clawbackOrderPoints(base44, {
-      order_id: order.id, order_number: order.order_number, reason: 'cancelled',
-    }).catch(() => {});
-  }
-
-  // Auto-dispatch to Uber when an order is marked READY.
-  if (status === 'ready') {
-    try {
-      const isDelivery = order.delivery_type === 'delivery' || order.order_type === 'delivery';
-      if (isDelivery && order.payment_status === 'paid') {
-        const cfgs = await base44.entities.DeliveryPartnerConfig
-          .filter({ vendor_id: order.vendor_id, partner: 'uber_direct' }).catch(() => []);
-        const cfg = cfgs && cfgs[0];
-        if (cfg && cfg.is_active && cfg.auto_dispatch) {
-          const existing = await base44.entities.DeliveryDispatch
-            .filter({ order_id: order.id, partner: 'uber_direct' }).catch(() => []);
-          const active = (existing || []).some(
-            (d: any) => !['failed', 'cancelled', 'delivered'].includes(d.status));
-          if (!active) {
-            await base44.functions.invoke('manageUberDelivery',
-              { action: 'dispatch', order_id: order.id });
-          }
-        }
-      }
-    } catch (_) { /* swallow: never block the status change; failures are
-                     already recorded as a DeliveryDispatch and shown in the
-                     Uber Failed-alerts panel */ }
-  }
+  // ONE write, through the canonical writer: the frozen cancellation record
+  // rides the same update as the status, and the transition hooks (table
+  // release, loyalty clawback, Uber auto-dispatch) fire from there — once.
+  const { order: updated } = await setOrderStatus({
+    base44,
+    order,
+    toStatus: status,
+    patch: cancellation ? { cancellation } : {},
+    actor: {
+      id: user.id,
+      name: user.full_name || user.vendor_store_name || 'Vendor',
+      type: (user.role === 'admin' && order.vendor_id !== user.id) ? 'admin' : 'vendor',
+    },
+    reason: cancellation?.reason || '',
+    sideEffects: true,
+    // A vendor may still cancel a delivered order from the board, as before.
+    force: true,
+  });
 
   return Response.json({ ok: true, order_id: order.id, status, order: updated });
 }
@@ -220,13 +197,19 @@ async function customerCancel(base44: any, user: any, body: any) {
     cancelled_at: new Date().toISOString(),
     share_reason_with_customer: true,
   };
-  const updated = await base44.entities.Order.update(order.id, { status: 'cancelled', cancellation });
-
   // The customer cancelling their own failed order reverses its loyalty too
-  // (an earlier payment attempt may have credited it).
-  await clawbackOrderPoints(base44, {
-    order_id: order.id, order_number: order.order_number, reason: 'cancelled',
-  }).catch(() => {});
+  // (an earlier payment attempt may have credited it) — the writer's cancel
+  // hook, fired once, exactly as before.
+  const { order: updated } = await setOrderStatus({
+    base44,
+    order,
+    toStatus: 'cancelled',
+    patch: { cancellation },
+    actor: { id: user.id, name: user.full_name || 'Customer', type: 'customer' },
+    reason: cancellation.reason,
+    sideEffects: true,
+    force: true,
+  });
 
   return Response.json({ ok: true, order_id: order.id, status: 'cancelled', order: updated });
 }
@@ -269,7 +252,7 @@ async function switchToPickup(base44: any, user: any, body: any) {
 
   const fee = Number(order.delivery_fee) || 0;
   const paid = order.payment_status === 'paid';
-  const patch: any = { delivery_type: 'pickup', order_type: 'pickup', status: 'ready' };
+  const patch: any = { delivery_type: 'pickup', order_type: 'pickup' };
   if (fee > 0) {
     patch.delivery_fee = 0;
     if (!paid) {
@@ -280,7 +263,19 @@ async function switchToPickup(base44: any, user: any, body: any) {
     // refund workflow (manageOrderIssue) BEFORE this action — money never
     // moves in this function.
   }
-  const updated = await base44.entities.Order.update(order.id, patch);
+  const { order: updated } = await setOrderStatus({
+    base44,
+    order,
+    toStatus: 'ready',
+    patch,
+    actor: {
+      id: user.id,
+      name: user.full_name || user.vendor_store_name || 'Vendor',
+      type: (user.role === 'admin' && order.vendor_id !== user.id) ? 'admin' : 'vendor',
+    },
+    reason: 'switched to pickup',
+    force: true,
+  });
   return Response.json({
     ok: true,
     order_id: order.id,
