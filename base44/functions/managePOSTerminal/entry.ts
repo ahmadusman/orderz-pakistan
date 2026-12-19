@@ -20,6 +20,7 @@ import { kitchenPaymentVisible, kitchenPaymentQueryClause, failedPaymentWorkGate
 import { ensurePosTillSession } from '../../shared/posTillSession.ts';
 import { handlePrintBridgeAction } from './printBridge.ts';
 import { generateTerminalToken, hashPin } from './posAuth.ts';
+import { getVendor as resolveVendorById } from '../../shared/posTerminalAdmin.ts';
 import { SUSPEND_ACTIONS, handleSuspendedAction } from './suspendedSales.ts';
 import { CUSTOMER_DISPLAY_ACTIONS, handleCustomerDisplayAction } from './customerDisplay.ts';
 import { handleVoidCheckLine } from './voidCheckLine.ts';
@@ -51,28 +52,11 @@ Deno.serve(async (req) => {
       return terminals.length > 0 ? terminals[0] : null;
     }
 
+    // One resolution shared with the dashboard (shared/posTerminalAdmin), so the
+    // till and the dashboard can never disagree — and an admin-created listing's
+    // UUID vendor id is never sent to the User collection as a record id.
     async function getVendor(vendorId) {
-      const vendors = await base44.asServiceRole.entities.User.filter({
-        id: vendorId,
-      });
-      if (vendors[0]) return vendors[0];
-      // Admin-created listings have no User record: their plan (and therefore
-      // their POS/waiter entitlement) lives on the PublicVendorProfile. Same
-      // resolution as shared/posTerminalAdmin.getVendor, so the till and the
-      // dashboard can never disagree.
-      const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({
-        vendor_id: vendorId,
-      });
-      const p = profiles[0];
-      if (!p) return null;
-      return {
-        id: p.vendor_id,
-        subscription_package: p.subscription_package,
-        is_claimed_listing: p.claim_status === "claimed",
-        vendor_store_name: p.vendor_store_name,
-        vendor_currency: p.vendor_currency,
-        _profile_id: p.id,
-      };
+      return resolveVendorById(base44, vendorId);
     }
 
     // Reads the SAME effective settings the admin Feature Control panel shows.

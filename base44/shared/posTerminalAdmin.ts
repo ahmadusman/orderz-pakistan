@@ -17,16 +17,18 @@ export function generateTerminalToken(): string {
   return raw.slice(0, 4) + "-" + raw.slice(4, 8) + "-" + raw.slice(8, 12);
 }
 
-// Base44 record ids are 24 hex characters. An admin-created listing carries a
-// random UUID instead, and asking the User collection for one by `id` throws
-// "invalid Query: ID is not Valid record id" — so a User is only looked up for
-// a real record id; anything else goes straight to the profile below.
-const RECORD_ID_RE = /^[0-9a-f]{24}$/i;
-
 export async function getVendor(base44: any, vendorId: string) {
-  const vendors = RECORD_ID_RE.test(vendorId || '')
-    ? await base44.asServiceRole.entities.User.filter({ id: vendorId })
-    : [];
+  if (!vendorId) return null;
+  // An admin-created listing carries a random UUID as its vendor id, and asking
+  // the User collection for one by `id` throws "invalid Query: ID is not Valid
+  // record id". That failure falls through to the profile below rather than
+  // escaping as a 500.
+  let vendors: any[] = [];
+  try {
+    vendors = (await base44.asServiceRole.entities.User.filter({ id: vendorId })) || [];
+  } catch (_) {
+    vendors = [];
+  }
   if (vendors[0]) return vendors[0];
   // Admin-created listings have NO User record — the plan lives on the
   // PublicVendorProfile. Without this fallback the dashboard's POS actions

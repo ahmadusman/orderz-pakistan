@@ -50,9 +50,16 @@ export type LoyaltyPlanCheck = { ok: boolean; vendor: any | null; package: strin
 export async function loyaltyEntitled(base44: any, vendor_id: string): Promise<LoyaltyPlanCheck> {
   if (!vendor_id) return { ok: false, vendor: null, package: null };
 
-  const vendor = rowsOf(
-    await base44.asServiceRole.entities.User.filter({ id: vendor_id })
-  )[0] || null;
+  // An admin-created listing has no User record — its vendor id is a UUID, and
+  // asking the User collection for it by `id` throws "invalid Query: ID is not
+  // Valid record id". That is the missing-record case this module already fails
+  // open on, so the throw is caught rather than escaping as a 500.
+  let vendor: any = null;
+  try {
+    vendor = rowsOf(await base44.asServiceRole.entities.User.filter({ id: vendor_id }))[0] || null;
+  } catch (_) {
+    vendor = null;
+  }
 
   if (!vendor) return { ok: true, vendor: null, package: null };
 
