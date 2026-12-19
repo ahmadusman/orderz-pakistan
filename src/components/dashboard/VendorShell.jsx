@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
-import { normalizePackage } from '@/lib/packageTier';
 import { effectivePlanTier } from '@/lib/trialStatus';
 import { isItemLocked } from '@/lib/vendorNav';
 import { VENDOR_MODULES, moduleItems, resolveActiveNav } from '@/lib/vendorNavModules';
@@ -88,7 +87,10 @@ export default function VendorShell({ children }) {
   }
 
   const effectiveTier = effectivePlanTier(user);
-  const effectivePackage = user._is_unclaimed_listing ? 'standard' : normalizePackage(user.subscription_package);
+  // One tier source for the rail, the sub-tabs and the route guard: an
+  // admin-created listing reads the package set on it, never a forced 'standard'
+  // (that showed every All-in-One module as locked on such a listing).
+  const effectivePackage = effectiveTier;
   const menuUrl = `${window.location.origin}${createPageUrl('CustomerMenu')}?vendor=${user.id}`;
   const { module: activeModule } = resolveActiveNav(location.pathname);
 

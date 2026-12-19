@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { capClaimedPackage } from '@/lib/packageTier';
+import { effectivePlanTier } from '@/lib/trialStatus';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, priceDeltaFrom, getPlanByTier, minPlanFor } from '@/lib/vendorNav';
 import { formatPKR } from '@/lib/plans';
@@ -25,8 +25,7 @@ export default function FeaturePreview() {
 
   const item = NAV_ITEMS_BY_ID[moduleId];
 
-  const isUnclaimed = !!user?._is_unclaimed_listing;
-  const effectiveTier = user ? (isUnclaimed ? 'standard' : capClaimedPackage(user.subscription_package, user.is_claimed_listing)) : 'starter';
+  const effectiveTier = effectivePlanTier(user);
   const locked = item ? isItemLocked(item, effectiveTier) : false;
 
   // If the module doesn't exist or the vendor already has it, don’t pretend —

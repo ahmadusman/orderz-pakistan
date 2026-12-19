@@ -7,7 +7,7 @@ import { createPageUrl } from '@/utils';
 import { getPublicOrigin } from '@/lib/publicOrigin';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { isItemLocked, NAV_ITEMS_BY_ID } from '@/lib/vendorNav';
-import { capClaimedPackage } from '@/lib/packageTier';
+import { effectivePlanTier } from '@/lib/trialStatus';
 import FeatureGateScreen from '@/components/dashboard/FeatureGateScreen';
 import FloorPlanView from '@/components/tables/FloorPlanView';
 import FloorPlanEditor from '@/components/tables/FloorPlanEditor';
@@ -359,7 +359,7 @@ export default function DiningTableManager() {
     );
   }
 
-  const effectiveTier = user._is_unclaimed_listing ? 'standard' : capClaimedPackage(user.subscription_package, user.is_claimed_listing);
+  const effectiveTier = effectivePlanTier(user);
   if (isItemLocked(NAV_ITEMS_BY_ID['tables'], effectiveTier)) {
     if (isStandalone) {
       return (

@@ -155,13 +155,16 @@ describe('plan gating', () => {
       expect(resolveModuleGate(allInOneModule.id, user, null).status).toBe('locked');
     });
 
-    it('unclaimed admin-created listings stay Standard even past a trial', () => {
-      const user = {
-        subscription_package: 'all_in_one',
-        _is_unclaimed_listing: true,
-        is_trial_active: false,
-        trial_end_date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-      };
+    it('an unclaimed listing honours the package the admin set on it', () => {
+      // The pseudo-user useEffectiveVendor builds from the PublicVendorProfile:
+      // no User record, so no trial fields — the listing's package is the plan.
+      const user = { subscription_package: 'all_in_one', _is_unclaimed_listing: true };
+      expect(effectivePlanTier(user)).toBe('all_in_one');
+      expect(resolveModuleGate(allInOneModule.id, user, null).status).toBe('entitled');
+    });
+
+    it('a CLAIMED listing is still capped at Standard', () => {
+      const user = { subscription_package: 'all_in_one', is_claimed_listing: true };
       expect(effectivePlanTier(user)).toBe('standard');
     });
   });

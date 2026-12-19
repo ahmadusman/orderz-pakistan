@@ -62,8 +62,13 @@ export function getTrialStage(user) {
 // payment locks every paid feature until the vendor subscribes.
 export function effectivePlanTier(user) {
   if (!user) return 'starter';
-  if (user._is_unclaimed_listing) return 'standard'; // admin-created listings stay Standard
   if (getTrialStage(user) === 'blocked') return 'starter';
+  // An admin-created listing has no User record: the effective user is built
+  // from its PublicVendorProfile, so the package the admin set ON THE LISTING is
+  // the entitlement (forcing 'standard' here locked All-in-One modules for a
+  // listing whose own package read all_in_one). The claimed-restaurant cap still
+  // applies — claimRestaurant sets is_claimed_listing — so a restaurant that
+  // claims a listing stays Standard until it pays.
   return capClaimedPackage(user.subscription_package, user.is_claimed_listing);
 }
 

@@ -19,7 +19,25 @@ export function generateTerminalToken(): string {
 
 export async function getVendor(base44: any, vendorId: string) {
   const vendors = await base44.asServiceRole.entities.User.filter({ id: vendorId });
-  return vendors[0] || null;
+  if (vendors[0]) return vendors[0];
+  // Admin-created listings have NO User record — the plan lives on the
+  // PublicVendorProfile. Without this fallback the dashboard's POS actions
+  // resolved "no vendor" for such a listing and refused with 401, even though
+  // the admin had set a package on it. claim_status "claimed" is the same cap
+  // the claim flow records via is_claimed_listing.
+  const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({
+    vendor_id: vendorId,
+  });
+  const p = profiles[0];
+  if (!p) return null;
+  return {
+    id: p.vendor_id,
+    subscription_package: p.subscription_package,
+    is_claimed_listing: p.claim_status === "claimed",
+    vendor_store_name: p.vendor_store_name,
+    vendor_currency: p.vendor_currency,
+    _profile_id: p.id,
+  };
 }
 
 // Same resolution the admin Feature Control panel and the till gate use: every

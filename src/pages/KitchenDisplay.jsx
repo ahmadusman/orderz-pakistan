@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { isItemLocked, NAV_ITEMS_BY_ID } from '@/lib/vendorNav';
-import { capClaimedPackage } from '@/lib/packageTier';
+import { effectivePlanTier } from '@/lib/trialStatus';
 import { channelOf } from '@/lib/orderChannel';
 import FeatureGateScreen from '@/components/dashboard/FeatureGateScreen';
 import useStandalone from '@/hooks/useStandalone';
@@ -186,7 +186,7 @@ export default function KitchenDisplay() {
     );
   }
 
-  const effectiveTier = user._is_unclaimed_listing ? 'standard' : capClaimedPackage(user.subscription_package, user.is_claimed_listing);
+  const effectiveTier = effectivePlanTier(user);
   if (isItemLocked(NAV_ITEMS_BY_ID['kitchen'], effectiveTier)) {
     if (isStandalone) {
       return (
