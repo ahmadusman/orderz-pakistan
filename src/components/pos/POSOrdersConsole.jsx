@@ -22,7 +22,7 @@ import POSManagerActionDialog from './POSManagerActionDialog';
 // dashboard show the same order the same way. Every write goes through the
 // terminal-token server action, which routes to the single status writer.
 export default function POSOrdersConsole({
-  open, onOpenChange, terminalToken, currency, orders = [], loading, onRefresh,
+  open, onOpenChange, terminalToken, currency, orders = [], recent = [], loading, onRefresh,
   riders = [], uberAvailable = false,
 }) {
   const [filter, setFilter] = useState('all');
@@ -39,6 +39,7 @@ export default function POSOrdersConsole({
     { id: 'new', label: 'New' },
     { id: 'working', label: 'In progress' },
     { id: 'ready', label: 'Ready' },
+    { id: 'done', label: 'Done' },
   ];
 
   const matches = (o) => {
@@ -47,7 +48,15 @@ export default function POSOrdersConsole({
     if (filter === 'ready') return ['ready', 'out_for_delivery'].includes(o.status);
     return true;
   };
-  const visible = orders.filter(matches);
+  // "Done" switches the panel to the FINISHED orders — every channel, the
+  // till's own counter sales included — so a cashier can look up a sale to
+  // reprint, check or refund it. Every other filter reads the live queue.
+  //
+  // A till whose queue is empty opens on its finished orders instead of an
+  // empty screen: "nothing live" must never read as "no orders at all".
+  const view = filter === 'all' && orders.length === 0 && recent.length > 0 ? 'done' : filter;
+  const done = view === 'done';
+  const visible = done ? recent : orders.filter(matches);
   const newCount = orders.filter((o) => ['pending', 'scheduled'].includes(o.status)).length;
 
   const run = async (order, op, reason) => {
@@ -95,7 +104,8 @@ export default function POSOrdersConsole({
             <div>
               <p className="text-white font-bold text-sm">Orders</p>
               <p className="text-[11px] text-gray-400">
-                {orders.length} live{newCount > 0 ? ` · ${newCount} new` : ''}
+                {done ? `${recent.length} done` : `${orders.length} live`}
+                {!done && newCount > 0 ? ` · ${newCount} new` : ''}
               </p>
             </div>
           </div>
@@ -123,7 +133,7 @@ export default function POSOrdersConsole({
               key={f.id}
               onClick={() => setFilter(f.id)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${
-                filter === f.id
+                view === f.id
                   ? 'bg-blue-600 text-white'
                   : 'bg-white/5 text-gray-400 hover:text-white'
               }`}
@@ -135,14 +145,14 @@ export default function POSOrdersConsole({
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
-          {loading && orders.length === 0 ? (
+          {loading && visible.length === 0 ? (
             <div className="flex justify-center py-12">
               <div className="w-6 h-6 border-2 border-gray-700 border-t-blue-500 rounded-full animate-spin" />
             </div>
           ) : visible.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <ShoppingBag className="w-10 h-10 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">No live orders here</p>
+              <p className="text-sm">{done ? 'No finished orders yet' : 'No live orders here'}</p>
             </div>
           ) : (
             // .vd-scope is the dashboard theme root — the Order Management

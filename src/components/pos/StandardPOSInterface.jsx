@@ -115,6 +115,7 @@ export default function StandardPOSInterface({
   // whether the slide-over is open. All three live in this persistent shell, so
   // opening the console from any state never touches the transaction below it.
   const [consoleOrders, setConsoleOrders] = useState([]);
+  const [consoleRecent, setConsoleRecent] = useState([]);
   const [consoleNewCount, setConsoleNewCount] = useState(0);
   const [consoleLoading, setConsoleLoading] = useState(false);
   // Dispatch targets for the console's manager actions, and whether Uber Direct
@@ -314,6 +315,7 @@ export default function StandardPOSInterface({
       });
       if (res.data.success) {
         setConsoleOrders(res.data.orders || []);
+        setConsoleRecent(res.data.recent || []);
         setConsoleNewCount(res.data.new_count || 0);
         setConsoleRiders(res.data.riders || []);
         setConsoleUberAvailable(!!res.data.uber_available);
@@ -1141,6 +1143,7 @@ export default function StandardPOSInterface({
           terminalToken={terminalToken}
           currency={currency}
           orders={consoleOrders}
+          recent={consoleRecent}
           loading={consoleLoading}
           onRefresh={loadConsoleOrders}
           riders={consoleRiders}
@@ -1923,6 +1926,7 @@ export default function StandardPOSInterface({
         terminalToken={terminalToken}
         currency={currency}
         orders={consoleOrders}
+        recent={consoleRecent}
         loading={consoleLoading}
         onRefresh={loadConsoleOrders}
         riders={consoleRiders}

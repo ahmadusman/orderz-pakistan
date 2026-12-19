@@ -41,6 +41,36 @@ export const ORDERS_CONSOLE_ACTIONS = new Set([
   'order_console_action',
 ]);
 
+// One order as the till needs it — shared by the live queue and the recent
+// list, so the two can never drift apart.
+function projectOrder(o: any, issuesByOrder: Record<string, any[]>) {
+  return {
+    id: o.id,
+    order_number: o.order_number,
+    customer_name: o.customer_name,
+    customer_phone: o.customer_phone,
+    items: o.items || [],
+    subtotal: o.subtotal,
+    total_amount: o.total_amount,
+    // Money actually collected / returned, so the row's paid-vs-due figure is
+    // honest on a finished order too (a short COD sale or a refunded one).
+    amount_paid: o.amount_paid,
+    refund_total: o.refund_total,
+    tip_amount: o.tip_amount,
+    order_type: o.order_type,
+    delivery_type: o.delivery_type,
+    source: o.source,
+    status: o.status,
+    payment_status: o.payment_status,
+    payment_method: o.payment_method,
+    table_number: o.table_number,
+    scheduled_for: o.scheduled_for,
+    notes: o.notes || '',
+    created_date: o.created_date,
+    issues: issuesByOrder[o.id] || [],
+  };
+}
+
 export async function handleOrdersConsoleAction({
   base44, action, body, findTerminal, assertPOSEntitled,
 }: {
@@ -100,6 +130,22 @@ export async function handleOrdersConsoleAction({
       });
     }
 
+    // The recent (finished) orders — the cashier's lookup, deliberately kept
+    // OUT of the live queue so the queue keeps meaning "work to do". This is
+    // what the till opens to reprint a receipt, check what was sold or refund,
+    // and it includes every channel (the till's own counter sales too) because
+    // it is history, not a work list.
+    const recent = await base44.asServiceRole.entities.Order
+      .filter(
+        {
+          vendor_id: terminal.vendor_id,
+          status: { $in: ['delivered', 'completed', 'cancelled'] },
+        },
+        '-created_date',
+        25
+      )
+      .catch(() => []);
+
     return Response.json({
       success: true,
       // An order nobody has confirmed yet is the cashier's action item — that
@@ -112,26 +158,8 @@ export async function handleOrdersConsoleAction({
       riders: (riders || [])
         .filter((r: any) => r.current_status !== 'on_delivery')
         .map((r: any) => ({ id: r.id, name: r.name, phone: r.phone })),
-      orders: visible.map((o: any) => ({
-        id: o.id,
-        order_number: o.order_number,
-        customer_name: o.customer_name,
-        customer_phone: o.customer_phone,
-        items: o.items || [],
-        subtotal: o.subtotal,
-        total_amount: o.total_amount,
-        order_type: o.order_type,
-        delivery_type: o.delivery_type,
-        source: o.source,
-        status: o.status,
-        payment_status: o.payment_status,
-        payment_method: o.payment_method,
-        table_number: o.table_number,
-        scheduled_for: o.scheduled_for,
-        notes: o.notes || '',
-        created_date: o.created_date,
-        issues: issuesByOrder[o.id] || [],
-      })),
+      orders: visible.map((o: any) => projectOrder(o, issuesByOrder)),
+      recent: (recent || []).map((o: any) => projectOrder(o, issuesByOrder)),
     });
   }
 
