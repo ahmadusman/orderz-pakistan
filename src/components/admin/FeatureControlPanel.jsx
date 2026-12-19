@@ -12,6 +12,7 @@ import { NAV_GROUPS } from '@/lib/vendorNav';
 import { packageDisplayName } from '@/lib/planOptions';
 import { normalizePackage } from '@/lib/packageTier';
 import { resolvePlatformSettings } from '@/lib/platformSettings';
+import { toast } from '@/lib/dialogs';
 
 // Everything an admin may switch off. Core modules (dashboard, orders,
 // menu_items, settings) carry toggleable: false in the registry and are never
@@ -54,14 +55,22 @@ export default function FeatureControlPanel() {
 
   // The ONLY write path, and it carries exactly two fields: feature_flags and
   // vendor_feature_overrides. Nothing else on PlatformSettings is touched.
+  //
+  // Every save RE-READS the stored settings before writing. Building the map
+  // from the snapshot the page loaded with meant a second click (or a click
+  // made before the post-save refetch landed) wrote an older map over the
+  // newer one, so switches flipped back after a refresh. A failed write is
+  // surfaced too — it used to be silent.
   const saveSettingsMutation = useMutation({
-    mutationFn: async ({ feature_flags, vendor_feature_overrides }) => {
-      if (settings?.id) {
-        return base44.entities.PlatformSettings.update(settings.id, { feature_flags, vendor_feature_overrides });
-      }
-      return base44.entities.PlatformSettings.create({ setting_key: 'main', feature_flags, vendor_feature_overrides });
+    mutationFn: async (transform) => {
+      const all = await base44.entities.PlatformSettings.filter({ setting_key: 'main' });
+      const fresh = resolvePlatformSettings(all) || {};
+      const next = transform(fresh);
+      if (fresh.id) return base44.entities.PlatformSettings.update(fresh.id, next);
+      return base44.entities.PlatformSettings.create({ setting_key: 'main', ...next });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['platform-settings-features'] }),
+    onError: (error) => toast.error('Could not save the feature switch: ' + (error?.message || 'unknown error')),
   });
 
   // An ABSENT key reads as ON. Only an explicit false disables a module.
@@ -78,33 +87,38 @@ export default function FeatureControlPanel() {
     return getSystemFlag(flagKey);
   };
 
-  const toggleSystemFlag = (flagKey) => {
-    const feature_flags = { ...(settings?.feature_flags || {}), [flagKey]: !getSystemFlag(flagKey) };
-    saveSettingsMutation.mutate({
-      feature_flags,
-      vendor_feature_overrides: settings?.vendor_feature_overrides || {},
+  const toggleSystemFlag = (flagKey) =>
+    saveSettingsMutation.mutate((fresh) => {
+      const current = fresh?.feature_flags?.[flagKey] !== false;
+      return {
+        feature_flags: { ...(fresh?.feature_flags || {}), [flagKey]: !current },
+        vendor_feature_overrides: fresh?.vendor_feature_overrides || {},
+      };
     });
-  };
 
   // A per-vendor click writes the value the admin just chose. When that value
   // matches the system setting the override is DELETED instead, so the vendor
   // follows the global switch again.
-  const toggleVendorOverride = (vendorId, flagKey, systemValue) => {
-    const nextValue = !effectiveValue(vendorId, flagKey);
-    const overrides = { ...(settings?.vendor_feature_overrides || {}) };
-    const vendorObj = { ...(overrides[vendorId] || {}) };
+  const toggleVendorOverride = (vendorId, flagKey) =>
+    saveSettingsMutation.mutate((fresh) => {
+      const systemValue = fresh?.feature_flags?.[flagKey] !== false;
+      const override = fresh?.vendor_feature_overrides?.[vendorId]?.[flagKey];
+      const current = override === false ? false : override === true ? true : systemValue;
+      const nextValue = !current;
+      const overrides = { ...(fresh?.vendor_feature_overrides || {}) };
+      const vendorObj = { ...(overrides[vendorId] || {}) };
 
-    if (nextValue === systemValue) delete vendorObj[flagKey];
-    else vendorObj[flagKey] = nextValue;
+      if (nextValue === systemValue) delete vendorObj[flagKey];
+      else vendorObj[flagKey] = nextValue;
 
-    if (Object.keys(vendorObj).length === 0) delete overrides[vendorId];
-    else overrides[vendorId] = vendorObj;
+      if (Object.keys(vendorObj).length === 0) delete overrides[vendorId];
+      else overrides[vendorId] = vendorObj;
 
-    saveSettingsMutation.mutate({
-      feature_flags: settings?.feature_flags || {},
-      vendor_feature_overrides: overrides,
+      return {
+        feature_flags: fresh?.feature_flags || {},
+        vendor_feature_overrides: overrides,
+      };
     });
-  };
 
   // Vendors the admin explicitly blocked while the global switch is ON — the
   // case where the panel reads "on" but that vendor's screen is refused.
@@ -315,7 +329,6 @@ export default function FeatureControlPanel() {
                               <div className="grid md:grid-cols-2 gap-2">
                                 {modules.map((f) => {
                                   const Icon = f.icon;
-                                  const systemValue = getSystemFlag(f.flagKey);
                                   const override = getVendorOverride(vendor.id, f.flagKey);
                                   const hasOverride = override !== undefined;
                                   return (
@@ -336,7 +349,7 @@ export default function FeatureControlPanel() {
                                       </div>
                                       <Switch
                                         checked={effectiveValue(vendor.id, f.flagKey)}
-                                        onCheckedChange={() => toggleVendorOverride(vendor.id, f.flagKey, systemValue)}
+                                        onCheckedChange={() => toggleVendorOverride(vendor.id, f.flagKey)}
                                         disabled={saving}
                                       />
                                     </div>
