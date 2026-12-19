@@ -164,23 +164,11 @@ export function isEntitled(
   return TIER_RANK[tier] >= TIER_RANK[min];
 }
 
-// Claimed restaurants (admin-created listings claimed via the Claim flow) are
-// capped at Standard: even if their stored package reads all_in_one, no
-// All-in-One module is ever entitled. Backend callers pass the vendor record's
-// is_claimed_listing flag; mirrors capClaimedPackage in src/lib/packageTier.js.
-export function capClaimed(pkg: string | null | undefined, isClaimed: boolean | undefined | null): string {
-  const tier = normalizePackage(pkg);
-  return isClaimed && tier === "all_in_one" ? "standard" : tier;
-}
-
-export function isEntitledCapped(
-  pkg: string | null | undefined,
-  moduleId: string,
-  isClaimed: boolean | undefined | null,
-  settings?: any | null,
-): boolean {
-  return isEntitled(capClaimed(pkg, isClaimed), moduleId, settings);
-}
+// No claimed-listing cap: claiming a listing starts it on Standard
+// (claimRestaurant writes that), but the stored package is the entitlement.
+// The old permanent cap silently knocked a granted/paid All-in-One back to
+// Standard, so backend gates refused modules the vendor had bought.
+// Mirrors effectivePlanTier in src/lib/trialStatus.js.
 
 // PlatformSettings is a singleton keyed 'main', but several admin surfaces
 // create it lazily (feature control, payment gateways, content), so more than

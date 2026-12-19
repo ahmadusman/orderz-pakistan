@@ -15,7 +15,7 @@
 // because a lookup raced would be worse than granting them. A record that IS
 // found is judged strictly.
 
-import { isEntitledCapped, resolvePlatformSettings } from './planGating.ts';
+import { isEntitled, resolvePlatformSettings } from './planGating.ts';
 
 function rowsOf(res: any): any[] {
   return Array.isArray(res) ? res : (res?.items || []);
@@ -66,7 +66,7 @@ export async function loyaltyEntitled(base44: any, vendor_id: string): Promise<L
   const pkg = vendor.subscription_package || null;
   const settings = await loadSettings(base44);
   return {
-    ok: isEntitledCapped(pkg, 'loyalty', vendor.is_claimed_listing, settings),
+    ok: isEntitled(pkg, 'loyalty', settings),
     vendor,
     package: pkg,
   };

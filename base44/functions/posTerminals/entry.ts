@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { isEntitledCapped, isAdminDisabled } from '../../shared/planGating.ts';
+import { isEntitled, isAdminDisabled } from '../../shared/planGating.ts';
 import {
   generateTerminalToken,
   getPlatformSettings,
@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     if (action === 'generate_token') {
       const ps = await getPlatformSettings(base44);
       // A vendor whose plan does not include POS cannot create a terminal.
-      if (!isEntitledCapped(vendor.subscription_package, 'pos', vendor.is_claimed_listing, ps))
+      if (!isEntitled(vendor.subscription_package, 'pos', ps))
         return Response.json(
           { error: 'Your plan does not include the POS system. Upgrade to All-in-One to create a POS terminal.' },
           { status: 403 },

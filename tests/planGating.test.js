@@ -163,9 +163,11 @@ describe('plan gating', () => {
       expect(resolveModuleGate(allInOneModule.id, user, null).status).toBe('entitled');
     });
 
-    it('a CLAIMED listing is still capped at Standard', () => {
+    it('a CLAIMED listing keeps the package it was granted', () => {
+      // Claiming starts a store on Standard, but a later All-in-One grant must
+      // stick — otherwise a store that paid is told to upgrade forever.
       const user = { subscription_package: 'all_in_one', is_claimed_listing: true };
-      expect(effectivePlanTier(user)).toBe('standard');
+      expect(effectivePlanTier(user)).toBe('all_in_one');
     });
   });
 

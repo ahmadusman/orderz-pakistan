@@ -71,7 +71,7 @@ export default function AdminVendorActions({ summary, onChanged }) {
           <SelectContent>
             <SelectItem value="starter">Starter</SelectItem>
             <SelectItem value="standard">Standard</SelectItem>
-            {!summary.is_claimed_listing && <SelectItem value="all_in_one">All-in-One</SelectItem>}
+            <SelectItem value="all_in_one">All-in-One</SelectItem>
           </SelectContent>
         </Select>
         <Select value={grantMonths} onValueChange={setGrantMonths}>

@@ -26,13 +26,8 @@ export function isAllInOneTier(pkg) {
   return normalizePackage(pkg) === 'all_in_one';
 }
 
-/**
- * Claimed restaurants (admin-created listings claimed through the Claim flow)
- * are capped at the Standard package: even if their stored package reads
- * all_in_one, no All-in-One feature is ever available to them. Call this at
- * every tier-evaluation site that has the vendor record at hand.
- */
-export function capClaimedPackage(pkg, isClaimed) {
-  const tier = normalizePackage(pkg);
-  return isClaimed && tier === 'all_in_one' ? 'standard' : tier;
-}
+// NOTE: there is deliberately NO claimed-listing cap any more. Claiming a
+// listing already STARTS it on Standard (claimRestaurant writes it), but the
+// old permanent cap then silently knocked any later All-in-One grant back to
+// Standard — so an admin could set All-in-One and the store kept asking the
+// vendor to upgrade. The stored package is now the single source of truth.

@@ -9,7 +9,7 @@
 //   critical — trial active, 0-2 days left→ prominent red card (NOT dismissible)
 //   blocked  — trial ended, no active sub  → persistent red card (NOT dismissible)
 
-import { normalizePackage, capClaimedPackage } from '@/lib/packageTier';
+import { normalizePackage } from '@/lib/packageTier';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -67,13 +67,12 @@ export function effectivePlanTier(user) {
   // module showed up locked/grey on the admin's own dashboard after a reload.
   if (user.role === 'admin') return 'all_in_one';
   if (getTrialStage(user) === 'blocked') return 'starter';
-  // An admin-created listing has no User record: the effective user is built
-  // from its PublicVendorProfile, so the package the admin set ON THE LISTING is
-  // the entitlement (forcing 'standard' here locked All-in-One modules for a
-  // listing whose own package read all_in_one). The claimed-restaurant cap still
-  // applies — claimRestaurant sets is_claimed_listing — so a restaurant that
-  // claims a listing stays Standard until it pays.
-  return capClaimedPackage(user.subscription_package, user.is_claimed_listing);
+  // The stored package is the entitlement — for a self-registered vendor, for an
+  // admin-created listing (whose pseudo-user is built from its
+  // PublicVendorProfile) and for a CLAIMED listing alike. Claiming already
+  // starts a store on Standard; no cap may knock a paid/granted All-in-One back
+  // down, or the store keeps asking a vendor who has paid to upgrade.
+  return normalizePackage(user.subscription_package);
 }
 
 // How long a dismissal suppresses the banner, per stage. critical/blocked are

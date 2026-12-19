@@ -80,10 +80,11 @@ export function computeAdminAction(input, ctx) {
         return { error: 'months must be an integer between 1 and 36', status: 400 };
       }
       const expires = new Date(nowMs + months * 30 * DAY_MS).toISOString();
-      // Claimed restaurants are capped at the Standard package — All-in-One
-      // features are never available to them, so a grant is coerced down.
-      const effectivePackage = packageType === 'all_in_one' && ctx.isClaimed ? 'standard' : packageType;
-      const capped = effectivePackage !== packageType;
+      // The granted package is what the store gets, including All-in-One on a
+      // claimed listing. Claiming already starts a store on Standard; coercing
+      // the grant down meant an admin's All-in-One never stuck and the store
+      // kept asking the vendor to upgrade.
+      const effectivePackage = packageType;
       return {
         userPatch: {
           subscription_package: effectivePackage,
@@ -92,7 +93,7 @@ export function computeAdminAction(input, ctx) {
           is_trial_active: false,
         },
         profilePatch: { subscription_package: effectivePackage, subscription_expires: expires },
-        summary: `${effectivePackage} granted for ${months} month(s), expires ${expires}${capped ? ' — claimed restaurants are capped at Standard' : ''}`,
+        summary: `${effectivePackage} granted for ${months} month(s), expires ${expires}`,
       };
     }
 

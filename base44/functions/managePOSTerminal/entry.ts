@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { isEntitledCapped, isAdminDisabled, resolvePlatformSettings } from '../../shared/planGating.ts';
+import { isEntitled, isAdminDisabled, resolvePlatformSettings } from '../../shared/planGating.ts';
 import { expectedLineSubtotal } from '../../shared/orderPricing.ts';
 import { revertClaim, commitReservation } from '../../shared/loyaltyReservation.ts';
 import { claimPosRedemption } from '../../shared/posLoyalty.ts';
@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
           response: Response.json({ error: 'Vendor not found' }, { status: 404 }),
         };
       const ps = await getPlatformSettings();
-      if (!isEntitledCapped(vendor.subscription_package, 'pos', vendor.is_claimed_listing, ps))
+      if (!isEntitled(vendor.subscription_package, 'pos', ps))
         return {
           ok: false,
           response: Response.json(
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
       const psGen = await getPlatformSettings();
       // A vendor whose plan does not include POS cannot create a terminal.
-      if (!isEntitledCapped(user.subscription_package, 'pos', user.is_claimed_listing, psGen))
+      if (!isEntitled(user.subscription_package, 'pos', psGen))
         return Response.json(
           { error: 'Your plan does not include the POS system. Upgrade to All-in-One to create a POS terminal.' },
           { status: 403 },
@@ -1707,7 +1707,7 @@ Deno.serve(async (req) => {
       if (!vendor)
         return { ok: false, response: Response.json({ error: 'Vendor not found' }, { status: 404 }) };
       const ps = await getPlatformSettings();
-      if (!isEntitledCapped(vendor.subscription_package, 'waiter', vendor.is_claimed_listing, ps))
+      if (!isEntitled(vendor.subscription_package, 'waiter', ps))
         return {
           ok: false,
           response: Response.json(
