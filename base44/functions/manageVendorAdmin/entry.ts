@@ -60,7 +60,7 @@ export default async function(req: Request): Promise<Response> {
     if (!vendor) return Response.json({ error: 'Vendor not found' }, { status: 404 });
 
     const decision = computeAdminAction(
-      { action: body.action, days: body.days, months: body.months, package_type: body.package_type },
+      { action: body.action, days: body.days, months: body.months, package_type: body.package_type, expires: body.expires },
       { isAdmin: true, nowMs: Date.now(), vendor, isClaimed: vendor.is_claimed_listing === true },
     );
     if (decision.error) {

@@ -112,3 +112,34 @@ describe('grant_subscription', () => {
     expect(computeAdminAction({ action: 'grant_subscription', package_type: 'standard', months: 60 }, ctx()).error).toBeTruthy();
   });
 });
+
+describe('set_package (update or downgrade)', () => {
+  it('sets the exact package with an explicit expiry on account and profile', () => {
+    const res = computeAdminAction(
+      { action: 'set_package', package_type: 'all_in_one', expires: '2027-06-30' },
+      ctx(),
+    );
+    expect(res.userPatch.subscription_package).toBe('all_in_one');
+    expect(res.userPatch.subscription_expires).toBe(new Date('2027-06-30').toISOString());
+    expect(res.userPatch.is_trial_active).toBe(false);
+    expect(res.profilePatch).toEqual({
+      subscription_package: 'all_in_one',
+      subscription_expires: new Date('2027-06-30').toISOString(),
+    });
+  });
+
+  it('downgrades — the chosen package REPLACES the stored one, never adds a term', () => {
+    const res = computeAdminAction(
+      { action: 'set_package', package_type: 'starter', expires: null },
+      ctx({ vendor: { ...VENDOR, subscription_package: 'all_in_one', subscription_expires: '2027-01-18T00:00:00.000Z' } }),
+    );
+    expect(res.userPatch.subscription_package).toBe('starter');
+    expect(res.userPatch.subscription_expires).toBeNull();
+    expect(res.profilePatch.subscription_package).toBe('starter');
+  });
+
+  it('rejects an unknown package and an unparseable expiry', () => {
+    expect(computeAdminAction({ action: 'set_package', package_type: 'enterprise' }, ctx()).error).toBeTruthy();
+    expect(computeAdminAction({ action: 'set_package', package_type: 'standard', expires: 'not-a-date' }, ctx()).error).toBeTruthy();
+  });
+});

@@ -19,6 +19,7 @@ export const ADMIN_ACTIONS = [
   'pause_orders', // refuse new orders for N days (existing validateOrderAvailability check)
   'resume_orders', // clear the pause
   'grant_subscription', // grant a package for N months (clears the blocked state)
+  'set_package', // set a vendor's package exactly — upgrade OR downgrade — with an optional expiry
 ];
 
 export function computeAdminAction(input, ctx) {
@@ -94,6 +95,36 @@ export function computeAdminAction(input, ctx) {
         },
         profilePatch: { subscription_package: effectivePackage, subscription_expires: expires },
         summary: `${effectivePackage} granted for ${months} month(s), expires ${expires}`,
+      };
+    }
+
+    // Set the package exactly as chosen. Unlike grant_subscription (which adds a
+    // term on top of today) this REPLACES the package, so a downgrade really
+    // downgrades — and it takes an explicit expiry date instead of months.
+    case 'set_package': {
+      const packageType = input?.package_type;
+      if (!VALID_PACKAGES.includes(packageType)) {
+        return { error: 'Invalid package_type', status: 400 };
+      }
+      const rawExpires = input?.expires;
+      let expires: string | null = null;
+      if (rawExpires) {
+        const t = new Date(rawExpires).getTime();
+        if (!Number.isFinite(t)) return { error: 'expires must be a valid date', status: 400 };
+        expires = new Date(t).toISOString();
+      }
+      const userPatch: any = {
+        subscription_package: packageType,
+        subscription_expires: expires,
+        is_trial_active: false,
+      };
+      if (!vendor.subscription_start_date) {
+        userPatch.subscription_start_date = new Date(nowMs).toISOString();
+      }
+      return {
+        userPatch,
+        profilePatch: { subscription_package: packageType, subscription_expires: expires },
+        summary: `${packageType} set${expires ? ` until ${expires.slice(0, 10)}` : ' with no expiry'}`,
       };
     }
 

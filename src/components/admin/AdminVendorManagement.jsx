@@ -18,12 +18,13 @@ import { formatPKR } from '@/lib/plans';
 import {
   Store, Search, Eye, EyeOff, MessageCircle, Mail, Phone,
   CheckCircle, XCircle, Loader2, Filter, DollarSign, ShoppingBag, AlertCircle, Clock, Plus, BarChart3, Trash2,
-  Pencil, ExternalLink, Hand, MapPin, LayoutDashboard, Copy
+  Pencil, ExternalLink, Hand, MapPin, LayoutDashboard, Copy, Package as PackageIcon
 } from 'lucide-react';
 import { toast } from 'sonner';
 import LinkVisitAnalytics from '@/components/admin/LinkVisitAnalytics';
 import ListingHoursEditor from '@/components/admin/ListingHoursEditor';
 import CloneVendorDialog from '@/components/admin/CloneVendorDialog';
+import VendorPackageDialog from '@/components/admin/VendorPackageDialog';
 
 export default function AdminVendorManagement() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -32,6 +33,8 @@ export default function AdminVendorManagement() {
   const [paymentFilter, setPaymentFilter] = useState('all');
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [editingVendor, setEditingVendor] = useState(null);
+  const [showPackageDialog, setShowPackageDialog] = useState(false);
+  const [packageVendor, setPackageVendor] = useState(null);
   const [paymentForm, setPaymentForm] = useState({
     payment_status: 'pending',
     payment_method: 'bank_transfer',
@@ -726,6 +729,15 @@ export default function AdminVendorManagement() {
 
                       <Button
                         size="sm"
+                        variant="outline"
+                        onClick={() => { setPackageVendor(vendor); setShowPackageDialog(true); }}
+                      >
+                        <PackageIcon className="w-4 h-4 mr-2" />
+                        Package
+                      </Button>
+
+                      <Button
+                        size="sm"
                         variant={vendor.is_disabled ? 'default' : 'outline'}
                         onClick={() => toggleVendorMutation.mutate({
                           vendorId: vendor.id,
@@ -1159,6 +1171,14 @@ export default function AdminVendorManagement() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Package control — set any package, up or down, for one vendor */}
+      <VendorPackageDialog
+        vendor={packageVendor}
+        open={showPackageDialog}
+        onOpenChange={setShowPackageDialog}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ['admin-all-vendors'] })}
+      />
 
       {/* Payment Verification Dialog */}
       <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
