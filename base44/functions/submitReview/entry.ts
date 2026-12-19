@@ -70,8 +70,14 @@ export default async function(req) {
 }
 
 async function vendorName(base44, vendorId) {
-  const v = await base44.asServiceRole.entities.User.filter({ id: vendorId });
-  return v[0]?.vendor_store_name;
+  // An admin-created listing's vendor id is a UUID, which the User collection
+  // rejects outright; its name lives on the public profile.
+  try {
+    const v = await base44.asServiceRole.entities.User.filter({ id: vendorId });
+    if (v[0]?.vendor_store_name) return v[0].vendor_store_name;
+  } catch { /* not a User record → fall through to the profile */ }
+  const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: vendorId });
+  return profiles[0]?.vendor_store_name;
 }
 
 async function isOptedOut(base44, order) {

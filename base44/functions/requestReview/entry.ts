@@ -37,7 +37,15 @@ export default async function(req) {
 
         const phone = order.customer_phone;
         const email = order.customer_email;
-        const storeName = (await base44.asServiceRole.entities.User.filter({ id: order.vendor_id }))[0]?.vendor_store_name || 'your recent order';
+        // An admin-created listing's vendor id is a UUID, which the User
+        // collection rejects outright; its name lives on the public profile.
+        let storeName = 'your recent order';
+        try {
+          storeName = (await base44.asServiceRole.entities.User.filter({ id: order.vendor_id }))[0]?.vendor_store_name || storeName;
+        } catch {
+          const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: order.vendor_id });
+          storeName = profiles[0]?.vendor_store_name || storeName;
+        }
         const link = `${origin}/ReviewForm?order=${order.id}`;
         const greet = order.customer_name ? `Hi ${order.customer_name},` : 'Hi,';
         const body = `${greet} thanks for ordering from ${storeName}! How was it? Rate us here: ${link}\n\nReply STOP to opt out of review requests.`;

@@ -61,19 +61,25 @@ Deno.serve(async (req) => {
     mapping = domainMappings[0];
     vendorId = mapping.vendor_id;
 
-    // Fetch vendor details
-    const vendors = await base44.asServiceRole.entities.User.filter({ id: vendorId });
-    
-    if (vendors.length === 0) {
-      return Response.json({ error: 'Vendor not found' }, { status: 404 });
+    // Fetch vendor details. An admin-created listing's vendor id is a UUID,
+    // which the User collection rejects — its details live on the profile, so
+    // that lookup failure must not fail the domain.
+    let vendor: any = null;
+    try {
+      const vendors = await base44.asServiceRole.entities.User.filter({ id: vendorId });
+      vendor = vendors[0] || null;
+    } catch {
+      vendor = null;
     }
-
-    const vendor = vendors[0];
 
     // Fetch public vendor profile
     const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({
       vendor_id: vendorId
     });
+
+    if (!vendor && profiles.length === 0) {
+      return Response.json({ error: 'Vendor not found' }, { status: 404 });
+    }
 
     return Response.json({
       success: true,
@@ -83,11 +89,11 @@ Deno.serve(async (req) => {
       ssl_status: mapping.ssl_status,
       is_verified: mapping.is_verified,
       vendor: {
-        id: vendor.id,
-        store_name: vendor.vendor_store_name,
-        logo_url: vendor.vendor_logo_url,
-        currency: vendor.vendor_currency,
-        subscription_package: vendor.subscription_package
+        id: vendorId,
+        store_name: vendor?.vendor_store_name || profiles[0]?.vendor_store_name || mapping.vendor_name,
+        logo_url: vendor?.vendor_logo_url || profiles[0]?.vendor_logo_url,
+        currency: vendor?.vendor_currency || profiles[0]?.vendor_currency,
+        subscription_package: vendor?.subscription_package || profiles[0]?.subscription_package
       },
       profile: profiles.length > 0 ? profiles[0] : null
     });

@@ -39,8 +39,14 @@ Deno.serve(async (req) => {
         const profiles = await base44.asServiceRole.entities.PublicVendorProfile
           .filter({ vendor_id: parentVendorId });
         parentProfile = profiles[0] || null;
-        const targets = await base44.asServiceRole.entities.User.filter({ id: parentVendorId });
-        parentRecord = targets[0] || null;
+        // A generated vendor_id (UUID) is not a User record id, and asking for
+        // one throws — the profile above is then the only parent record.
+        try {
+          const targets = await base44.asServiceRole.entities.User.filter({ id: parentVendorId });
+          parentRecord = targets[0] || null;
+        } catch {
+          parentRecord = null;
+        }
         if (!parentProfile && !parentRecord) {
           return Response.json({ error: 'Vendor not found' }, { status: 404 });
         }
