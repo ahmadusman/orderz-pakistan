@@ -62,6 +62,10 @@ export function getTrialStage(user) {
 // payment locks every paid feature until the vendor subscribes.
 export function effectivePlanTier(user) {
   if (!user) return 'starter';
+  // The platform owner is never locked out by plan gating. An admin account has
+  // no subscription of its own, so it resolved to 'starter' and every paid
+  // module showed up locked/grey on the admin's own dashboard after a reload.
+  if (user.role === 'admin') return 'all_in_one';
   if (getTrialStage(user) === 'blocked') return 'starter';
   // An admin-created listing has no User record: the effective user is built
   // from its PublicVendorProfile, so the package the admin set ON THE LISTING is

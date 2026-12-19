@@ -43,12 +43,38 @@ export default function FeatureControlPanel() {
     },
   });
 
-  // Load all vendors
+  // Load all vendors. Admin-created listings have NO User record — their
+  // overrides are keyed by the listing's own vendor_id (a UUID), which is the id
+  // every gate reads. Listing only Users left those stores missing from this
+  // panel, so a switch for them could never be stored and they fell back to the
+  // system flag.
   const { data: allVendors = [], isLoading: loadingVendors } = useQuery({
     queryKey: ['feature-control-vendors'],
     queryFn: async () => {
-      const users = await base44.entities.User.filter({}, '', 500);
-      return users.filter((u) => u.vendor_store_name || u.subscription_package);
+      const [users, profiles] = await Promise.all([
+        base44.entities.User.filter({}, '', 500),
+        base44.entities.PublicVendorProfile.list('-created_date', 500),
+      ]);
+      const byId = new Map();
+      (Array.isArray(users) ? users : users?.items || [])
+        .filter((u) => u.vendor_store_name || u.subscription_package)
+        .forEach((u) => byId.set(u.id, {
+          id: u.id,
+          vendor_store_name: u.vendor_store_name,
+          full_name: u.full_name,
+          email: u.email,
+          subscription_package: u.subscription_package,
+        }));
+      (Array.isArray(profiles) ? profiles : profiles?.items || [])
+        .filter((p) => p.vendor_id && !byId.has(p.vendor_id))
+        .forEach((p) => byId.set(p.vendor_id, {
+          id: p.vendor_id,
+          vendor_store_name: p.vendor_store_name,
+          full_name: p.vendor_store_name,
+          email: p.vendor_email || '',
+          subscription_package: p.subscription_package,
+        }));
+      return [...byId.values()];
     },
     staleTime: 2 * 60 * 1000,
   });
