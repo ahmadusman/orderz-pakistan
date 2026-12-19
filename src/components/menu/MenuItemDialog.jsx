@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, X, Tag, Package, Settings, Layers, Info, AlertCircle, Check, Save, FolderOpen, Sparkles, Clock } from 'lucide-react';
 import { normalizePackage } from '@/lib/packageTier';
 import { vendorScope } from '@/lib/vendorScope';
+import { generateMenuImage } from '@/lib/menuImage';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
 import { Badge } from '@/components/ui/badge';
 import AICustomizationButton from './AICustomizationButton';
@@ -306,11 +307,11 @@ export default function MenuItemDialog({ children, vendorId, categoryId, categor
     setGeneratingImage(true);
     try {
       const prompt = `Professional food photography of "${formData.name}"${formData.description ? `, ${formData.description}` : ''}. Shot from above on a clean ceramic plate, appetizing, vibrant colors, soft natural lighting, shallow depth of field, high-end restaurant menu style, photorealistic, 4k.`;
-      const { url } = await base44.integrations.Core.GenerateImage({ prompt });
+      const url = await generateMenuImage(prompt);
       setFormData(prev => ({ ...prev, image_url: url }));
     } catch (error) {
       console.error('AI image generation failed:', error);
-      toast.error('Failed to generate image. Please try again.');
+      toast.error(error?.message || 'Failed to generate image. Please try again.');
     }
     setGeneratingImage(false);
   };

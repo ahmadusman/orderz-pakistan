@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Progress } from '@/components/ui/progress';
 import CSVImportDialog from '@/components/menu/CSVImportDialog';
 import { Sparkles, Image as ImageIcon, Loader2, Wand2, FileSpreadsheet } from 'lucide-react';
+import { generateMenuImage } from '@/lib/menuImage';
 
 const buildItemPrompt = (item) =>
   `A single ${item.name}${item.description ? `, ${item.description}` : ''}, extreme close-up macro shot, filling most of the frame, on a plain neutral background. Studio food photography, one item only, centred, shallow depth of field, soft natural lighting, no table setting, no cutlery, no garnish props, no other dishes, no hands, no text or logos. Square format.`;
@@ -38,7 +39,7 @@ export default function MenuCsvImportStep({ vendorId, categories = [], menuItems
       const target = targets[i];
       setProgress({ current: i, total: targets.length, name: target.name, done, failed });
       try {
-        const { url } = await base44.integrations.Core.GenerateImage({ prompt: buildPrompt(target) });
+        const url = await generateMenuImage(buildPrompt(target));
         await updateFn(target.id, { image_url: url });
         done++;
       } catch (e) {

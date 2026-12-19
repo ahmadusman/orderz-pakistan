@@ -24,6 +24,7 @@ import MenuExportButton from '../components/menu/MenuExportButton';
 import MenuCSVExportButton from '../components/menu/MenuCSVExportButton';
 import AvailabilityBadge from '../components/menu/AvailabilityBadge';
 import { useEffectiveVendor } from '@/hooks/useEffectiveVendor';
+import { generateMenuImage } from '@/lib/menuImage';
 
 export default function MenuManagement() {
   const [user, setUser] = useState(null);
@@ -131,7 +132,7 @@ export default function MenuManagement() {
       setGeneratingItemId(item.id);
       try {
         const prompt = `A single ${item.name}${item.description ? `, ${item.description}` : ''}, extreme close-up macro shot, filling most of the frame, on a plain neutral background. Studio food photography, one item only, centred, shallow depth of field, soft natural lighting, no table setting, no cutlery, no garnish props, no other dishes, no hands, no text or logos. Square format.`;
-        const { url } = await base44.integrations.Core.GenerateImage({ prompt });
+        const url = await generateMenuImage(prompt);
         await base44.entities.MenuItem.update(item.id, { image_url: url });
         queryClient.invalidateQueries({ queryKey: ['menu-items'] });
       } catch (error) {
@@ -148,12 +149,12 @@ export default function MenuManagement() {
     setGeneratingItemId(item.id);
     try {
       const prompt = `Professional food photography of "${item.name}"${item.description ? `, ${item.description}` : ''}. Shot from above on a clean ceramic plate, appetizing, vibrant colors, soft natural lighting, shallow depth of field, high-end restaurant menu style, photorealistic, 4k.`;
-      const { url } = await base44.integrations.Core.GenerateImage({ prompt });
+      const url = await generateMenuImage(prompt);
       await base44.entities.MenuItem.update(item.id, { image_url: url });
       queryClient.invalidateQueries({ queryKey: ['menu-items'] });
     } catch (error) {
       console.error('AI image generation failed:', error);
-      toast.error('Failed to generate image. Please try again.');
+      toast.error(error?.message || 'Failed to generate image. Please try again.');
     }
     setGeneratingItemId(null);
   };
@@ -162,12 +163,12 @@ export default function MenuManagement() {
     setGeneratingCategoryId(category.id);
     try {
       const prompt = `A single ${category.name}${category.description ? `, ${category.description}` : ''}, extreme close-up macro shot, filling most of the frame, on a plain neutral background. Studio food photography, one item only, centred, shallow depth of field, soft natural lighting, no table setting, no cutlery, no garnish props, no other dishes, no hands, no text or logos. Square format.`;
-      const { url } = await base44.integrations.Core.GenerateImage({ prompt });
+      const url = await generateMenuImage(prompt);
       await base44.entities.Category.update(category.id, { image_url: url });
       queryClient.invalidateQueries({ queryKey: ['categories'] });
     } catch (error) {
       console.error('AI category image generation failed:', error);
-      toast.error('Failed to generate category image. Please try again.');
+      toast.error(error?.message || 'Failed to generate category image. Please try again.');
     }
     setGeneratingCategoryId(null);
   };

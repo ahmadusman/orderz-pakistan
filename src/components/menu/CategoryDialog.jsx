@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Upload, Image as ImageIcon, X, Sparkles, Loader2, Clock } from 'lucide-react';
 import ScheduleEditor from './ScheduleEditor';
+import { generateMenuImage } from '@/lib/menuImage';
 
 export default function CategoryDialog({ vendorId, category, children }) {
   const [open, setOpen] = useState(false);
@@ -96,10 +97,10 @@ export default function CategoryDialog({ vendorId, category, children }) {
     setGenerating(true);
     try {
       const prompt = `A 3D rendered illustration of ${formData.name}, stylised game-asset or app-icon style, smooth rounded forms, soft studio lighting, subtle specular highlights, vibrant saturated colours, centred composition, isolated object floating with no ground plane, no shadow beneath, completely flat pure white background, no gradient, no surface, no table, no plate, no props, no text, no watermark, no border, no photograph, no realistic photo, no hands, no cutlery unless relevant, square framing with even margin around the subject.`;
-      const { url } = await base44.integrations.Core.GenerateImage({ prompt });
+      const url = await generateMenuImage(prompt);
       setFormData({ ...formData, image_url: url });
     } catch (error) {
-      toast.error('Failed to generate image. Please try again.');
+      toast.error(error?.message || 'Failed to generate image. Please try again.');
     }
     setGenerating(false);
   };
