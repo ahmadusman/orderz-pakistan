@@ -3,19 +3,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
 import { ArrowDown, ArrowUp, Image as ImageIcon, Trash2, Upload, X } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from '@/lib/dialogs';
+import DealProductPicker from '@/components/design/sections/DealProductPicker';
 
 // One row of the vendor's Deals list: a deal FEATURES a menu item (required),
 // with optional copy over it. The photo defaults to the product's own photo, so
 // the optional upload is only an override. Presentational — it edits the draft
 // row the section holds.
 export default function DealRow({
-  deal, products = [], onChange, onRemove, onMoveUp, onMoveDown, isFirst, isLast,
+  deal, products = [], categories = [], onChange, onRemove, onMoveUp, onMoveDown, isFirst, isLast,
 }) {
   const fileRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -49,20 +47,12 @@ export default function DealRow({
         </div>
         <div className="flex-1 min-w-0 space-y-1.5">
           <Label className="text-xs">Product this deal features</Label>
-          <Select
-            value={deal.product_id || 'none'}
-            onValueChange={(v) => onChange({ product_id: v === 'none' ? '' : v })}
-          >
-            <SelectTrigger className="h-8 text-sm">
-              <SelectValue placeholder="Pick a product" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Pick a product…</SelectItem>
-              {products.map((p) => (
-                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <DealProductPicker
+            value={deal.product_id || ''}
+            onChange={(id) => onChange({ product_id: id })}
+            products={products}
+            categories={categories}
+          />
           <Input
             value={deal.headline || ''}
             onChange={(e) => onChange({ headline: e.target.value })}

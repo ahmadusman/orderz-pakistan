@@ -14,9 +14,11 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
   db.rows = [];
+  db.menuItems = [];
+  db.categories = [];
 });
 
-const db = vi.hoisted(() => ({ rows: [] }));
+const db = vi.hoisted(() => ({ rows: [], menuItems: [], categories: [] }));
 vi.mock('@/api/base44Client', () => ({
   base44: {
     entities: {
@@ -25,6 +27,12 @@ vi.mock('@/api/base44Client', () => ({
         create: vi.fn(async (d) => ({ id: `new-${d.product_id}`, ...d })),
         update: vi.fn(async (id, d) => ({ id, ...d })),
         delete: vi.fn(async () => ({ success: true })),
+      },
+      MenuItem: {
+        filter: vi.fn(async (_q, _sort, limit = 500, skip = 0) => db.menuItems.slice(skip, skip + limit)),
+      },
+      Category: {
+        filter: vi.fn(async (_q, _sort, limit = 500, skip = 0) => db.categories.slice(skip, skip + limit)),
       },
     },
     integrations: { Core: { UploadFile: vi.fn(async () => ({ file_url: 'https://img/x.jpg' })) } },
@@ -83,6 +91,46 @@ describe('DealsSection', () => {
 
     await waitFor(() => expect(base44.entities.VendorDeal.update).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/without a product/i)));
+  });
+
+  it('offers every product the vendor has, grouped under its category', async () => {
+    // 30 dishes across 2 categories: a 20-row page would hide the last ten.
+    db.categories = [
+      { id: 'c1', name: 'Starters', sort_order: 0 },
+      { id: 'c2', name: 'Pizzas', sort_order: 1 },
+    ];
+    db.menuItems = [
+      ...Array.from({ length: 15 }, (_, i) => ({ id: `s${i}`, name: `Starter ${i}`, category_id: 'c1' })),
+      ...Array.from({ length: 15 }, (_, i) => ({ id: `p${i}`, name: `Pizza ${i}`, category_id: 'c2' })),
+      { id: 'loose', name: 'Mystery Special', category_id: '' },
+    ];
+    renderSection();
+    await screen.findByText(/no deals yet/i);
+    fireEvent.click(screen.getByRole('button', { name: /add deal/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /pick a product/i }));
+
+    expect(await screen.findByText('Pizza 14')).toBeTruthy();
+    expect(screen.getByText('Starter 14')).toBeTruthy();
+    expect(screen.getByText('Mystery Special')).toBeTruthy();
+    expect(screen.getByText('Starters')).toBeTruthy();
+    expect(screen.getByText('Pizzas')).toBeTruthy();
+    expect(screen.getByText('Uncategorised')).toBeTruthy();
+  });
+
+  it('narrows the list with the search box', async () => {
+    db.categories = [{ id: 'c1', name: 'Starters', sort_order: 0 }];
+    db.menuItems = [
+      { id: 's1', name: 'Spring Rolls', category_id: 'c1' },
+      { id: 's2', name: 'Chicken Wings', category_id: 'c1' },
+    ];
+    renderSection();
+    await screen.findByText(/no deals yet/i);
+    fireEvent.click(screen.getByRole('button', { name: /add deal/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /pick a product/i }));
+    fireEvent.change(await screen.findByPlaceholderText(/search all products/i), { target: { value: 'wing' } });
+
+    expect(screen.getByText('Chicken Wings')).toBeTruthy();
+    expect(screen.queryByText('Spring Rolls')).toBeNull();
   });
 
   it('refuses to save when no deal features a product at all', async () => {

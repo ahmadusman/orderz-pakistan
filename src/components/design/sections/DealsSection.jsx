@@ -6,6 +6,7 @@ import { Plus, Tag } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from '@/lib/dialogs';
 import DealRow from '@/components/design/sections/DealRow';
+import { fetchVendorCategories, fetchVendorMenuItems } from '@/lib/menuPickerData';
 
 // Deals & offers — the vendor's own promotions (VendorDeal). Each deal FEATURES
 // one of the vendor's menu items: the card shows the product's photo under the
@@ -50,6 +51,23 @@ export default function DealsSection({ vendorId, menuItems = [] }) {
     queryFn: () => base44.entities.VendorDeal.filter({ vendor_id: vendorId }, 'sort_order', 100),
     enabled: !!vendorId,
   });
+
+  // The picker must offer EVERY product in EVERY category. The list the studio
+  // shares with the phone preview is a 20-row page of available items, so this
+  // section reads its own complete set (all pages, no availability filter) plus
+  // the full category list for grouping. The shared list is only a fallback for
+  // the moment before the full read lands.
+  const { data: pickerItems = [] } = useQuery({
+    queryKey: ['deals-picker-menu-items', vendorId],
+    queryFn: () => fetchVendorMenuItems(vendorId),
+    enabled: !!vendorId,
+  });
+  const { data: pickerCategories = [] } = useQuery({
+    queryKey: ['deals-picker-categories', vendorId],
+    queryFn: () => fetchVendorCategories(vendorId),
+    enabled: !!vendorId,
+  });
+  const products = pickerItems.length ? pickerItems : menuItems;
 
   useEffect(() => {
     if (loadedRef.current || !Array.isArray(data)) return;
@@ -134,7 +152,8 @@ export default function DealsSection({ vendorId, menuItems = [] }) {
             <DealRow
               key={row.key}
               deal={row}
-              products={menuItems}
+              products={products}
+              categories={pickerCategories}
               onChange={(changes) => patch(i, changes)}
               onRemove={() => remove(i)}
               onMoveUp={() => move(i, -1)}
