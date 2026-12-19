@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Upload, X, Video, Sparkles, Wand2, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { generateVendorVideo } from '@/lib/vendorVideo';
 import {
   CUISINES, REGIONS, VIDEO_STYLES,
   detectCuisineRegion, buildVideoPrompt,
@@ -102,13 +103,13 @@ export default function DrillInHomeCardSection({ config, setConfig, menuItems = 
         dishFocus: detected?.dishFocus || null,
       });
       // Portrait video — the Drill-In card is a tall mobile card.
-      const videoRes = await base44.integrations.Core.GenerateVideo({
+      const videoUrl = await generateVendorVideo({
         prompt: videoPrompt,
         duration: 6,
         aspect_ratio: '9:16',
       });
       sc({
-        drillin_hero_video: videoRes.url,
+        drillin_hero_video: videoUrl,
         drillin_hero_media: 'video',
         header_video_cuisine: choice.cuisine,
         header_video_region: choice.region,

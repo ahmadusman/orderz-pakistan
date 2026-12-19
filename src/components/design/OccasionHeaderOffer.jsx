@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Image as ImageIcon, Video, Loader2, Sparkles, Check, RefreshCw, Wand2, X, Flag, Ban } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { generateVendorVideo } from '@/lib/vendorVideo';
 import { OCCASIONS, DEFAULT_VIDEO_EXCLUSIONS } from '@/lib/occasionHeaders';
 
 // Optional panel shown after a vendor applies a seasonal/occasion design
@@ -82,13 +83,12 @@ export default function OccasionHeaderOffer({ offer, config, commit, vendor, onG
       } else {
         // Muted looping portrait clip — the Drill-In home card is a tall
         // mobile card, matching the existing Drill-In AI video pipeline.
-        const res = await base44.integrations.Core.GenerateVideo({
+        url = await generateVendorVideo({
           prompt: promptText,
           duration: 6,
           aspect_ratio: '9:16',
           generate_audio: false,
         });
-        url = res?.url;
       }
       if (!url) throw new Error('No asset URL returned');
       // Freeze the exact prompt that produced this asset so a report is

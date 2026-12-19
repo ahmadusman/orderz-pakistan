@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Upload, X, Video, Sparkles, Wand2, Loader2, Play, AlertTriangle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { generateVendorVideo } from '@/lib/vendorVideo';
 import {
   CUISINES, REGIONS, VIDEO_STYLES,
   detectCuisineRegion, buildVideoPrompt,
@@ -124,7 +125,7 @@ export default function VideoHeaderSection({ config, setConfig, menuItems = [], 
         dishFocus,
       });
 
-      const videoRes = await base44.integrations.Core.GenerateVideo({
+      const videoUrl = await generateVendorVideo({
         prompt: videoPrompt,
         duration: 6,
         aspect_ratio: '16:9',
@@ -133,7 +134,7 @@ export default function VideoHeaderSection({ config, setConfig, menuItems = [], 
       // Saved to the vendor's own header-video fields (design_config), never to
       // a Banner — banner videos stay with the banner carousel.
       sc({
-        header_video_url: videoRes.url,
+        header_video_url: videoUrl,
         header_video_poster: poster || '',
         header_video_enabled: true,
         header_video_cuisine: choice.cuisine,
