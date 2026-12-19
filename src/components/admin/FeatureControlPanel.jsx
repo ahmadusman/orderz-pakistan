@@ -69,8 +69,28 @@ export default function FeatureControlPanel() {
       if (fresh.id) return base44.entities.PlatformSettings.update(fresh.id, next);
       return base44.entities.PlatformSettings.create({ setting_key: 'main', ...next });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['platform-settings-features'] }),
-    onError: (error) => toast.error('Could not save the feature switch: ' + (error?.message || 'unknown error')),
+    // The switch flips the instant it is clicked and keeps that position while
+    // the write is in flight — waiting for the refetch made every toggle look
+    // like it had snapped back. A rejected write restores the previous state and
+    // says why, so "grey again" can only ever mean the server said no.
+    onMutate: async (transform) => {
+      await queryClient.cancelQueries({ queryKey: ['platform-settings-features'] });
+      const previous = queryClient.getQueryData(['platform-settings-features']);
+      if (previous) {
+        queryClient.setQueryData(['platform-settings-features'], {
+          ...previous,
+          ...transform(previous),
+        });
+      }
+      return { previous };
+    },
+    onError: (error, _transform, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['platform-settings-features'], context.previous);
+      }
+      toast.error('Could not save the feature switch: ' + (error?.message || 'unknown error'));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['platform-settings-features'] }),
   });
 
   // An ABSENT key reads as ON. Only an explicit false disables a module.
@@ -175,7 +195,15 @@ export default function FeatureControlPanel() {
           </div>
         </div>
         <div className="flex flex-col items-center gap-1 shrink-0">
-          <Switch checked={enabled} onCheckedChange={() => toggleSystemFlag(f.flagKey)} disabled={saving} />
+          {/* ON is emerald, OFF is slate: on this dark card the default theme
+              colours (near-black vs pale grey) both read as "grey", which is
+              exactly how a saved, switched-on module was being reported. */}
+          <Switch
+            checked={enabled}
+            onCheckedChange={() => toggleSystemFlag(f.flagKey)}
+            disabled={saving}
+            className="data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-slate-600"
+          />
           <Badge className={enabled ? 'bg-green-600 text-[10px]' : 'bg-red-600 text-[10px]'}>
             {enabled ? 'ON' : 'OFF'}
           </Badge>
@@ -351,6 +379,7 @@ export default function FeatureControlPanel() {
                                         checked={effectiveValue(vendor.id, f.flagKey)}
                                         onCheckedChange={() => toggleVendorOverride(vendor.id, f.flagKey)}
                                         disabled={saving}
+                                        className="data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-slate-600"
                                       />
                                     </div>
                                   );
