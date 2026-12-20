@@ -1,0 +1,154 @@
+{
+  "name": "CustomerCreditLedger",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor that extended the credit. Every row is scoped to exactly one store \u2014 one vendor can never read or write another's udhaar."
+    },
+    "customer_id": {
+      "type": "string",
+      "description": "ID of the Customer (vendor-scoped) this row belongs to. The customer's balance is the running sum of these rows."
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Customer name copied at write time, so a statement still reads correctly if the customer record is later renamed or removed."
+    },
+    "customer_phone": {
+      "type": "string",
+      "description": "Customer phone copied at write time (WhatsApp statement + lookup)."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "charge",
+        "payment",
+        "adjustment"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "description": "charge = credit extended on a sale (raises the balance), payment = money received against the balance (lowers it), adjustment = a signed correction (write-off, rounding, mistake). The ledger is append-only: a wrong row is corrected with an adjustment, never edited."
+    },
+    "amount": {
+      "type": "number",
+      "description": "Integer MINOR UNITS (paisa/cents) \u2014 never a float. charge and payment are stored positive (the direction is the type); adjustment carries its own sign. Balance = \u03a3 charge \u2212 \u03a3 payment + \u03a3 adjustment."
+    },
+    "order_id": {
+      "type": "string",
+      "description": "The sale this charge was raised on (charges only). Links the receivable back to a normal, fully-priced order \u2014 totals, tax and FBR reporting are untouched by the credit."
+    },
+    "order_number": {
+      "type": "string",
+      "description": "Order number copied at write time for the statement."
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "cash",
+        "jazzcash",
+        "easypaisa",
+        "raast",
+        "bank",
+        "card",
+        "adjustment"
+      ],
+      "description": "How a payment was received (payments only). Empty on a charge \u2014 the charge is credit, not a tender."
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional free-text note (reason for an adjustment, transfer reference, etc.)."
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "Who recorded the row (vendor user id, POS terminal id)."
+    },
+    "actor_name": {
+      "type": "string",
+      "description": "Human name of who recorded the row, frozen for the audit trail."
+    },
+    "actor_role": {
+      "type": "string",
+      "enum": [
+        "vendor",
+        "pos",
+        "admin",
+        "system"
+      ],
+      "default": "vendor",
+      "description": "Channel that recorded the row: the vendor dashboard, a POS terminal, an admin, or an automated system action."
+    },
+    "resulting_balance": {
+      "type": "number",
+      "description": "The customer's balance in MINOR UNITS immediately after this row, computed server-side inside the same write. Never accepted from a client \u2014 it is the running-balance stamp the statement prints."
+    },
+    "allocations": {
+      "type": "array",
+      "default": [],
+      "description": "Payments only: which open charges this payment settled, oldest first (FIFO). Each entry is { order_id, order_number, amount } in minor units. This is what makes an aging report possible \u2014 the unpaid remainder of a charge is its amount minus the allocations made against it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional description"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "customer_id",
+    "type",
+    "amount"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

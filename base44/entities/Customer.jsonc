@@ -45,6 +45,20 @@
       "type": "string",
       "description": "Date of first order"
     },
+    "is_credit_customer": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once the vendor has extended udhaar (credit) to this customer. Udhaar can only be charged to a customer carrying this flag."
+    },
+    "credit_limit": {
+      "type": "number",
+      "description": "Optional credit ceiling in MINOR UNITS (paisa/cents), never a float. 0 or unset = no ceiling. A sale that would push the balance past it needs a manager PIN."
+    },
+    "current_balance": {
+      "type": "number",
+      "default": 0,
+      "description": "What this customer owes, in MINOR UNITS. DERIVED \u2014 a cache of the running sum of their CustomerCreditLedger rows (charges \u2212 payments + adjustments), written ONLY by the credit writer in the same operation as the ledger row. Never set from a client; statements recompute from the ledger."
+    },
     "notes": {
       "type": "string",
       "description": "Vendor notes about this customer"

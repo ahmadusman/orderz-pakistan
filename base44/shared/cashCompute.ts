@@ -27,7 +27,11 @@ import { businessDayWindow, parseRollover, resolveSettings, formatMoney } from '
 // 'other'  = anything unrecognised. Never counted as cash.
 export function paymentMethodKind(pm: any): 'cash' | 'card' | 'online' | 'other' {
   const p = String(pm == null ? 'cash' : pm).trim().toLowerCase();
-  if (p === 'cash' || p === 'cod' || p === 'cash_on_delivery') return 'cash';
+  // Udhaar is cash-kind for the money ACTUALLY COLLECTED: amount_paid is the
+  // part paid at the till (0 when the whole sale is on credit) and the rest is
+  // a receivable, not a tender. Every figure below reads amount_paid, so a
+  // credit sale contributes exactly the cash the drawer received.
+  if (p === 'cash' || p === 'cod' || p === 'cash_on_delivery' || p === 'credit') return 'cash';
   if (p === 'card' || p === 'card_on_delivery' || p === 'credit_card' || p === 'card_terminal' || p === 'moneris') return 'card';
   if (p === 'stripe' || p === 'paypal' || p === 'gift_card' || p === 'giftcard' || p === 'bank_transfer' || p === 'bank' || p === 'bank_debit' || p === 'sadapay' || p === 'nayapay' || p === 'keenu') return 'online';
   return 'other';

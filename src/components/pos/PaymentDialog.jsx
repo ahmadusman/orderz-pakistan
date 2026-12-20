@@ -1,8 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Banknote, CreditCard, Split, CheckCircle, Minus, Plus, Gift, Loader2, AlertCircle } from 'lucide-react';
+import { X, Banknote, CreditCard, Split, CheckCircle, Minus, Plus, Gift, Loader2, AlertCircle, Wallet } from 'lucide-react';
+import CreditTenderPanel from './CreditTenderPanel';
 
-export default function PaymentDialog({ total, currency, loading, onPay, onClose, vendorId, isStandalone, offlineMode, capturePhone }) {
-  const [mode, setMode] = useState(null); // 'cash' | 'card' | 'split' | 'gift_card'
+export default function PaymentDialog({ total, currency, loading, onPay, onClose, vendorId, terminalToken, isStandalone, offlineMode, capturePhone }) {
+  const [mode, setMode] = useState(null); // 'cash' | 'card' | 'split' | 'gift_card' | 'credit'
+  // The udhaar tender chosen in the credit panel (customer + how much is on
+  // credit). The SERVER re-checks the balance, the limit and the PIN.
+  const [credit, setCredit] = useState({ ready: false });
   // Optional customer phone, collected at settlement so the party earns loyalty
   // points on this check. Only shown where the host asks for it (capturePhone).
   const [customerPhone, setCustomerPhone] = useState('');
@@ -145,6 +149,15 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
       pay('card');
     } else if (mode === 'split') {
       pay('split', { cash: cashAmount, card: cardAmount });
+    } else if (mode === 'credit' && credit.ready) {
+      pay('credit', {
+        credit_customer_id: credit.customer?.id,
+        credit_customer_phone: credit.customer?.customer_phone,
+        credit_customer_name: credit.customer?.customer_name,
+        credit_amount: credit.credit,
+        cash_received: credit.cash,
+        credit_override_pin: credit.pin || null,
+      });
     }
   };
 
@@ -227,6 +240,20 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
               </button>
 
               <button
+                onClick={() => { setMode('credit'); setCredit({ ready: false }); }}
+                disabled={offlineMode}
+                className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-gray-200 hover:border-amber-500 hover:bg-amber-50 transition text-left disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:bg-transparent"
+              >
+                <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center">
+                  <Wallet className="w-6 h-6 text-amber-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-semibold text-gray-900 text-sm">Udhaar / Credit</p>
+                  <p className="text-gray-500 text-xs">Put all or part of the bill on a customer’s tab</p>
+                </div>
+              </button>
+
+              <button
                 onClick={() => { setMode('gift_card'); setGiftCardCode(''); setGiftCardData(null); setGiftCardError(null); }}
                 disabled={offlineMode}
                 className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-gray-200 hover:border-amber-500 hover:bg-amber-50 transition text-left disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:bg-transparent"
@@ -246,6 +273,32 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
                   payments need a connection; the sale will sync at the server's price when it returns.
                 </p>
               )}
+            </div>
+          )}
+
+          {/* Udhaar / Credit Mode */}
+          {mode === 'credit' && (
+            <div className="space-y-4">
+              <CreditTenderPanel
+                terminalToken={terminalToken}
+                currency={currency}
+                total={total}
+                onChange={setCredit}
+              />
+              <button
+                onClick={handleConfirm}
+                disabled={loading || !credit.ready}
+                className="w-full bg-amber-600 text-white font-bold py-3.5 rounded-xl hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
+              >
+                {loading ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <CheckCircle className="w-5 h-5" />
+                    Charge on udhaar
+                  </>
+                )}
+              </button>
             </div>
           )}
 

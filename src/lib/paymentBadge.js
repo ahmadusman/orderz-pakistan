@@ -20,6 +20,9 @@ export const CASH_FAMILY_METHODS = [
   'raast',
   'jazzcash',
   'easypaisa',
+  // Udhaar: unpaid is legitimate (the vendor carries the debt) — same
+  // boundary as the shared module, pinned by the parity test.
+  'credit',
 ];
 
 export function paymentBadge(order) {
@@ -39,6 +42,9 @@ export function paymentBadge(order) {
   }
   if (ps === AWAITING_VERIFICATION_STATUS) {
     return { label: 'Awaiting payment verification', cls: 'bg-vd-infoChip text-vd-infoChipText', isFailed: false };
+  }
+  if (pm === 'credit') {
+    return { label: 'On udhaar', cls: 'bg-vd-warnChip text-vd-warnChipText', isFailed: false };
   }
   if (CASH_FAMILY_METHODS.includes(pm)) {
     return { label: 'Awaiting cash', cls: 'bg-vd-warnChip text-vd-warnChipText', isFailed: false };

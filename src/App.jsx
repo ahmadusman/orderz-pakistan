@@ -29,6 +29,7 @@ import CanadaPage from './pages/Canada';
 import PakistanPage from './pages/Pakistan';
 import CompetitorComparison from './pages/CompetitorComparison';
 import GiftCardManagement from './pages/GiftCardManagement';
+import CustomerCredit from './pages/CustomerCredit';
 import StandardPOS from './pages/StandardPOS';
 import QRCodeDesigner from './pages/QRCodeDesigner';
 import DeliveryRiderFlow from './pages/DeliveryRiderFlow';
@@ -291,6 +292,14 @@ const AuthenticatedApp = () => {
         <ProtectedRoute>
           <LayoutWrapper currentPageName="GiftCardManagement">
             <ModuleGate moduleId="gift_cards"><GiftCardManagement /></ModuleGate>
+          </LayoutWrapper>
+        </ProtectedRoute>
+      } />
+      {/* Udhaar / customer credit — receivables, statements, aging. */}
+      <Route path="/CustomerCredit" element={
+        <ProtectedRoute>
+          <LayoutWrapper currentPageName="CustomerCredit">
+            <ModuleGate moduleId="credit"><CustomerCredit /></ModuleGate>
           </LayoutWrapper>
         </ProtectedRoute>
       } />

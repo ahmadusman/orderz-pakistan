@@ -832,6 +832,17 @@ export default function StandardPOSInterface({
           table_number: selectedTable?.table_number || null,
           split_payment: paymentMethod === 'split' ? splitData : null,
           gift_card_code: paymentMethod === 'gift_card' ? splitData?.code : null,
+          // Udhaar: the server re-reads the balance, applies the credit ceiling
+          // and verifies the manager PIN — these values are only the request.
+          ...(paymentMethod === 'credit' && splitData
+            ? {
+                credit_customer_id: splitData.credit_customer_id,
+                credit_customer_phone: splitData.credit_customer_phone,
+                credit_customer_name: splitData.credit_customer_name,
+                credit_amount: splitData.credit_amount,
+                credit_override_pin: splitData.credit_override_pin,
+              }
+            : {}),
           discount_amount: discountAmount || 0,
           coupon_code: discount?.reason || null,
           // Loyalty redemption by member barcode: the reservation is the hold
@@ -903,7 +914,7 @@ export default function StandardPOSInterface({
             queueReceiptForOrder(
               res.data,
               paymentMethod,
-              paymentMethod === 'cash' || (paymentMethod === 'split' && (splitData?.cash || 0) > 0)
+              paymentMethod === 'cash' || ((paymentMethod === 'split' || paymentMethod === 'credit') && (splitData?.cash || 0) > 0)
             );
           }
         } else if (printerConfig.auto_print && !res.data.duplicate) {
@@ -1984,6 +1995,7 @@ export default function StandardPOSInterface({
           onPay={handleCheckout}
           onClose={() => setShowPaymentDialog(false)}
           vendorId={terminalData.vendor_id}
+          terminalToken={terminalToken}
           isStandalone={isStandalone}
           offlineMode={offline.isOffline}
         />

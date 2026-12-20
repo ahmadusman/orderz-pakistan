@@ -28,6 +28,10 @@ export const CASH_FAMILY_METHODS = [
   "raast",
   "jazzcash",
   "easypaisa",
+  // UDHAAR (store credit): the vendor chose to carry the debt, so an unpaid
+  // balance is legitimate — the food must be cooked. The receivable lives in
+  // CustomerCreditLedger; this only keeps the order off the card-pending gate.
+  "credit",
 ];
 
 // Payment settled (or refunded money back) — always kitchen-visible.
