@@ -32,6 +32,7 @@ export const MODULE_MIN_PLAN: Record<string, string> = {
   crm: "standard",
   loyalty: "standard",
   gift_cards: "standard",
+  credit: "starter",
   reviews: "standard",
   delivery_zones: "standard",
   delivery: "standard",

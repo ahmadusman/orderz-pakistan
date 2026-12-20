@@ -20,10 +20,13 @@ export const CASH_FAMILY_METHODS = [
   'raast',
   'jazzcash',
   'easypaisa',
-  // Udhaar: unpaid is legitimate (the vendor carries the debt) — same
-  // boundary as the shared module, pinned by the parity test.
-  'credit',
 ];
+
+// Udhaar (store credit) is legitimately unpaid too — the vendor carries the
+// debt — so it must never read as a card-pending order or be held off the
+// kitchen. It is NOT part of the cash family above: its badge is its own
+// ("On udhaar"), so the two lists stay separate.
+export const LEGITIMATELY_UNPAID_METHODS = [...CASH_FAMILY_METHODS, 'credit'];
 
 export function paymentBadge(order) {
   const ps = String(order?.payment_status || 'pending');
@@ -62,7 +65,7 @@ export const SETTLED_PAYMENT_STATUSES = ['paid', 'partial', 'refunded'];
 
 export function isCardPending(order) {
   const ps = String(order?.payment_status || 'pending');
-  return ps === 'pending' && !CASH_FAMILY_METHODS.includes(String(order?.payment_method || 'cash').toLowerCase());
+  return ps === 'pending' && !LEGITIMATELY_UNPAID_METHODS.includes(String(order?.payment_method || 'cash').toLowerCase());
 }
 
 export function kitchenPaymentVisible(order) {
@@ -72,7 +75,7 @@ export function kitchenPaymentVisible(order) {
   // A manual pay-by-transfer order whose money the vendor has not confirmed
   // never reaches a prep surface — nothing proves it was sent.
   if (ps === AWAITING_VERIFICATION_STATUS) return false;
-  return CASH_FAMILY_METHODS.includes(String(order?.payment_method || 'cash').toLowerCase());
+  return LEGITIMATELY_UNPAID_METHODS.includes(String(order?.payment_method || 'cash').toLowerCase());
 }
 
 // Query clause expressing kitchenPaymentVisible in one entity filter:
@@ -83,7 +86,7 @@ export function kitchenPaymentQueryClause() {
   return {
     $or: [
       {
-        payment_method: { $in: CASH_FAMILY_METHODS },
+        payment_method: { $in: LEGITIMATELY_UNPAID_METHODS },
         payment_status: { $ne: AWAITING_VERIFICATION_STATUS },
       },
       { payment_status: { $in: SETTLED_PAYMENT_STATUSES } },

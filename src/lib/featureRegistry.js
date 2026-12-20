@@ -43,6 +43,7 @@ export const FEATURE_REGISTRY = [
   { id: 'crm', flagKey: 'crm_enabled', label: 'CRM', icon: Users, group: 'customers', minPlan: 'standard', core: false, toggleable: true, routeGated: true, serverGate: false, description: 'Customer book with order history, spend and contact details.' },
   { id: 'loyalty', flagKey: 'loyalty_enabled', label: 'Loyalty', icon: Star, group: 'customers', minPlan: 'standard', core: false, toggleable: true, routeGated: true, serverGate: true, description: 'Points-based loyalty program that turns guests into regulars.' },
   { id: 'gift_cards', flagKey: 'gift_cards_enabled', label: 'Gift Cards', icon: Gift, group: 'customers', minPlan: 'standard', core: false, toggleable: true, routeGated: true, serverGate: true, description: 'Sell and redeem digital gift cards.' },
+  { id: 'credit', flagKey: 'credit_enabled', label: 'Udhaar / Credit', icon: Wallet, group: 'customers', minPlan: 'starter', core: false, toggleable: true, routeGated: true, serverGate: true, description: 'Sell on credit, track each customer balance and collect payments later.' },
   { id: 'reviews', flagKey: 'reviews_enabled', label: 'Reviews & Ratings', icon: MessageSquare, group: 'customers', minPlan: 'standard', core: false, toggleable: true, routeGated: true, serverGate: true, description: 'Collect and respond to customer reviews and ratings.' },
 
   // ── Delivery ─────────────────────────────────────────────────────────────
