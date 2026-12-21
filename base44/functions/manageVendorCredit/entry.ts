@@ -17,6 +17,7 @@
 //   create_customer→ add a customer to the credit book (or flag an existing one)
 //   set_terms      → turn udhaar on/off for a customer and set their ceiling
 //   adjustment     → a signed correction (write-off, rounding, mistake)
+//   delete_customer→ remove a customer from the book, ONLY once fully paid
 
 // SDK 0.8.54: the paged read (filter/list with {limit, sort}) that every credit
 // listing uses returns HTTP 400 on 0.8.38, which is what made a created
@@ -24,9 +25,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   CREDIT_METHODS,
+  balanceFromRows,
   customerStatement,
   findCreditCustomer,
   fromCents,
+  loadLedger,
   readAllCustomers,
   receivables,
   recordAdjustment,
@@ -182,6 +185,40 @@ Deno.serve(async (req) => {
         balance: fromCents(written.balance_cents),
         row: written.row,
       });
+    }
+
+    // ── Remove a customer from the credit book ──
+    // Only a customer who has paid back 100% (a zero ledger balance) may be
+    // removed. The balance is recomputed from the rows here, never taken from
+    // the cached Customer figure or from the browser, so a customer who still
+    // owes anything can never be deleted — by this screen or any other caller.
+    if (action === 'delete_customer') {
+      const customer = await loadCustomer(body.customer_id);
+      if (!customer) return Response.json({ error: 'Customer not found' }, { status: 404 });
+
+      const rows = await loadLedger(base44, vendorId, customer.id);
+      const balanceCents = balanceFromRows(rows);
+      if (balanceCents !== 0) {
+        return Response.json(
+          {
+            error:
+              balanceCents > 0
+                ? 'This customer still owes money — the balance must be cleared before deleting.'
+                : 'This customer is in credit — settle it before deleting.',
+            balance_cents: balanceCents,
+          },
+          { status: 400 }
+        );
+      }
+
+      // Fully settled: the rows carry no outstanding money, so the statement
+      // goes with the customer rather than being left orphaned.
+      await base44.asServiceRole.entities.CustomerCreditLedger.deleteMany({
+        vendor_id: vendorId,
+        customer_id: customer.id,
+      });
+      await base44.asServiceRole.entities.Customer.delete(customer.id);
+      return Response.json({ success: true, deleted_rows: rows.length });
     }
 
     // ── The credit book (customers + balances, no report maths) ──

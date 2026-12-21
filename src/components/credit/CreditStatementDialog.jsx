@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { toast } from '@/lib/dialogs';
+import { confirmDialog, toast } from '@/lib/dialogs';
 import { formatMoney } from '@/lib/businessDay';
 import {
   CREDIT_METHODS,
@@ -13,7 +13,7 @@ import {
   ledgerTypeLabel,
   statementWhatsAppLink,
 } from '@/lib/creditStatement';
-import { Loader2, MessageCircle, Wallet, Save } from 'lucide-react';
+import { Loader2, MessageCircle, Wallet, Save, Trash2 } from 'lucide-react';
 
 // ONE CUSTOMER'S UDHAAR — statement, money received and credit terms.
 //
@@ -30,6 +30,7 @@ export default function CreditStatementDialog({ customer, currency, vendorId, ve
   const [saving, setSaving] = useState(false);
   const [limit, setLimit] = useState('');
   const [savingTerms, setSavingTerms] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const money = (cents) => formatMoney(currency, (Number(cents) || 0) / 100);
 
@@ -97,6 +98,35 @@ export default function CreditStatementDialog({ customer, currency, vendorId, ve
       toast.error(e?.response?.data?.error || 'Could not save the credit limit.');
     } finally {
       setSavingTerms(false);
+    }
+  };
+
+  // Deleting is only offered once the customer has paid back 100%; the server
+  // re-checks the ledger balance and refuses otherwise, so this cannot be
+  // bypassed from the browser.
+  const deleteCustomer = async () => {
+    const ok = await confirmDialog({
+      title: `Delete ${customer.customer_name || 'this customer'}?`,
+      body: 'They have paid back everything they owed. Removing them also removes their credit statement history. This cannot be undone.',
+      confirmLabel: 'Delete customer',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      const res = await base44.functions.invoke('manageVendorCredit', {
+        action: 'delete_customer',
+        customer_id: customer.id,
+        vendor_id: vendorId || undefined,
+      });
+      if (res.data?.error) { toast.error(res.data.error); return; }
+      toast.success('Credit customer deleted');
+      onChanged?.();
+      onClose?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.error || 'The customer could not be deleted.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -231,6 +261,27 @@ export default function CreditStatementDialog({ customer, currency, vendorId, ve
                   })}
                 </div>
               )}
+            </div>
+
+            <div className="rounded-xl border border-vd-border p-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-vd-text">Delete customer</p>
+                <p className="text-[11px] text-vd-meta">
+                  {balance === 0
+                    ? 'Fully paid back — removing them deletes this customer and their statement.'
+                    : 'Only a customer who has paid back 100% can be deleted.'}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={deleteCustomer}
+                disabled={deleting || balance !== 0}
+                className="gap-1.5 shrink-0 text-red-700 border-red-200 hover:bg-red-50 hover:text-red-800"
+              >
+                {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                Delete
+              </Button>
             </div>
           </div>
         )}
