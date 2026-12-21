@@ -11,6 +11,7 @@
       "enum": [
         "doordash",
         "uber_direct",
+        "pandago",
         "custom"
       ],
       "description": "Delivery partner service"
@@ -50,6 +51,51 @@
     "webhook_signing_secret": {
       "type": "string",
       "description": "Dedicated webhook signing secret from the partner portal (Uber Direct). Used to verify webhook signatures; falls back to the client secret when empty."
+    },
+    "client_id": {
+      "type": "string",
+      "description": "Pandago ClientID issued by the pandago representative (e.g. pandago:pk:00000000-0000-0000-0000-000000000000). Server-side only."
+    },
+    "key_id": {
+      "type": "string",
+      "description": "Pandago KeyID that identifies the registered public key. Goes into the client_assertion JWT header as `kid`. Server-side only."
+    },
+    "private_key": {
+      "type": "string",
+      "description": "PEM private key (RSA 2048) whose public half pandago holds. Signs the OAuth client_assertion. SECRET \u2014 server-side only; never returned to the browser or any public endpoint (the settings screen only shows that one is saved)."
+    },
+    "scope": {
+      "type": "string",
+      "description": "OAuth scope issued with the ClientID (e.g. pandago.api.pk.*). Server-side only."
+    },
+    "region": {
+      "type": "string",
+      "description": "Pandago market/country code used to build the default API host (pk, bd, hk, kh, la, mm, my, ph, sg, tw). Server-side only."
+    },
+    "auth_url": {
+      "type": "string",
+      "description": "OAuth token endpoint host for this environment (https://sts-asia-st.deliveryhero.io sandbox, https://sts-asia.deliveryhero.io production). Server-side only."
+    },
+    "api_base_url": {
+      "type": "string",
+      "description": "Pandago API base including the country code, WITHOUT the /api/v1 suffix (e.g. https://pandago-api-apso.deliveryhero.io/pk). Server-side only."
+    },
+    "callback_secret": {
+      "type": "string",
+      "description": "Shared secret registered with pandago ops for callback signing. Verifies the X-Signature-SHA256 header on every callback. SECRET \u2014 server-side only; never returned to the browser."
+    },
+    "last_test_ok": {
+      "type": "boolean",
+      "default": false,
+      "description": "True only when the last 'Test connection' call successfully fetched an OAuth token. Pandago dispatch is enabled ONLY while this is true \u2014 the vendor cannot self-enable without a passing test."
+    },
+    "last_test_at": {
+      "type": "string",
+      "description": "ISO timestamp of the last Test connection attempt."
+    },
+    "last_test_error": {
+      "type": "string",
+      "description": "Why the last Test connection failed. Empty after a successful test. Never contains the key or the token."
     },
     "default_tip_type": {
       "type": "string",

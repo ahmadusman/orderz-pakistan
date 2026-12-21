@@ -25,13 +25,14 @@
       "enum": [
         "doordash",
         "uber_direct",
+        "pandago",
         "custom",
         "in_house"
       ]
     },
     "external_delivery_id": {
       "type": "string",
-      "description": "Delivery ID from the partner"
+      "description": "Delivery ID from the partner (pandago: the order UUID it returned)"
     },
     "external_quote_id": {
       "type": "string",
@@ -60,6 +61,14 @@
         "failed"
       ],
       "default": "quote_requested"
+    },
+    "partner_status": {
+      "type": "string",
+      "description": "The partner's OWN raw status for this dispatch (pandago: RECEIVED, COURIER_ACCEPTED_DELIVERY, NEAR_VENDOR, PICKED_UP, NEAR_CUSTOMER, DELIVERED, CANCELLED \u2026). Kept beside the normalised `status` so support can see exactly what the partner reported. Declared here because the DB drops undeclared keys on write."
+    },
+    "callback_at": {
+      "type": "number",
+      "description": "Unix timestamp (seconds) of the newest partner callback applied to this dispatch. A callback whose updated_at is not newer is ignored, which is what makes webhook retries and out-of-order deliveries idempotent. Declared here because the DB drops undeclared keys on write."
     },
     "driver_info": {
       "type": "object",
