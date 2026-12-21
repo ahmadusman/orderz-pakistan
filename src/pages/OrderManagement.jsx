@@ -274,7 +274,7 @@ export default function OrderManagement() {
 
   const invalidateAll = () => {
     ['orders', 'recent-orders', 'kitchen-orders', 'pos-incoming-orders', 'dashboard-cash',
-      'ops-dispatches', 'ops-cash-movements', 'uber-dispatches', 'delivery-orders',
+      'ops-dispatches', 'ops-cash-movements', 'delivery-orders',
     ].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   };
 
@@ -449,31 +449,6 @@ export default function OrderManagement() {
       base44.functions.invoke('recordWhatsAppUpdate', { order_id: orderId, status }).then((r) => r.data),
     onSuccess: () => invalidateAll(),
     onError: () => toast.error('The WhatsApp chat opened, but the update could not be recorded on this order'),
-  });
-
-  // Uber Direct actions from the panel (dispatch / failure resolution).
-  const uberMutation = useMutation({
-    mutationFn: ({ action, payload }) => base44.functions.invoke('manageUberDelivery', { action, ...payload }).then((r) => r.data),
-    onSuccess: (data, vars) => {
-      if (!data?.ok) { toast.error(data?.error || 'Action failed'); return; }
-      if (vars.action === 'dispatch') {
-        toast.success(`Dispatched to Uber — fee ${(data.fee ?? 0).toFixed(2)}`, {
-          duration: 8000,
-          ...(data.refunded_delta > 0 && { description: `Re-quote was lower: ${(data.refunded_delta).toFixed(2)} refunded to the customer automatically.` }),
-          ...(data.absorbed_delta > 0 && { description: `Re-quote came in ${(data.absorbed_delta).toFixed(2)} higher — absorbed by you.` }),
-        });
-      } else if (vars.action === 'resolve_failure') {
-        toast.success(
-          data.resolution === 'fee_refund_pickup' ? 'Delivery fee refunded — order switched to pickup' : 'Order refunded and cancelled',
-          {
-            duration: 10000,
-            ...(data.whatsappUrl && { action: { label: 'Send WhatsApp update', onClick: () => window.open(data.whatsappUrl, '_blank') } }),
-          }
-        );
-      }
-      invalidateAll();
-    },
-    onError: (e) => toast.error(e?.response?.data?.error || e?.message || 'Action failed'),
   });
 
   // Board quick/bulk assign — canonical assign path: the server stamps the
@@ -696,7 +671,6 @@ export default function OrderManagement() {
       onRefund={(p) => refundMutation.mutate(p)}
       onCodCollected={(vars) => codMutation.mutate(vars)}
       onRecordPayment={({ orderId, method }) => recordPaymentMutation.mutate({ orderId, method })}
-      onUberAction={(action, payload) => uberMutation.mutate({ action, payload })}
       whatsappConfig={whatsappConfig}
       onWhatsAppOpened={(vars) => whatsappOpenedMutation.mutate(vars)}
       issuePending={issueMutation.isPending || refundMutation.isPending}

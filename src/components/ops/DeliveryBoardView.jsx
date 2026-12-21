@@ -4,17 +4,16 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import EmptyState from '@/components/dashboard/EmptyState';
-import UberDirectPanel from '@/components/delivery/UberDirectPanel';
 import PandagoConfigCard from '@/components/delivery/PandagoConfigCard';
 import { confirmDialog } from '@/lib/dialogs';
 import { orderFulfilment } from '@/lib/fulfilment';
 import { assignedRiderOf } from '@/lib/riderAssignment';
-import { Truck, Bike, Package, XCircle } from 'lucide-react';
+import { Truck, Bike, XCircle } from 'lucide-react';
 
 // VIEW 2 — DELIVERY BOARD. Everything the old Delivery Management screen did,
 // as a view of the SAME filtered order set the List shows: grouped by
-// dispatch state, quick assign + bulk assign, mark delivered, the Uber Direct
-// panel with its fees, and failure alerts. Board rows open the SAME detail
+// dispatch state, quick assign + bulk assign, mark delivered, the Pandago
+// connection, and failure alerts. Board rows open the SAME detail
 // panel as the list — one panel, two entry points, no duplicated actions.
 export default function DeliveryBoardView({
   orders, riders, dispatches, user, currency,
@@ -53,9 +52,6 @@ export default function DeliveryBoardView({
     return ['confirmed', 'preparing', 'ready'].includes(o.status)
       && (dispatchByOrder[o.id] || []).some((d) => !['cancelled', 'failed', 'delivered'].includes(d.status));
   });
-  const uberActive = (dispatches || []).filter(
-    (d) => d.partner === 'uber_direct' && !['cancelled', 'failed', 'delivered'].includes(d.status)
-  );
   const failed = (dispatches || []).filter(
     (d) => d.status === 'failed' && (!d.resolution || d.resolution === 'none')
   );
@@ -79,10 +75,9 @@ export default function DeliveryBoardView({
   return (
     <div className="space-y-4">
       {/* Group stats — the old Delivery Management cards, per dispatch state */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <GroupStat icon={Bike} label="Waiting for a rider" value={needsRider.length} />
         <GroupStat icon={Truck} label="Out for delivery" value={outForDelivery.length} />
-        <GroupStat icon={Package} label="Uber couriers active" value={uberActive.length} />
         <GroupStat icon={XCircle} label="Failed dispatches" value={failed.length} danger={failed.length > 0} />
       </div>
 
@@ -164,12 +159,6 @@ export default function DeliveryBoardView({
       <div className="vd-card p-4">
         <h3 className="vd-h3 mb-3">Pandago</h3>
         <PandagoConfigCard vendorId={user?.id} />
-      </div>
-
-      {/* Uber Direct — connection, dispatch queue, tracking, partner fees */}
-      <div className="vd-card p-4">
-        <h3 className="vd-h3 mb-3">Uber Direct</h3>
-        <UberDirectPanel user={user} />
       </div>
     </div>
   );

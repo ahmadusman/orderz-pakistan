@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { activeRidersOf } from '@/lib/riderRoster';
-import { Truck, ExternalLink, RefreshCw, Store, XCircle, UserPlus, ChevronDown } from 'lucide-react';
+import { Truck, ExternalLink, UserPlus, ChevronDown } from 'lucide-react';
 
 // COLUMN 2 — DELIVERY (own-rider delivery orders only; the column is not
 // rendered at all otherwise). Rider assignment is action-first: an assigned
@@ -13,8 +13,8 @@ import { Truck, ExternalLink, RefreshCw, Store, XCircle, UserPlus, ChevronDown }
 export default function DeliveryColumn({
   order, currency, riders = [],
   assignedName, assignedPhone,
-  activeDispatch, failedDispatch,
-  onAssignRider, onOpenRoster, onUberAction,
+  activeDispatch,
+  onAssignRider, onOpenRoster,
 }) {
   const [riderId, setRiderId] = useState('');
   const [changing, setChanging] = useState(false);
@@ -62,22 +62,11 @@ export default function DeliveryColumn({
         </Button>
       )}
 
-      {/* Uber Direct dispatch offer — only while a dispatch could start */}
-      {!activeDispatch && ['confirmed', 'preparing', 'ready'].includes(order?.status) && (
-        <Button
-          size="sm" variant="outline"
-          className="mt-3 w-full rounded-vd-control"
-          onClick={() => onUberAction('dispatch', { order_id: order.id })}
-        >
-          <Truck className="mr-1.5 h-3.5 w-3.5" />Dispatch to Uber Direct (live quote)
-        </Button>
-      )}
-
       {/* Dispatch + tracking state */}
       {activeDispatch && (
         <div className="mt-3 rounded-vd-control border border-vd-divider p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="border-0 bg-vd-muted text-xs text-vd-body">{activeDispatch.partner === 'uber_direct' ? 'Uber Direct' : 'In-house'}</Badge>
+            <Badge className="border-0 bg-vd-muted text-xs text-vd-body">{activeDispatch.partner === 'in_house' ? 'In-house' : 'Courier'}</Badge>
             <span className="text-xs uppercase tracking-wide text-vd-meta">{activeDispatch.status.replace(/_/g, ' ')}</span>
           </div>
           {activeDispatch.driver_info?.name && (
@@ -94,23 +83,6 @@ export default function DeliveryColumn({
         </div>
       )}
 
-      {/* Dispatch-failure fallbacks (the existing resolution paths) */}
-      {failedDispatch && (
-        <div className="mt-3 rounded-vd-banner border border-vd-warnBorder bg-vd-warnBg p-3">
-          <p className="text-sm font-semibold text-vd-warnText">Uber dispatch failed{failedDispatch.error_message ? ` — ${failedDispatch.error_message}` : ''}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => onUberAction('dispatch', { order_id: order.id })}>
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Retry
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => onUberAction('resolve_failure', { dispatch_id: failedDispatch.id, resolution: 'fee_refund_pickup' })}>
-              <Store className="mr-1.5 h-3.5 w-3.5" />Switch to pickup (fee refunded)
-            </Button>
-            <Button size="sm" variant="destructive" onClick={() => onUberAction('resolve_failure', { dispatch_id: failedDispatch.id, resolution: 'refunded_cancelled' })}>
-              <XCircle className="mr-1.5 h-3.5 w-3.5" />Cancel with full refund
-            </Button>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
