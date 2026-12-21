@@ -54,7 +54,7 @@
     },
     "client_id": {
       "type": "string",
-      "description": "Pandago ClientID issued by the pandago representative (e.g. pandago:pk:00000000-0000-0000-0000-000000000000). Server-side only."
+      "description": "Pandago ClientID issued by the pandago representative (for example pandago:pk:00000000-0000-0000-0000-000000000000). Server-side only."
     },
     "key_id": {
       "type": "string",
@@ -66,7 +66,7 @@
     },
     "scope": {
       "type": "string",
-      "description": "OAuth scope issued with the ClientID (e.g. pandago.api.pk.*). Server-side only."
+      "description": "OAuth scope issued with the ClientID (for example pandago.api.pk.*). Server-side only."
     },
     "region": {
       "type": "string",
@@ -74,11 +74,11 @@
     },
     "auth_url": {
       "type": "string",
-      "description": "OAuth token endpoint host for this environment (https://sts-asia-st.deliveryhero.io sandbox, https://sts-asia.deliveryhero.io production). Server-side only."
+      "description": "OAuth token endpoint host for this environment: the pandago sandbox STS host, or the production STS host. Server-side only."
     },
     "api_base_url": {
       "type": "string",
-      "description": "Pandago API base including the country code, WITHOUT the /api/v1 suffix (e.g. https://pandago-api-apso.deliveryhero.io/pk). Server-side only."
+      "description": "Pandago API base including the country code, WITHOUT the api/v1 suffix (for example the pk host). Server-side only."
     },
     "callback_secret": {
       "type": "string",

@@ -7,6 +7,7 @@ import {
 } from '../../shared/pandago.ts';
 import { isDeliveryFulfilment } from '../../shared/fulfilment.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { round2, fetchVendorOrder, fetchVendorDispatch } from '../../shared/deliveryDispatchLookup.ts';
 
 // pandago (foodpanda delivery-as-a-service) — the vendor-facing control surface.
 //
@@ -69,10 +70,10 @@ export default async function (req: Request) {
     if (action === 'get_config') return await doGetConfig(base44, vendorId);
     if (action === 'save_config') return await doSaveConfig(base44, vendorId, body);
     if (action === 'test_connection') return await doTestConnection(base44, vendorId);
-    if (action === 'quote') return await doQuote(base44, user, body);
-    if (action === 'dispatch') return await doDispatch(base44, user, body);
-    if (action === 'cancel') return await doCancel(base44, user, body);
-    if (action === 'sync') return await doSync(base44, user, body);
+    if (action === 'quote') return await doPandagoQuote(base44, user, body);
+    if (action === 'dispatch') return await doPandagoDispatch(base44, user, body);
+    if (action === 'cancel') return await doPandagoCancel(base44, user, body);
+    if (action === 'sync') return await doPandagoSync(base44, user, body);
 
     return Response.json({ error: 'Unknown action' }, { status: 400 });
   } catch (error: any) {
@@ -271,8 +272,8 @@ async function buildPayload(base44: any, order: any, region: string) {
 }
 
 // ── QUOTE ──────────────────────────────────────────────────────────────────
-async function doQuote(base44: any, user: any, body: any) {
-  const order = await fetchOrder(base44, user, body?.order_id);
+async function doPandagoQuote(base44: any, user: any, body: any) {
+  const order = await fetchVendorOrder(base44, user, body?.order_id);
   if (!order) return Response.json({ error: 'Order not found' }, { status: 404 });
   if (order.status === 'cancelled') return Response.json({ error: 'This order is cancelled' }, { status: 400 });
   if (!isDeliveryFulfilment(order)) return Response.json({ error: 'This is not a delivery order' }, { status: 400 });
@@ -308,8 +309,8 @@ async function doQuote(base44: any, user: any, body: any) {
 }
 
 // ── DISPATCH ───────────────────────────────────────────────────────────────
-async function doDispatch(base44: any, user: any, body: any) {
-  const order = await fetchOrder(base44, user, body?.order_id);
+async function doPandagoDispatch(base44: any, user: any, body: any) {
+  const order = await fetchVendorOrder(base44, user, body?.order_id);
   if (!order) return Response.json({ error: 'Order not found' }, { status: 404 });
   if (order.status === 'cancelled') return Response.json({ error: 'This order is cancelled' }, { status: 400 });
   if (!isDeliveryFulfilment(order)) return Response.json({ error: 'This is not a delivery order' }, { status: 400 });
@@ -382,17 +383,8 @@ async function doDispatch(base44: any, user: any, body: any) {
 }
 
 // ── CANCEL ─────────────────────────────────────────────────────────────────
-async function fetchDispatch(base44: any, user: any, dispatchId: string) {
-  if (!dispatchId) return null;
-  const rows = await base44.entities.DeliveryDispatch.filter({ id: dispatchId }).catch(() => []);
-  const dispatch = rows && rows.length ? rows[0] : null;
-  if (!dispatch) return null;
-  if (user.role !== 'admin' && dispatch.vendor_id !== user.id) return null;
-  return dispatch;
-}
-
-async function doCancel(base44: any, user: any, body: any) {
-  const dispatch = await fetchDispatch(base44, user, body?.dispatch_id);
+async function doPandagoCancel(base44: any, user: any, body: any) {
+  const dispatch = await fetchVendorDispatch(base44, user, body?.dispatch_id);
   if (!dispatch) return Response.json({ error: 'Dispatch not found' }, { status: 404 });
   if (dispatch.partner !== 'pandago') return Response.json({ error: 'Not a pandago dispatch' }, { status: 400 });
   if (!dispatch.external_delivery_id) return Response.json({ error: 'This dispatch has no pandago order' }, { status: 400 });
@@ -427,8 +419,8 @@ async function doCancel(base44: any, user: any, body: any) {
 }
 
 // ── SYNC ───────────────────────────────────────────────────────────────────
-async function doSync(base44: any, user: any, body: any) {
-  const dispatch = await fetchDispatch(base44, user, body?.dispatch_id);
+async function doPandagoSync(base44: any, user: any, body: any) {
+  const dispatch = await fetchVendorDispatch(base44, user, body?.dispatch_id);
   if (!dispatch) return Response.json({ error: 'Dispatch not found' }, { status: 404 });
   if (dispatch.partner !== 'pandago' || !dispatch.external_delivery_id) {
     return Response.json({ error: 'This dispatch has no pandago order' }, { status: 400 });

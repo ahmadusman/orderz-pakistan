@@ -30,6 +30,7 @@ export default function OrderDetailPanel({
   onRefund,             // (payload) → refundFromPanel → manageOrderIssue 'refund'
   onCodCollected,       // ({ dispatchId, amount }) → manageRiderDelivery mark_delivered
   onRecordPayment,      // ({ method }) → the screen's existing order-payment write
+  onPandagoChanged,     // () → refetch after a pandago booking / cancel
   whatsappConfig = {},  // WhatsAppStatusConfig { statuses, templates } — {} = defaults
   onWhatsAppOpened,     // ({ orderId, status }) → recordWhatsAppUpdate
   issuePending = false,
@@ -58,6 +59,7 @@ export default function OrderDetailPanel({
   );
   const activeDispatch = myDispatches.find((d) => !['cancelled', 'failed', 'delivered'].includes(d.status));
   const inHouseDispatch = myDispatches.find((d) => d.partner === 'in_house' && !['cancelled', 'failed', 'delivered'].includes(d.status));
+  const pandagoDispatch = myDispatches.find((d) => d.partner === 'pandago');
 
   // Live tracking link for the WhatsApp out_for_delivery template, where one exists.
   const trackingUrl = myDispatches.map((d) => d.tracking_url).find(Boolean);
@@ -87,6 +89,8 @@ export default function OrderDetailPanel({
             assignedName={assignedName}
             assignedPhone={assignedPhone}
             activeDispatch={activeDispatch}
+            pandagoDispatch={pandagoDispatch}
+            onPandagoChanged={onPandagoChanged}
             onAssignRider={onAssignRider}
             onOpenRoster={onOpenRoster}
           />

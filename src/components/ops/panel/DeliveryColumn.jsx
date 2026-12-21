@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { activeRidersOf } from '@/lib/riderRoster';
+import PandagoDispatch from '@/components/ops/panel/PandagoDispatch';
 import { Truck, ExternalLink, UserPlus, ChevronDown } from 'lucide-react';
 
 // COLUMN 2 — DELIVERY (own-rider delivery orders only; the column is not
@@ -14,6 +15,8 @@ export default function DeliveryColumn({
   order, currency, riders = [],
   assignedName, assignedPhone,
   activeDispatch,
+  pandagoDispatch,
+  onPandagoChanged,
   onAssignRider, onOpenRoster,
 }) {
   const [riderId, setRiderId] = useState('');
@@ -82,6 +85,15 @@ export default function DeliveryColumn({
           )}
         </div>
       )}
+
+      {/* pandago courier booking — renders only once the store's connection
+          has passed Test connection (enforced again server-side). */}
+      <PandagoDispatch
+        order={order}
+        currency={currency}
+        dispatch={pandagoDispatch}
+        onChanged={onPandagoChanged}
+      />
 
     </section>
   );

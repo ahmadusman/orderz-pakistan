@@ -671,6 +671,7 @@ export default function OrderManagement() {
       onRefund={(p) => refundMutation.mutate(p)}
       onCodCollected={(vars) => codMutation.mutate(vars)}
       onRecordPayment={({ orderId, method }) => recordPaymentMutation.mutate({ orderId, method })}
+      onPandagoChanged={invalidateAll}
       whatsappConfig={whatsappConfig}
       onWhatsAppOpened={(vars) => whatsappOpenedMutation.mutate(vars)}
       issuePending={issueMutation.isPending || refundMutation.isPending}

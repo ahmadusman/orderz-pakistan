@@ -18,9 +18,11 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
   // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
   const adminDisabled = useModuleAdminDisabled(vendorId);
 
-  const { data: pandagoIntegrations = [] } = useQuery({
-    queryKey: ['dashboard-pandago-integration', vendorId],
-    queryFn: () => base44.entities.ThirdPartyIntegration.filter({ vendor_id: vendorId, integration_type: 'pandago_delivery' }),
+  // Pandago status comes from the server, not the record: "connected" means the
+  // credentials passed Test connection (the secrets never reach the browser).
+  const { data: pandagoConfig } = useQuery({
+    queryKey: ['pandago-config', vendorId],
+    queryFn: () => base44.functions.invoke('managePandago', { action: 'get_config', vendor_id: vendorId }).then((r) => r.data),
     enabled: !!vendorId,
   });
 
@@ -31,7 +33,7 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
     enabled: !!vendorId,
   });
 
-  const pandagoConnected = pandagoIntegrations[0]?.is_enabled === true;
+  const pandagoConnected = pandagoConfig?.config?.ready === true;
 
   // Plan gate for one card: locked cards route to the upgrade screen for that
   // module, carrying the plan that includes it as the 🔒 label.
