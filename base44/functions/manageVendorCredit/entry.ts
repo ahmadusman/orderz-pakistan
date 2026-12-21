@@ -18,7 +18,10 @@
 //   set_terms      → turn udhaar on/off for a customer and set their ceiling
 //   adjustment     → a signed correction (write-off, rounding, mistake)
 
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+// SDK 0.8.54: the paged read (filter/list with {limit, sort}) that every credit
+// listing uses returns HTTP 400 on 0.8.38, which is what made a created
+// customer never show up in the book. Do not downgrade this import.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   CREDIT_METHODS,
   customerStatement,
@@ -125,7 +128,9 @@ Deno.serve(async (req) => {
         const updated = await base44.asServiceRole.entities.Customer.update(existing.id, {
           is_credit_customer: true,
           customer_name: existing.customer_name || name,
-          ...(limitCents > 0 ? { credit_limit: limitCents } : {}),
+          // Terms are normalised to integers, never null — a null ceiling is 0.
+          credit_limit: limitCents > 0 ? limitCents : Math.trunc(Number(existing.credit_limit) || 0),
+          ...(existing.current_balance == null ? { current_balance: 0 } : {}),
         });
         return Response.json({ success: true, existing: true, customer: updated });
       }

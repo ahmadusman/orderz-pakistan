@@ -30,9 +30,21 @@ export default function NewCreditCustomerDialog({ vendorId, onClose, onCreated }
         credit_limit: Number(limit) || 0,
         vendor_id: vendorId || undefined,
       });
-      if (res.data?.error) { toast.error(res.data.error); return; }
-      toast.success(res.data.existing ? 'Existing customer added to the credit book' : 'Credit customer added');
-      onCreated?.();
+      const data = res.data || {};
+      // Success is only claimed once the server has actually written the record.
+      if (data.error) { toast.error(data.error); return; }
+      if (data.success !== true || !data.customer?.id) {
+        toast.error('Could not add the customer.');
+        return;
+      }
+      // …and once the book has reloaded, so the new row is really on screen.
+      const refreshed = await onCreated?.();
+      if (refreshed === false) {
+        toast.error('Customer saved, but the list could not refresh. Reload the page.');
+        onClose?.();
+        return;
+      }
+      toast.success(data.existing ? 'Existing customer added to the credit book' : 'Credit customer added');
       onClose?.();
     } catch (e) {
       toast.error(e?.response?.data?.error || 'Could not add the customer.');

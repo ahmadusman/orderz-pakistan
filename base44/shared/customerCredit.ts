@@ -374,6 +374,7 @@ export async function customerStatement(base44: any, vendorId: string, customer:
       customer_name: customer.customer_name || '',
       customer_phone: customer.customer_phone || '',
       credit_limit: Math.trunc(Number(customer.credit_limit) || 0),
+      current_balance: Math.trunc(Number(customer.current_balance) || 0),
       is_credit_customer: customer.is_credit_customer === true,
     },
     rows,
@@ -409,6 +410,8 @@ export async function receivables(base44: any, vendorId: string) {
       customer_phone: customer.customer_phone || '',
       is_credit_customer: customer.is_credit_customer === true,
       credit_limit: Math.trunc(Number(customer.credit_limit) || 0),
+      // Normalised on read too: a null cache is 0, never null.
+      current_balance: Math.trunc(Number(customer.current_balance) || 0),
       balance_cents: balance,
       oldest_days: aging.oldest_days,
     });
@@ -462,6 +465,7 @@ export async function findCreditCustomer(base44: any, vendorId: string, { custom
     customer_name: String(name).trim(),
     customer_phone: trimmedPhone,
     is_credit_customer: true,
+    credit_limit: 0,
     current_balance: 0,
   });
 }

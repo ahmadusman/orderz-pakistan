@@ -44,10 +44,12 @@ export default function CustomerCredit() {
         query: search || '',
         vendor_id: vendorId,
       });
-      if (res.data?.error) { toast.error(res.data.error); return; }
+      if (res.data?.error) { toast.error(res.data.error); return false; }
       setData(res.data);
+      return true;
     } catch (e) {
       toast.error(e?.response?.data?.error || 'Could not load receivables.');
+      return false;
     } finally {
       setLoading(false);
     }

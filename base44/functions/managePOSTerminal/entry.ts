@@ -1,4 +1,6 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+// SDK 0.8.54: the udhaar tender reads the ledger with a paged filter, which
+// returns HTTP 400 on 0.8.38. Do not downgrade this import.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isEntitled, isAdminDisabled, resolvePlatformSettings } from '../../shared/planGating.ts';
 import { expectedLineSubtotal } from '../../shared/orderPricing.ts';
 import { revertClaim, commitReservation } from '../../shared/loyaltyReservation.ts';
