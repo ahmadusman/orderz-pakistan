@@ -398,6 +398,21 @@ Deno.serve(async (req) => {
       const entitledPos = await assertPOSEntitled(terminal);
       if (!entitledPos.ok) return entitledPos.response;
 
+      // ── Till-session rollover while the POS is running ──
+      // A POS till stays logged in for days, so the login bridge alone left a
+      // previous business day's session open: the dashboard warned about a
+      // stale session the POS itself never showed, and the drawer never rolled
+      // over. Re-running the same idempotent bridge on each data load fixes it
+      // at the source — it closes any previous-day session (carrying its cash
+      // forward) and opens today's; when today's session is already running it
+      // returns immediately. Best-effort: the cash module must never block the
+      // POS from loading its menu.
+      if (terminal.terminal_type !== 'waiter') {
+        try {
+          await ensurePosTillSession(base44, terminal, entitledPos.vendor);
+        } catch { /* cash module is best-effort */ }
+      }
+
       const [allMenuItems, categories] = await Promise.all([
         base44.asServiceRole.entities.MenuItem.filter({
           vendor_id: terminal.vendor_id,
