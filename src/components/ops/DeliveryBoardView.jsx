@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import EmptyState from '@/components/dashboard/EmptyState';
 import UberDirectPanel from '@/components/delivery/UberDirectPanel';
+import PandagoConfigCard from '@/components/delivery/PandagoConfigCard';
 import { confirmDialog } from '@/lib/dialogs';
 import { orderFulfilment } from '@/lib/fulfilment';
 import { assignedRiderOf } from '@/lib/riderAssignment';
@@ -158,6 +159,12 @@ export default function DeliveryBoardView({
           })
         )}
       </Group>
+
+      {/* Pandago — connection for the Pakistan market */}
+      <div className="vd-card p-4">
+        <h3 className="vd-h3 mb-3">Pandago</h3>
+        <PandagoConfigCard vendorId={user?.id} />
+      </div>
 
       {/* Uber Direct — connection, dispatch queue, tracking, partner fees */}
       <div className="vd-card p-4">

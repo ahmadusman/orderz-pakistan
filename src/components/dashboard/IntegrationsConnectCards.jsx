@@ -2,30 +2,25 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
-import { Truck, Receipt, MapPin, CreditCard } from 'lucide-react';
+import { Bike, MapPin } from 'lucide-react';
 import { NAV_ITEMS_BY_ID, isItemLocked, planLabel, minPlanFor } from '@/lib/vendorNav';
 import { useModuleAdminDisabled } from '@/hooks/useModuleAdminDisabled';
 import SetupCard from './SetupCard';
 
-// ROW 1 — "Set up & integrations". Four cards, each one click from the
+// ROW 1 — "Set up & integrations". Two cards, each one click from the
 // dashboard instead of buried in its own screen. Status is read live from the
-// same records those screens use — ThirdPartyIntegration for Square,
-// DeliveryPartnerConfig for Uber Direct, DeliveryZone for zones — never from a
-// cached toggle. Plan-locked cards stay visible with a 🔒 upgrade cue and open
-// the upgrade screen, exactly like the rail's locked tabs.
+// same records those screens use — DeliveryZone for zones, ThirdPartyIntegration
+// for Pandago — never from a cached toggle. Plan-locked cards stay visible with
+// a 🔒 upgrade cue and open the upgrade screen, exactly like the rail's locked
+// tabs. Square POS / Square Payments were removed here: they are not offered in
+// the Pakistan market.
 export default function IntegrationsConnectCards({ vendorId, navigate, effectiveTier }) {
   // Admin switches — same rule as the route guard (src/lib/moduleGate.js).
   const adminDisabled = useModuleAdminDisabled(vendorId);
 
-  const { data: uberConfigs = [] } = useQuery({
-    queryKey: ['dashboard-uber-config', vendorId],
-    queryFn: () => base44.entities.DeliveryPartnerConfig.filter({ vendor_id: vendorId, partner: 'uber_direct' }),
-    enabled: !!vendorId,
-  });
-
-  const { data: squareIntegrations = [] } = useQuery({
-    queryKey: ['dashboard-square-integration', vendorId],
-    queryFn: () => base44.entities.ThirdPartyIntegration.filter({ vendor_id: vendorId, integration_type: 'square_pos' }),
+  const { data: pandagoIntegrations = [] } = useQuery({
+    queryKey: ['dashboard-pandago-integration', vendorId],
+    queryFn: () => base44.entities.ThirdPartyIntegration.filter({ vendor_id: vendorId, integration_type: 'pandago_delivery' }),
     enabled: !!vendorId,
   });
 
@@ -36,20 +31,7 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
     enabled: !!vendorId,
   });
 
-  // Square card payments: the customer-facing gateway toggle, which only
-  // works once the Square account is connected (read above).
-  const { data: profile } = useQuery({
-    queryKey: ['dashboard-payment-methods', vendorId],
-    queryFn: () => base44.entities.PublicVendorProfile.filter({ vendor_id: vendorId }),
-    enabled: !!vendorId,
-  });
-
-  const uberConnected = !!uberConfigs[0]?.is_active;
-  const squareIntegration = squareIntegrations[0];
-  const squareConnected = squareIntegration?.status === 'connected';
-  const squareSandbox = squareConnected && squareIntegration?.credentials?.sandbox_mode === true;
-  const squarePaymentsEnabled =
-    squareConnected && profile?.[0]?.vendor_payment_methods?.square?.enabled === true;
+  const pandagoConnected = pandagoIntegrations[0]?.is_enabled === true;
 
   // Plan gate for one card: locked cards route to the upgrade screen for that
   // module, carrying the plan that includes it as the 🔒 label.
@@ -72,31 +54,6 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
 
   const cards = [
     {
-      id: 'square_pos',
-      itemId: 'website_channels',
-      icon: Receipt,
-      title: 'Square POS',
-      statusLabel: squareConnected ? (squareSandbox ? 'Sandbox' : 'Connected') : 'Not connected',
-      statusTone: squareConnected ? (squareSandbox ? 'warn' : 'on') : 'off',
-      actionLabel: squareConnected ? 'Manage' : 'Connect',
-      primary: !squareConnected,
-      path: createPageUrl('WebsiteChannels'),
-    },
-    {
-      id: 'square_payments',
-      // The Square gateway is connected in Store Settings → Payments (the
-      // Square connection card + the customer-facing gateway toggle). Never
-      // plan-gated: taking cards is available on every plan.
-      itemId: null,
-      icon: CreditCard,
-      title: 'Square Payments',
-      statusLabel: squarePaymentsEnabled ? 'Enabled' : 'Not enabled',
-      statusTone: squarePaymentsEnabled ? 'on' : 'off',
-      actionLabel: squarePaymentsEnabled ? 'Manage' : 'Connect',
-      primary: !squarePaymentsEnabled,
-      path: `${createPageUrl('StoreSettings')}?tab=payments`,
-    },
-    {
       id: 'delivery_zones',
       itemId: 'delivery_zones',
       icon: MapPin,
@@ -108,14 +65,14 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
       path: createPageUrl('DeliveryZoneManagement'),
     },
     {
-      id: 'uber_direct',
+      id: 'pandago',
       itemId: 'delivery',
-      icon: Truck,
-      title: 'Uber Direct',
-      statusLabel: uberConnected ? 'Connected' : 'Not set up',
-      statusTone: uberConnected ? 'on' : 'off',
-      actionLabel: uberConnected ? 'Manage' : 'Connect',
-      primary: !uberConnected,
+      icon: Bike,
+      title: 'Pandago',
+      statusLabel: pandagoConnected ? 'Connected' : 'Not set up',
+      statusTone: pandagoConnected ? 'on' : 'off',
+      actionLabel: pandagoConnected ? 'Manage' : 'Connect',
+      primary: !pandagoConnected,
       path: `${createPageUrl('OrderManagement')}?view=board`,
     },
   ];
@@ -126,7 +83,7 @@ export default function IntegrationsConnectCards({ vendorId, navigate, effective
         <h2 className="vd-h2">Set up &amp; integrations</h2>
         <p className="text-[12px] text-vd-meta">Connect the services that power your store</p>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1100px]:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {cards.map(({ id, itemId, path, ...card }) => {
           const g = itemId ? gate(itemId) : { locked: false };
           return (
