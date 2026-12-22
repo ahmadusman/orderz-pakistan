@@ -27,7 +27,7 @@ import { round2, fetchVendorOrder, fetchVendorDispatch } from '../../shared/deli
 
 // The callback URL is registered in the pandago portal by their ops team, so
 // it must be the stable published function host — never the browser's origin.
-const PANDAGO_WEBHOOK_URL = 'https://orderzpk.base44.app/functions/pandagoWebhook';
+const PANDAGO_WEBHOOK_URL = 'https://orderz.pk/functions/pandagoWebhook';
 
 const DIAL_CODES: Record<string, string> = {
   pk: '92', bd: '880', hk: '852', kh: '855', la: '856', mm: '95',

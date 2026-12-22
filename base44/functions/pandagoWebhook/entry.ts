@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { loadPandagoConfig, verifyPandagoSignature, applyPandagoUpdate } from '../../shared/pandago.ts';
 
-// pandago order-status callback: https://orderzpk.base44.app/functions/pandagoWebhook
+// pandago order-status callback: https://orderz.pk/functions/pandagoWebhook
 //
 // This URL is registered with pandago's ops team (a callback URL is part of the
 // Client registration), so it is public — anyone can POST to it. Every request
