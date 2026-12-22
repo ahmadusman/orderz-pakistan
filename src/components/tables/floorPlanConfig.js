@@ -88,6 +88,20 @@ export function shapeBox(shape) {
   return SHAPE_BOX[shape] || SHAPE_BOX.square;
 }
 
+// Size the editor will not shrink a table below, as percentages of the canvas.
+export const TABLE_MIN_W = 4;
+export const TABLE_MIN_H = 6;
+
+// A table's actual footprint: its stored size when the vendor has resized it,
+// otherwise the default footprint for its shape.
+export function tableBox(table) {
+  const base = shapeBox(table?.shape);
+  return {
+    w: Number.isFinite(table?.w) && table.w > 0 ? table.w : base.w,
+    h: Number.isFinite(table?.h) && table.h > 0 ? table.h : base.h,
+  };
+}
+
 export function shapeClass(shape) {
   return SHAPE_CLASS[shape] || SHAPE_CLASS.square;
 }

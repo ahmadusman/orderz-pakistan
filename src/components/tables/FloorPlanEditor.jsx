@@ -10,7 +10,8 @@ import FloorPlanTablePanel from '@/components/tables/FloorPlanTablePanel';
 import FloorPlanElementPanel from '@/components/tables/FloorPlanElementPanel';
 import FloorPlanFixturesPalette from '@/components/tables/FloorPlanFixturesPalette';
 import {
-  DEFAULT_ZONE, SNAP_PCT, planZones, snap,
+  DEFAULT_ZONE, SNAP_PCT, planZones, snap, tableBox,
+  TABLE_MIN_W, TABLE_MIN_H,
 } from '@/components/tables/floorPlanConfig';
 import {
   ELEMENT_MIN_W, ELEMENT_MIN_H, fixtureKind,
@@ -24,6 +25,7 @@ function toDraft(table, index) {
     x: positioned ? table.x : 10 + (index % 5) * 17.5,
     y: positioned ? table.y : 15 + Math.floor(index / 5) * 25,
   };
+  const box = tableBox(table);
   return {
     key: table.id,
     id: table.id,
@@ -36,6 +38,8 @@ function toDraft(table, index) {
     rotation: table.rotation || 0,
     x: snap(spawn.x),
     y: snap(spawn.y),
+    w: box.w,
+    h: box.h,
   };
 }
 
@@ -177,6 +181,26 @@ export default function FloorPlanEditor({ user, tables, onCancel, onSaved }) {
     });
   };
 
+  // Corner handle: the table grows symmetrically around its centre, so it
+  // never jumps while the pointer is held.
+  const beginResizeTable = (event, key) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedKey(key);
+    setSelectedElementKey(null);
+    pushUndo();
+    trackPointer((px, py) => {
+      setDraft((list) => list.map((d) => {
+        if (d.key !== key) return d;
+        return {
+          ...d,
+          w: Math.max(TABLE_MIN_W, snap(Math.abs(px - d.x) * 2)),
+          h: Math.max(TABLE_MIN_H, snap(Math.abs(py - d.y) * 2)),
+        };
+      }));
+    });
+  };
+
   // Corner handle: the fixture grows symmetrically around its centre, so it
   // never jumps while the pointer is held.
   const beginResizeElement = (event, key) => {
@@ -228,6 +252,8 @@ export default function FloorPlanEditor({ user, tables, onCancel, onSaved }) {
         rotation: 0,
         x: snap(x),
         y: snap(y),
+        w: tableBox({ shape: 'square' }).w,
+        h: tableBox({ shape: 'square' }).h,
       }];
     });
   };
@@ -330,6 +356,8 @@ export default function FloorPlanEditor({ user, tables, onCancel, onSaved }) {
           y: d.y,
           shape: d.shape,
           rotation: d.rotation || 0,
+          w: d.w,
+          h: d.h,
         };
         if (d.isNew) {
           await base44.entities.Table.create({
@@ -453,6 +481,7 @@ export default function FloorPlanEditor({ user, tables, onCancel, onSaved }) {
               editable
               selected={d.key === selectedKey}
               onPointerDown={(e) => beginDrag(e, d.key)}
+              onResizeStart={(e) => beginResizeTable(e, d.key)}
             />
           ))}
           {live.length === 0 && liveElements.length === 0 && (

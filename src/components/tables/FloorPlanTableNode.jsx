@@ -2,7 +2,7 @@ import React from 'react';
 import { Receipt } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  shapeBox, shapeClass, serviceFill, readableOn, chairLayout, chairSizePct,
+  tableBox, shapeClass, serviceFill, readableOn, chairLayout, chairSizePct,
   elapsedLabel, elapsedMinutes, elapsedTone, DANGER_MIN,
 } from '@/components/tables/floorPlanConfig';
 
@@ -46,10 +46,11 @@ export default function FloorPlanTableNode({
   now = Date.now(),
   onTap,
   onPointerDown,
+  onResizeStart,
   selected = false,
   editable = false,
 }) {
-  const box = shapeBox(table.shape);
+  const box = tableBox(table);
   const occupied = table.status === 'occupied';
   const needsBill = table.status === 'needs_bill';
   const mins = (occupied || needsBill) && order ? elapsedMinutes(order, now) : 0;
@@ -125,6 +126,15 @@ export default function FloorPlanTableNode({
           </span>
         ) : null}
       </button>
+
+      {/* Editor only: drag this corner to resize the table. */}
+      {editable && onResizeStart && (
+        <span
+          onPointerDown={onResizeStart}
+          title="Drag to resize"
+          className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-blue-500 rounded-sm cursor-nwse-resize z-20"
+        />
+      )}
     </div>
   );
 }

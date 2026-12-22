@@ -92,6 +92,14 @@
       "type": "number",
       "default": 0,
       "description": "Floor-plan rotation in degrees, for angled tables"
+    },
+    "w": {
+      "type": "number",
+      "description": "Floor-plan width as a percentage of the plan width (0-100). Absent = the shape's default footprint (SHAPE_BOX in floorPlanConfig). Set when the vendor resizes the table in the floor plan editor."
+    },
+    "h": {
+      "type": "number",
+      "description": "Floor-plan height as a percentage of the plan height (0-100). Absent = the shape's default footprint. Set when the vendor resizes the table in the floor plan editor."
     }
   },
   "required": [
