@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Pencil, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import FloorPlanTableNode from '@/components/tables/FloorPlanTableNode';
+import FloorPlanElementNode from '@/components/tables/FloorPlanElementNode';
 import FloorPlanTableDialog from '@/components/tables/FloorPlanTableDialog';
 import {
   activeOrderByTable, planZones, zoneOf, reservationForTable,
@@ -61,6 +62,16 @@ export default function FloorPlanView({
   });
   const brandColor = profiles[0]?.design_config?.primary_color || null;
 
+  // Structural fixtures (counter, kitchen, doors, restrooms, halls, area
+  // boundaries) — drawn beneath the tables so staff read the room itself.
+  const { data: elements = [] } = useQuery({
+    queryKey: ['floor-elements', user?.id],
+    queryFn: () => base44.entities.FloorPlanElement.filter({ vendor_id: user.id }, 'created_date', 300),
+    enabled: !!user?.id,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+  });
+
   const zones = useMemo(() => planZones(tables), [tables]);
   const orderByTable = useMemo(() => activeOrderByTable(orders), [orders]);
   const reservationByTable = useMemo(() => {
@@ -74,6 +85,13 @@ export default function FloorPlanView({
   const visible = useMemo(
     () => (zone === ALL_ZONES ? tables : tables.filter((t) => zoneOf(t) === zone)),
     [tables, zone]
+  );
+  // A fixture with no zone belongs to the whole room and shows in every zone.
+  const visibleElements = useMemo(
+    () => (elements || []).filter(
+      (el) => el.is_active !== false && (zone === ALL_ZONES || !el.zone || el.zone === zone)
+    ),
+    [elements, zone]
   );
 
   return (
@@ -119,7 +137,11 @@ export default function FloorPlanView({
 
       {/* Plan canvas — 16:10 so percentage positions keep shapes true */}
       <div className={`relative w-full rounded-xl border border-slate-200 bg-slate-50 overflow-hidden ${fillHeight ? 'flex-1 min-h-0' : 'aspect-[16/10]'}`}>
-        {visible.length === 0 ? (
+        {/* Room fixtures first — never tappable, so they can't block a table. */}
+        {visibleElements.map((el) => (
+          <FloorPlanElementNode key={el.id} element={el} />
+        ))}
+        {visible.length === 0 && visibleElements.length === 0 ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
             <Users className="w-12 h-12 text-slate-300 mb-3" />
             <p className="font-semibold text-slate-600">

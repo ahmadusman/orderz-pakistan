@@ -1,0 +1,127 @@
+{
+  "name": "FloorPlanElement",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor who owns this floor-plan element"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "counter",
+        "kitchen",
+        "entrance",
+        "exit",
+        "emergency_exit",
+        "restroom",
+        "hall",
+        "area",
+        "partition",
+        "other"
+      ],
+      "enumColors": [
+        "yellow",
+        "orange",
+        "green",
+        "green",
+        "red",
+        "blue",
+        "gray",
+        "purple",
+        "gray",
+        "gray"
+      ],
+      "default": "other",
+      "description": "What the element is. Structural, non-seatable plan objects (counter, kitchen, doors, restrooms, halls, area boundaries, partitions) so staff read the room at a glance. Tables stay in the Table entity \u2014 an element is never seatable, never ordered against and never carries status."
+    },
+    "label": {
+      "type": "string",
+      "description": "Text shown on the plan. Empty = the kind's default name (Counter, Kitchen, Entrance \u2026)."
+    },
+    "zone": {
+      "type": "string",
+      "description": "Optional floor-plan zone (same vocabulary as Table.location). Empty = the element shows in every zone."
+    },
+    "x": {
+      "type": "number",
+      "description": "Floor-plan position: horizontal centre as a percentage of the plan width (0-100)."
+    },
+    "y": {
+      "type": "number",
+      "description": "Floor-plan position: vertical centre as a percentage of the plan height (0-100)."
+    },
+    "w": {
+      "type": "number",
+      "description": "Width as a percentage of the plan width (0-100)."
+    },
+    "h": {
+      "type": "number",
+      "description": "Height as a percentage of the plan height (0-100)."
+    },
+    "rotation": {
+      "type": "number",
+      "default": 0,
+      "description": "Floor-plan rotation in degrees, for angled walls and area boundaries"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Hidden elements stay stored but are not drawn on the plan"
+    }
+  },
+  "required": [
+    "vendor_id",
+    "kind"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
