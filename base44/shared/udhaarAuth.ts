@@ -94,12 +94,16 @@ async function displaySessionFor(base44: any, auth: any) {
     )
   );
   const now = Date.now();
+  const open = live.filter((s: any) => !timeOf(s.expires_at) || timeOf(s.expires_at) > now);
+  // A till has ONE open sale and ONE display link, but the two carry different
+  // ids on purpose: the link is bound to the cart the QR was minted for, while
+  // the approval is bound to the sale's client_order_id. Matching on the id
+  // alone would never find the screen the customer is actually looking at, so
+  // fall back to that terminal's newest open link.
   return (
-    live.find(
-      (s: any) =>
-        String(s.transaction_id || '') === String(auth.transaction_id || '') &&
-        (!timeOf(s.expires_at) || timeOf(s.expires_at) > now)
-    ) || null
+    open.find((s: any) => String(s.transaction_id || '') === String(auth.transaction_id || '')) ||
+    open[0] ||
+    null
   );
 }
 
@@ -136,22 +140,23 @@ export async function pushAuthToDisplay(base44: any, auth: any): Promise<boolean
  */
 export async function attachPendingAuthorization(
   base44: any,
-  { terminal_id, transaction_id, session_id }: any
-): Promise<boolean> {
-  if (!terminal_id || !session_id) return false;
+  { terminal_id, session_id }: any
+): Promise<any | null> {
+  if (!terminal_id || !session_id) return null;
   const rows = rowsOf(
     await base44.asServiceRole.entities.UdhaarAuthorization.filter(
-      { terminal_id, transaction_id: String(transaction_id || ''), status: 'awaiting_pin' },
+      { terminal_id, status: 'awaiting_pin' },
       { sort: '-created_date', limit: 5 }
     )
   );
   const auth = rows.find((a: any) => !timeOf(a.expires_at) || timeOf(a.expires_at) > Date.now());
-  if (!auth) return false;
+  if (!auth) return null;
+  const payload = displayPayload(auth);
   await base44.asServiceRole.entities.CustomerDisplaySession.updateMany(
     { id: session_id, status: 'live' },
-    { $set: { udhaar_auth: displayPayload(auth) } }
+    { $set: { udhaar_auth: payload } }
   );
-  return true;
+  return payload;
 }
 
 /** The live session for a display token (the customer's proof of identity). */

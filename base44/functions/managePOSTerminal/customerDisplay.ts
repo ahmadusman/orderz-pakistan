@@ -194,13 +194,24 @@ export async function handleCustomerDisplayAction({
             }
           : snapshot;
         await ent.updateMany({ id: sameTxn.id, status: 'live' }, { $set: patch });
+        // An approval the till asked for BEFORE this link existed shows up now.
+        const pending = await attachPendingAuthorization(base44, {
+          terminal_id: terminal.id,
+          session_id: sameTxn.id,
+        }).catch(() => null);
         return Response.json({
           success: true,
           session_token: sameTxn.session_token,
           session_id: sameTxn.id,
           url_path: `/CustomerDisplay?token=${sameTxn.session_token}`,
           expires_at: sameTxn.expires_at,
-          display: displayView({ ...sameTxn, ...patch }),
+          display: displayView({
+            ...sameTxn,
+            ...patch,
+            // Never clear an approval already showing on this link: a reused
+            // session belongs to the same sale, so its pad stays as it was.
+            udhaar_auth: pending || sameTxn.udhaar_auth || null,
+          }),
         });
       }
 
@@ -223,13 +234,18 @@ export async function handleCustomerDisplayAction({
         expires_at: new Date(Date.now() + LIVE_TTL_MS).toISOString(),
       });
 
+      const pending = await attachPendingAuthorization(base44, {
+        terminal_id: terminal.id,
+        session_id: session.id,
+      }).catch(() => null);
+
       return Response.json({
         success: true,
         session_token: session.session_token,
         session_id: session.id,
         url_path: `/CustomerDisplay?token=${session.session_token}`,
         expires_at: session.expires_at,
-        display: displayView(session),
+        display: displayView({ ...session, udhaar_auth: pending }),
       });
     }
 
