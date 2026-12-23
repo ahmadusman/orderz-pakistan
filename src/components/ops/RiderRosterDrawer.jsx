@@ -137,7 +137,7 @@ export default function RiderRosterDrawer({ open, onOpenChange, riders, orders, 
         </SheetHeader>
 
         <div className="space-y-3 p-4">
-          <Button onClick={openAdd} className="w-full rounded-vd-control bg-vd-accent text-white hover:opacity-90">
+          <Button onClick={openAdd} className="w-full rounded-vd-control bg-emerald-600 text-white font-semibold shadow-sm hover:bg-emerald-700 border border-emerald-700">
             <Plus className="mr-1.5 h-4 w-4" />Add rider
           </Button>
 
