@@ -1,0 +1,104 @@
+{
+  "name": "WhatsAppReplyConfig",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor this auto-reply row belongs to. One row per restaurant."
+    },
+    "api_key": {
+      "type": "string",
+      "description": "Shared secret the restaurant's WhatsApp bridge sends in the x-api-key header. SECRET \u2014 never shown to customers; only this vendor (or an admin) can read it."
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "When false the endpoint answers every request with an empty reply, so the bot goes quiet without deleting its settings."
+    },
+    "currency_symbol": {
+      "type": "string",
+      "default": "Rs",
+      "description": "Prefix used before totals in replies."
+    },
+    "business_name": {
+      "type": "string",
+      "description": "Store name shown at the start of status replies."
+    },
+    "menu_url": {
+      "type": "string",
+      "description": "Link sent when a customer asks for the menu. Empty = the reply asks them to visit the website."
+    },
+    "hours_text": {
+      "type": "string",
+      "description": "Opening hours as the customer should read them, e.g. \"Daily 12pm-1am\"."
+    },
+    "location_text": {
+      "type": "string",
+      "description": "Address or Google Maps link sent when a customer asks where the store is."
+    },
+    "handoff_message": {
+      "type": "string",
+      "default": "Thanks! A team member will reply to you shortly.",
+      "description": "Sent when a customer asks for a human, a manager or wants to complain."
+    },
+    "greeting": {
+      "type": "string",
+      "default": "Hi! Reply with your ORDER NUMBER and I'll check its status. You can also type: menu, hours, location.",
+      "description": "Fallback reply when nothing in the message matched."
+    }
+  },
+  "required": [
+    "vendor_id",
+    "api_key"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
