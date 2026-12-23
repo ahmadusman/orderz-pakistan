@@ -1,5 +1,5 @@
 import { toast } from '@/lib/dialogs';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   OUT_OF_AREA_MESSAGE, PREPAID_REQUIRED_MESSAGE, NO_PREPAY_MESSAGE, isPrepaidMethod,
 } from '@/lib/deliveryArea';
@@ -9,15 +9,109 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Minus, Plus, X } from 'lucide-react';
+import { Minus, Plus, X, MapPin, LocateFixed } from 'lucide-react';
 import GiftCardCheckout from '@/components/giftcard/GiftCardCheckout';
 import ScheduledOrderPicker from '@/components/checkout/ScheduledOrderPicker';
 import BankTransferDetails from '@/components/checkout/BankTransferDetails';
 import ManualTransferDetails from '@/components/checkout/ManualTransferDetails';
 import TipSelector from '@/components/checkout/TipSelector';
 import SavedAddressPicker from '@/components/checkout/SavedAddressPicker';
+import LocationPicker from '@/components/settings/LocationPicker';
 import { resolveTip, tipSettingsOf, toCents } from '@/lib/tipMath';
 import { vendorTaxFor } from '@/lib/taxAuthority';
+
+// Turn a pinned point into one short readable line (OpenStreetMap / Nominatim),
+// so the pinned spot also fills the "Delivery Address" text. Best-effort: a
+// failed lookup just leaves the typed address as-is.
+async function reverseGeocode(lat, lng) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+    );
+    if (!res.ok) return '';
+    const data = await res.json();
+    const a = data?.address || {};
+    const line1 = [a.house_number, a.road || a.pedestrian].filter(Boolean).join(' ');
+    const line2 = a.neighbourhood || a.suburb || a.city_district
+      || a.city || a.town || a.village || a.municipality || '';
+    const parts = [line1, line2].filter(Boolean);
+    if (parts.length) return parts.join(', ');
+    return (data?.display_name || '').split(',').slice(0, 3).map((s) => s.trim()).filter(Boolean).join(', ');
+  } catch {
+    return '';
+  }
+}
+
+// Customer-facing "pin your delivery spot on a map" dialog. Tap the map to drop
+// the pin (reuses the same Leaflet picker the store uses for its own location),
+// or jump to the device GPS. On confirm it hands back { lat, lng, address } —
+// the coordinates become the order's delivery_location (what the rider map and
+// the WhatsApp map link use) and the address fills the checkout text box.
+function MapLocationPicker({ open, onOpenChange, initial, onConfirm }) {
+  const [pos, setPos] = useState(initial || null);
+  const [locating, setLocating] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) setPos(initial && Number.isFinite(initial.lat) ? initial : null);
+  }, [open, initial?.lat, initial?.lng]);
+
+  const useMyLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(false); },
+      () => setLocating(false),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+    );
+  };
+
+  const confirm = async () => {
+    if (!pos) return;
+    setSaving(true);
+    const address = await reverseGeocode(pos.lat, pos.lng);
+    setSaving(false);
+    onConfirm?.({ lat: pos.lat, lng: pos.lng, address });
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogTitle className="flex items-center gap-2">
+          <MapPin className="h-5 w-5 text-emerald-600" />Pin your delivery location
+        </DialogTitle>
+        <DialogDescription>
+          Tap the map to drop a pin on your exact spot, or use your current location.
+        </DialogDescription>
+
+        <div className="space-y-3">
+          <Button type="button" variant="outline" onClick={useMyLocation} disabled={locating} className="w-full">
+            <LocateFixed className="mr-1.5 h-4 w-4" />
+            {locating ? 'Finding you…' : 'Use my current location'}
+          </Button>
+
+          <LocationPicker position={pos} setPosition={setPos} />
+
+          <p className="text-xs text-gray-500">
+            {pos
+              ? `Pinned: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
+              : 'No location pinned yet — tap the map to set it.'}
+          </p>
+
+          <Button
+            type="button"
+            onClick={confirm}
+            disabled={!pos || saving}
+            className="w-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+          >
+            {saving ? 'Saving…' : 'Confirm this location'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 /**
  * Checkout dialog used by WebMenu (and the Foodgo layout on WebMenu).
@@ -36,6 +130,7 @@ export default function WebMenuCheckoutDialog({
   // WebMenu). Delivery is then impossible; pickup/scheduled must be prepaid.
   outsideDeliveryArea = false,
 }) {
+  const [mapOpen, setMapOpen] = useState(false);
   // Mirrors the server's own rule (base44/shared/storeOpen.ts): while the store
   // is closed, DELIVERY cannot be placed. This only mirrors it — the server
   // rejects the order regardless of what this button allows.
@@ -189,6 +284,24 @@ export default function WebMenuCheckoutDialog({
               />
               <Label>Delivery Address *</Label>
               <Textarea value={orderForm.customer_address} onChange={e => setOrderForm(p => ({...p, customer_address: e.target.value}))} placeholder="Enter your delivery address" rows={2} />
+              {/* Pin the exact delivery spot on a map — the coordinates become the
+                  order's location (rider map + WhatsApp map link) and fill the box. */}
+              <Button type="button" variant="outline" size="sm" onClick={() => setMapOpen(true)} className="w-full">
+                <MapPin className="mr-1.5 h-4 w-4" />Pick location on map
+              </Button>
+              {orderForm.delivery_location && Number.isFinite(orderForm.delivery_location.lat) && (
+                <p className="text-xs font-medium text-emerald-700">📍 Location pinned on map</p>
+              )}
+              <MapLocationPicker
+                open={mapOpen}
+                onOpenChange={setMapOpen}
+                initial={orderForm.delivery_location}
+                onConfirm={({ lat, lng, address }) => setOrderForm(p => ({
+                  ...p,
+                  delivery_location: { lat, lng },
+                  customer_address: address || p.customer_address,
+                }))}
+              />
               {outsideDeliveryArea && (
                 <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 flex items-start gap-2">
                   <span className="text-amber-600 font-bold leading-none mt-0.5">!</span>
