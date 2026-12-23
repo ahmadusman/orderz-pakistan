@@ -549,8 +549,11 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
     address: orderForm.customer_address,
     location: orderForm.delivery_location,
   });
-  const outsideDeliveryArea = deliveryArea.outsideArea || (!isWithinDeliveryZone && !!customerLocation);
-  const deliveryBlocked = outsideDeliveryArea || !isWithinDeliveryZone;
+  // isWithinDeliveryZone now reflects the CHOSEN location (pin / saved address),
+  // and is true whenever nothing has been chosen — so a silent GPS fix can no
+  // longer block, and a pin inside the zone clears the warning.
+  const outsideDeliveryArea = deliveryArea.outsideArea || !isWithinDeliveryZone;
+  const deliveryBlocked = outsideDeliveryArea;
   // Delivery disappears from every order-type control for this address.
   const offeredOrderTypes = (profile?.vendor_order_types || [])
     .filter((t) => t !== 'delivery' || !deliveryBlocked);
@@ -570,39 +573,45 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
 
   // Calculate distance and zone validation when profile and customer location are available
   useEffect(() => {
-    if (profile?.vendor_location && customerLocation) {
-      const distance = calculateDistance(
-        profile.vendor_location.lat,
-        profile.vendor_location.lng,
-        customerLocation.lat,
-        customerLocation.lng
-      );
-      setDistanceFromRestaurant(distance);
-
-      // Check delivery zone: active multi-zones first, else the legacy single zone
-      let withinZone = false;
-
-      if (activeDeliveryZones.length > 0) {
-        withinZone = activeDeliveryZones.some((z) => locationInZone(z, customerLocation));
-      } else if (profile.vendor_delivery_zone_type === 'polygon' && profile.vendor_delivery_zone_polygon?.length >= 3) {
-        // Check if point is within polygon
-        withinZone = isPointInPolygon(
-          [customerLocation.lat, customerLocation.lng],
-          profile.vendor_delivery_zone_polygon
-        );
-      } else {
-        // Check if within circular radius (default)
-        const deliveryRadius = profile.vendor_delivery_radius || 5;
-        withinZone = distance <= deliveryRadius;
-      }
-      
-      const oT = profile.vendor_order_types || ['pickup','delivery'];
-      // If delivery is not offered, always mark as "within zone" to suppress out-of-delivery-area notifications
-      setIsWithinDeliveryZone(oT.includes('delivery') ? withinZone : true);
-      if (oT.length === 1) setOrderForm(p => ({ ...p, delivery_type: oT[0] }));
-      else if (!withinZone && orderForm.delivery_type === 'delivery' && oT.includes('pickup')) setOrderForm(p => ({ ...p, delivery_type: 'pickup' }));
+    // Distance readout can use any known point (pin first, else GPS).
+    const anyLoc = orderForm.delivery_location || customerLocation;
+    if (profile?.vendor_location && anyLoc) {
+      setDistanceFromRestaurant(calculateDistance(
+        profile.vendor_location.lat, profile.vendor_location.lng, anyLoc.lat, anyLoc.lng,
+      ));
     }
-  }, [profile, customerLocation, orderForm.delivery_type, deliveryZones]);
+
+    const oT = profile?.vendor_order_types || ['pickup', 'delivery'];
+    if (oT.length === 1) setOrderForm(p => ({ ...p, delivery_type: oT[0] }));
+
+    // The zone decision follows ONLY a location the customer actually chose —
+    // the map pin or a saved address. The silent auto-GPS fix taken on load can
+    // sit outside the zone and must never block delivery before they pick, so
+    // with no chosen location we treat it as within (never blocked here); the
+    // server still re-checks on submit.
+    const chosen = orderForm.delivery_location;
+    if (!oT.includes('delivery') || !chosen || !profile?.vendor_location) {
+      setIsWithinDeliveryZone(true);
+      return;
+    }
+
+    let withinZone;
+    if (activeDeliveryZones.length > 0) {
+      withinZone = activeDeliveryZones.some((z) => locationInZone(z, chosen));
+    } else if (profile.vendor_delivery_zone_type === 'polygon' && profile.vendor_delivery_zone_polygon?.length >= 3) {
+      withinZone = isPointInPolygon([chosen.lat, chosen.lng], profile.vendor_delivery_zone_polygon);
+    } else {
+      const deliveryRadius = profile.vendor_delivery_radius || 5;
+      withinZone = calculateDistance(
+        profile.vendor_location.lat, profile.vendor_location.lng, chosen.lat, chosen.lng,
+      ) <= deliveryRadius;
+    }
+
+    setIsWithinDeliveryZone(withinZone);
+    if (!withinZone && orderForm.delivery_type === 'delivery' && oT.includes('pickup')) {
+      setOrderForm(p => ({ ...p, delivery_type: 'pickup' }));
+    }
+  }, [profile, customerLocation, orderForm.delivery_location, orderForm.delivery_type, deliveryZones]);
 
   // Out of the delivery area, a delivery selection cannot stand: fall back to
   // pickup and move the shared order-type store with it, so the pill, the
