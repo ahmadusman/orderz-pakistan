@@ -7,11 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/lib/dialogs';
-import { Bot, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Bot, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import WhatsAppStatusNotifySection from '@/components/settings/WhatsAppStatusNotifySection';
+import WhatsAppBridgeInstructions from '@/components/settings/WhatsAppBridgeInstructions';
 import { NOTIFY_STATUSES } from '@/lib/whatsappStatusTemplates';
-
-const ENDPOINT = 'https://orderzpk.base44.app/functions/whatsappAutoReply';
 
 const DEFAULTS = {
   enabled: true,
@@ -73,11 +72,6 @@ export default function WhatsAppAutoReplySettings({ vendor }) {
     onError: (e) => toast.error('Could not save auto-reply settings: ' + (e?.message || '')),
   });
 
-  const copy = (text, label) => {
-    navigator.clipboard?.writeText(text);
-    toast.success(`${label} copied`);
-  };
-
   if (!vendor?.id) return null;
 
   return (
@@ -129,23 +123,7 @@ export default function WhatsAppAutoReplySettings({ vendor }) {
             </p>
           </div>
 
-          <div className="bg-gray-50 border rounded-lg p-3 space-y-2 text-xs text-gray-700">
-            <p className="font-semibold text-gray-500">Bridge setup</p>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono break-all">{ENDPOINT}</span>
-              <Button type="button" variant="ghost" size="icon" onClick={() => copy(ENDPOINT, 'Endpoint')}>
-                <Copy className="w-4 h-4" />
-              </Button>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono break-all">vendor: {vendor.id}</span>
-              <Button type="button" variant="ghost" size="icon" onClick={() => copy(vendor.id, 'Vendor ID')}>
-                <Copy className="w-4 h-4" />
-              </Button>
-            </div>
-            <p>POST body: {'{ "vendor", "sender", "message" }'}</p>
-            <p>Queued order updates: {'{ "vendor", "action": "outbox_fetch" }'} then ack each id with {'{ "vendor", "action": "outbox_ack", "id", "status": "sent" }'}</p>
-          </div>
+          <WhatsAppBridgeInstructions vendorId={vendor.id} apiKey={apiKey} />
 
           <div className="grid sm:grid-cols-2 gap-3">
             {FIELDS.map((f) => (
