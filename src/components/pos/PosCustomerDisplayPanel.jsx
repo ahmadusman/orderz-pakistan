@@ -71,7 +71,9 @@ export default function PosCustomerDisplayPanel({
         });
         if (cancelled) return;
         if (res.data?.error) throw new Error(res.data.error);
-        const s = { token: res.data.session_token, transactionId };
+        // Keep the session id: every later sync is a get-by-id, not a filtered
+        // list (entity_list is the call the platform rate-limits).
+        const s = { id: res.data.session_id || '', token: res.data.session_token, transactionId };
         sessionRef.current = s;
         setSession(s);
         setError('');
@@ -95,6 +97,7 @@ export default function PosCustomerDisplayPanel({
         action: 'sync_customer_display',
         terminal_token: terminalToken,
         session_token: s.token,
+        session_id: s.id,
         transaction_id: s.transactionId,
         items,
         subtotal,

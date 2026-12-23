@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import moment from 'moment';
 import { CheckCircle, KeyRound, Loader2, Lock, QrCode, X } from 'lucide-react';
 import ManagerOverrideDialog from '@/components/pos/ManagerOverrideDialog';
+import { POLL_MS, isRateLimited, startPoll } from '@/lib/pollLoop';
 
 // UDHAAR PIN — status and on-demand enrollment, from the STAFF side.
 //
@@ -15,8 +16,6 @@ import ManagerOverrideDialog from '@/components/pos/ManagerOverrideDialog';
 // which is a security change: a manager PIN and a written reason are required,
 // checked server-side, and the reset is logged. The PIN itself is never shown,
 // returned or stored in the clear.
-
-const POLL_MS = 2500;
 
 export default function UdhaarPinStatus({ customer, payload = {}, onChanged }) {
   const [pinSet, setPinSet] = useState(customer?.udhaar_pin_set === true);
@@ -54,6 +53,7 @@ export default function UdhaarPinStatus({ customer, payload = {}, onChanged }) {
       setDone(false);
       setAskManager(false);
       setSession({
+        id: d.session_id || '',
         token: d.session_token,
         url: `${window.location.origin}${d.url_path}`,
         qrRequired: d.qr_required === true,
@@ -67,38 +67,41 @@ export default function UdhaarPinStatus({ customer, payload = {}, onChanged }) {
     }
   };
 
-  // Wait for the customer to finish on their own screen.
+  // Wait for the customer to finish on their own screen — ONE poller, every
+  // 2.5s, by session id (never a filtered list, which is the call the platform
+  // rate-limits). It stops as soon as the PIN is set or the link is gone.
   useEffect(() => {
     if (!session) return undefined;
     let alive = true;
-    const tick = async () => {
-      try {
-        const res = await base44.functions.invoke('requestUdhaarEnrollment', {
-          action: 'status',
-          session_token: session.token,
-        });
-        const d = res.data || {};
-        if (!alive) return;
-        if (d.status === 'ended') {
-          setSession(null);
-          setError('That link expired — ask again for a fresh code.');
-          return;
-        }
-        if (d.pin_set) {
-          setPinSet(true);
-          setLockedUntil('');
-          setDone(true);
-          setSession(null);
-          changedRef.current?.();
-        }
-      } catch {
-        // The next poll retries.
+
+    const stop = startPoll(async () => {
+      const res = await base44.functions.invoke('requestUdhaarEnrollment', {
+        action: 'status',
+        session_token: session.token,
+        session_id: session.id || '',
+      });
+      const d = res.data || {};
+      if (d.error && isRateLimited(d.error)) throw new Error(d.error);
+      if (!alive) return true;
+      if (d.status === 'ended') {
+        setSession(null);
+        setError('That link expired — ask again for a fresh code.');
+        return true;
       }
-    };
-    const id = setInterval(tick, POLL_MS);
+      if (d.pin_set) {
+        setPinSet(true);
+        setLockedUntil('');
+        setDone(true);
+        setSession(null);
+        changedRef.current?.();
+        return true;
+      }
+      return false;
+    }, POLL_MS);
+
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, [session]);
 

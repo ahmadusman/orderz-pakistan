@@ -23,6 +23,8 @@ import { ensurePosTillSession } from '../../shared/posTillSession.ts';
 import { handlePrintBridgeAction } from './printBridge.ts';
 import { generateTerminalToken, hashPin } from './posAuth.ts';
 import { getVendor as resolveVendorById } from '../../shared/posTerminalAdmin.ts';
+import { findTerminalByToken } from '../../shared/terminalLookup.ts';
+import { posEntitlement } from '../../shared/posEntitlement.ts';
 import { SUSPEND_ACTIONS, handleSuspendedAction } from './suspendedSales.ts';
 import { CUSTOMER_DISPLAY_ACTIONS, handleCustomerDisplayAction } from './customerDisplay.ts';
 import { handleVoidCheckLine } from './voidCheckLine.ts';
@@ -54,11 +56,11 @@ Deno.serve(async (req) => {
     // ── Helpers ──
     // Terminal-token minting and PIN hashing live in ./posAuth.ts.
 
+    // Cached (shared/terminalLookup): the till polls several actions every few
+    // seconds, and a POSTerminal.filter() on each one is an entity_list call —
+    // the budget a single open sale used to exhaust.
     async function findTerminal(token) {
-      const terminals = await base44.asServiceRole.entities.POSTerminal.filter({
-        terminal_token: token,
-      });
-      return terminals.length > 0 ? terminals[0] : null;
+      return findTerminalByToken(base44, token);
     }
 
     // One resolution shared with the dashboard (shared/posTerminalAdmin), so the
@@ -84,31 +86,19 @@ Deno.serve(async (req) => {
     // calling this function directly; this check ensures a vendor whose plan
     // does not include POS (All-in-One), or for whom an admin disabled POS,
     // cannot ring up sales or read POS data. Returns { ok, vendor?, response? }.
+    //
+    // The decision itself is cached per vendor (shared/posEntitlement): the till
+    // calls this on every action — including the 3s display sync — and each
+    // uncached check is up to three list() reads, the calls the platform caps.
     async function assertPOSEntitled(terminal) {
-      const vendor = await getVendor(terminal.vendor_id);
-      if (!vendor)
+      const d = await posEntitlement(base44, terminal.vendor_id);
+      if (!d.ok) {
         return {
           ok: false,
-          response: Response.json({ error: 'Vendor not found' }, { status: 404 }),
+          response: Response.json({ error: d.error }, { status: d.status }),
         };
-      const ps = await getPlatformSettings();
-      if (!isEntitled(vendor.subscription_package, 'pos', ps))
-        return {
-          ok: false,
-          response: Response.json(
-            { error: 'Your plan does not include the POS system. Upgrade to All-in-One to use it.' },
-            { status: 403 },
-          ),
-        };
-      if (isAdminDisabled(ps, terminal.vendor_id, 'pos'))
-        return {
-          ok: false,
-          response: Response.json(
-            { error: 'The POS system is switched off for this restaurant by your platform administrator. Ask your admin to turn it back on under Admin → Feature Control.' },
-            { status: 403 },
-          ),
-        };
-      return { ok: true, vendor };
+      }
+      return { ok: true, vendor: d.vendor };
     }
 
     // ── Vendor-authenticated actions ──

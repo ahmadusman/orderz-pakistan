@@ -5,6 +5,7 @@ import { Search, UserPlus, Loader2, AlertTriangle, CheckCircle, X } from 'lucide
 import UdhaarApprovalCard from './UdhaarApprovalCard';
 import ManagerOverrideDialog from './ManagerOverrideDialog';
 import UdhaarPinStatus from '@/components/credit/UdhaarPinStatus';
+import { POLL_MS, isRateLimited, startPoll } from '@/lib/pollLoop';
 
 // UDHAAR TENDER AT THE TILL.
 //
@@ -82,6 +83,7 @@ export default function CreditTenderPanel({ terminalToken, currency, total, tran
           displayAttached: d.display_attached !== false,
           attemptsLeft: d.attempts_left,
           until: d.until,
+          expiresAt: d.expires_at || '',
           message: d.error || '',
         });
       } catch (e) {
@@ -107,45 +109,66 @@ export default function CreditTenderPanel({ terminalToken, currency, total, tran
     return () => clearTimeout(id);
   }, [customer?.id, creditPart, requestApproval]);
 
-  // Poll while the customer is deciding. Approved / overridden ends the wait.
+  // Wait for the customer's decision — ONE poller, by id, every 2.5s.
+  //
+  // The approval is a human typing a PIN, so anything faster buys nothing; and
+  // `status` reads the authorization BY ID on the server (never a filtered
+  // list), because entity_list is the call the platform rate-limits. The loop
+  // stops the instant the approval is final or its own window passes, so no
+  // requests are left ticking behind an approved or abandoned charge.
   useEffect(() => {
-    if (!auth.id || !['awaiting', 'enrollment'].includes(auth.phase)) return;
+    if (!auth.id || !['awaiting', 'enrollment'].includes(auth.phase)) return undefined;
     const authId = auth.id;
-    const tick = async () => {
-      try {
-        const res = await base44.functions.invoke('manageUdhaarAuth', {
-          action: 'status',
-          terminal_token: terminalToken,
-          authorization_id: authId,
-        });
-        const d = res.data || {};
-        if (d.error) return;
-        const phase =
-          d.status === 'approved'
-            ? 'approved'
-            : d.status === 'override'
-              ? 'override'
-              : d.status === 'failed'
-                ? 'failed'
-                : d.status === 'expired'
-                  ? 'expired'
-                  : d.status === 'locked'
-                    ? 'locked'
+    const expiresAt = auth.expiresAt ? new Date(auth.expiresAt).getTime() : 0;
+
+    const stop = startPoll(async () => {
+      if (expiresAt && Date.now() > expiresAt) {
+        setAuth((prev) => (prev.id === authId ? { ...prev, phase: 'expired' } : prev));
+        return true;
+      }
+      const res = await base44.functions.invoke('manageUdhaarAuth', {
+        action: 'status',
+        terminal_token: terminalToken,
+        authorization_id: authId,
+      });
+      const d = res.data || {};
+      if (d.error) {
+        // A rate-limit answer backs off (see pollLoop) instead of hammering.
+        if (isRateLimited(d.error)) throw new Error(d.error);
+        return false;
+      }
+      const phase =
+        d.status === 'approved'
+          ? 'approved'
+          : d.status === 'override'
+            ? 'override'
+            : d.status === 'failed'
+              ? 'failed'
+              : d.status === 'expired'
+                ? 'expired'
+                : d.status === 'locked'
+                  ? 'locked'
+                  : d.status === 'consumed'
+                    ? 'consumed'
                     : d.needs_enrollment
                       ? 'enrollment'
                       : 'awaiting';
-        setAuth((prev) =>
-          prev.id === authId
-            ? { ...prev, phase, attemptsLeft: d.attempts_left, until: d.locked_until || prev.until }
-            : prev
-        );
-      } catch {
-        // The next tick retries.
-      }
-    };
-    const id = setInterval(tick, 2000);
-    return () => clearInterval(id);
-  }, [auth.id, auth.phase, terminalToken]);
+      setAuth((prev) =>
+        prev.id === authId
+          ? {
+              ...prev,
+              phase,
+              attemptsLeft: d.attempts_left,
+              until: d.locked_until || prev.until,
+              expiresAt: d.expires_at || prev.expiresAt,
+            }
+          : prev
+      );
+      return ['approved', 'override', 'failed', 'expired', 'locked', 'consumed'].includes(phase);
+    }, POLL_MS);
+
+    return stop;
+  }, [auth.id, auth.phase, auth.expiresAt, terminalToken]);
 
   const submitOverride = async ({ pin: managerPin, reason }) => {
     setDialogBusy(true);

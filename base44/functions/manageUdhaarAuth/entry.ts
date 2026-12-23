@@ -27,13 +27,10 @@ import {
 } from '../../shared/udhaarAuth.ts';
 import { requireManagerPin } from '../../shared/managerPin.ts';
 import { rateLimit } from '../../shared/rateLimit.ts';
+import { findTerminalByToken } from '../../shared/terminalLookup.ts';
 
 const PIN_ATTEMPT_MAX = 12;
 const PIN_ATTEMPT_WINDOW_MS = 60_000;
-
-function rowsOf(res: any): any[] {
-  return Array.isArray(res) ? res : (res?.items || []);
-}
 
 Deno.serve(async (req) => {
   try {
@@ -41,13 +38,11 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body?.action || '');
 
+    // Cached lookup: the till polls `status` while the customer decides, and a
+    // POSTerminal.filter() on every poll is an entity_list call — the budget
+    // this wait used to exhaust.
     const findTerminal = async (token: string) => {
-      const clean = String(token || '').trim();
-      if (!clean) return null;
-      const rows = rowsOf(
-        await base44.asServiceRole.entities.POSTerminal.filter({ terminal_token: clean })
-      );
-      const terminal = rows[0];
+      const terminal = await findTerminalByToken(base44, token);
       if (!terminal || !terminal.is_activated || !terminal.is_active) return null;
       return terminal;
     };

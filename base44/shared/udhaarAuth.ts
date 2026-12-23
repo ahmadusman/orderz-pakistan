@@ -274,27 +274,48 @@ export async function startEnrollment({ base44, vendor_id, terminal_id, customer
 }
 
 /** The live session for a display token (the customer's proof of identity). */
-export async function sessionByToken(base44: any, token: string) {
+/**
+ * The live display session behind a token.
+ *
+ * A caller that already knows the session id passes it, so a waiting screen
+ * costs ONE get-by-id per poll instead of a filtered list — list() calls are
+ * what the platform caps (entity_list 70/60s). The token stays the proof: an
+ * id is only honoured when that record carries the caller's token.
+ */
+export async function sessionByToken(base44: any, token: string, sessionId = '') {
   const clean = String(token || '').trim();
   if (!clean) return null;
-  const rows = rowsOf(
-    await base44.asServiceRole.entities.CustomerDisplaySession.filter({ session_token: clean })
-  );
-  const session = rows[0];
+  const ent = base44.asServiceRole.entities.CustomerDisplaySession;
+
+  let session = null;
+  const id = String(sessionId || '').trim();
+  if (id) {
+    const rec = await ent.get(id).catch(() => null);
+    if (rec && String(rec.session_token || '') === clean) session = rec;
+  }
+  if (!session) {
+    const rows = rowsOf(await ent.filter({ session_token: clean }));
+    session = rows[0] || null;
+  }
+
   if (!session || session.status !== 'live') return null;
   if (timeOf(session.expires_at) && timeOf(session.expires_at) < Date.now()) return null;
   return session;
 }
 
+/**
+ * A customer by id, scoped to the vendor. By ID on purpose: this is read on
+ * every poll of an approval wait, and a filtered list there is what exhausted
+ * the entity_list budget.
+ */
 async function loadCustomer(base44: any, vendorId: string, customerId: string) {
   if (!vendorId || !customerId) return null;
-  const rows = rowsOf(
-    await base44.asServiceRole.entities.Customer.filter({
-      id: customerId,
-      vendor_id: vendorId,
-    })
-  );
-  return rows[0] || null;
+  const customer = await base44.asServiceRole.entities.Customer.get(
+    String(customerId)
+  ).catch(() => null);
+  if (!customer) return null;
+  if (String(customer.vendor_id || '') !== String(vendorId || '')) return null;
+  return customer;
 }
 
 /**

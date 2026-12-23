@@ -24,10 +24,7 @@ import {
   startEnrollment,
 } from '../../shared/udhaarAuth.ts';
 import { requireManagerPin } from '../../shared/managerPin.ts';
-
-function rowsOf(res: any): any[] {
-  return Array.isArray(res) ? res : (res?.items || []);
-}
+import { findTerminalByToken } from '../../shared/terminalLookup.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -39,7 +36,10 @@ Deno.serve(async (req) => {
     // Public by design: the display session token is the proof, exactly as it
     // is for the charge approval.
     if (action === 'status') {
-      const session = await sessionByToken(base44, body?.session_token);
+      // By id when the caller already knows it: this is polled every 2.5s while
+      // the customer sets their PIN, and a filtered list per tick is what the
+      // platform's entity_list budget rejects.
+      const session = await sessionByToken(base44, body?.session_token, body?.session_id);
       if (!session) return Response.json({ success: true, status: 'ended', pin_set: false });
 
       const customerId = String(session.udhaar_auth?.customer_id || '');
@@ -69,9 +69,7 @@ Deno.serve(async (req) => {
     const token = String(body?.terminal_token || '').trim();
 
     if (token) {
-      const terminal = rowsOf(
-        await base44.asServiceRole.entities.POSTerminal.filter({ terminal_token: token })
-      )[0];
+      const terminal = await findTerminalByToken(base44, token);
       if (!terminal || !terminal.is_activated || !terminal.is_active) {
         return Response.json({ error: 'Invalid or inactive terminal' }, { status: 404 });
       }
@@ -163,6 +161,8 @@ Deno.serve(async (req) => {
       reset: !!resetBy,
       manager_name: resetBy?.manager?.name || '',
       session_token: sessionToken,
+      // So the waiting screen polls that session by id, never by list.
+      session_id: enrollment.session.id,
       url_path: `/CustomerDisplay?token=${sessionToken}`,
       // false = the pad went onto the till's own display; true = the customer
       // has to open the QR on their phone.

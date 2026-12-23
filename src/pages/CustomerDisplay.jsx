@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { CheckCircle, XCircle, Loader2, Gift, Phone, Store } from 'lucide-react';
 import UdhaarPinPad from '@/components/display/UdhaarPinPad';
+import { POLL_MS, isRateLimited, startPoll } from '@/lib/pollLoop';
 
 // THE CUSTOMER'S PHONE VIEW
 //
@@ -13,8 +14,6 @@ import UdhaarPinPad from '@/components/display/UdhaarPinPad';
 // Adding a number here enrolls a new member or links an existing card, exactly
 // like the cashier typing it at the till; the till adopts the member and the
 // points land on that account when the sale is paid.
-
-const POLL_MS = 2500;
 
 function money(value, currency) {
   return `${currency || ''} ${(Number(value) || 0).toFixed(2)}`;
@@ -32,6 +31,8 @@ export default function CustomerDisplay() {
   const [attaching, setAttaching] = useState(false);
   const [error, setError] = useState('');
   const endedRef = useRef(false);
+  // Pinned from the first answer so every later poll is a get-by-id.
+  const sessionIdRef = useRef('');
 
   useEffect(() => {
     if (!token) {
@@ -42,36 +43,43 @@ export default function CustomerDisplay() {
     }
     let alive = true;
 
+    // ONE poller, every 2.5s, and by id as soon as the server has told us the
+    // session's id: a filtered list per tick is what the platform's
+    // entity_list budget rejects, and a get-by-id has its own, larger budget.
+    // It stops for good when the session ends.
     const load = async () => {
       try {
         const res = await base44.functions.invoke('managePOSTerminal', {
           action: 'get_customer_display',
           session_token: token,
+          session_id: sessionIdRef.current || '',
         });
-        if (!alive) return;
+        if (!alive) return false;
         const data = res.data || {};
+        if (data.session_id) sessionIdRef.current = data.session_id;
         if (data.ended) {
           endedRef.current = true;
           setDisplay(null);
           setFinalTotal(data.total ?? null);
           setEnded(data.end_reason || 'ended');
-        } else if (data.display) {
-          setDisplay(data.display);
+          return true;
         }
-      } catch {
-        // Keep the last view — the next poll retries.
+        if (data.display) setDisplay(data.display);
+      } catch (e) {
+        // A rate-limit answer backs off (see pollLoop) instead of retrying.
+        if (isRateLimited(e?.message || e?.response?.data?.error)) throw e;
+        // Anything else keeps the last view — the next tick retries.
       } finally {
         if (alive) setLoading(false);
       }
+      return false;
     };
 
-    load();
-    const id = setInterval(() => {
-      if (!endedRef.current) load();
-    }, POLL_MS);
+    load().catch(() => {});
+    const stop = startPoll(load, POLL_MS);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, [token]);
 

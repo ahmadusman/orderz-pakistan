@@ -120,6 +120,26 @@ function isExpired(session: any): boolean {
   return !!at && at < Date.now();
 }
 
+/**
+ * Resolve the session a caller holds.
+ *
+ * A caller that already knows the id sends it back, so the steady state of a
+ * polling screen is ONE get-by-id (get is budgeted at 150/60s) instead of a
+ * filtered list (entity_list, 70/60s) — the budget the customer display and the
+ * udhaar approval wait used to exhaust. The token is still the proof: an id is
+ * only honoured when that record carries the caller's token.
+ */
+async function sessionFor(ent: any, token: string, sessionId: string) {
+  const clean = String(token || '').trim();
+  const id = String(sessionId || '').trim();
+  if (id) {
+    const rec = await ent.get(id).catch(() => null);
+    if (rec && String(rec.session_token || '') === clean) return rec;
+  }
+  const rows = rowsOf(await ent.filter({ session_token: clean }));
+  return rows[0] || null;
+}
+
 export async function handleCustomerDisplayAction({
   base44,
   action,
@@ -252,9 +272,10 @@ export async function handleCustomerDisplayAction({
     // ── SYNC: push the cart, learn whether the customer attached themselves ──
     if (action === 'sync_customer_display') {
       const token = String(body.session_token || '').trim();
-      const rows = rowsOf(await ent.filter({ session_token: token, terminal_id: terminal.id }));
-      const session = rows[0];
-      if (!session) return Response.json({ error: 'Display session not found' }, { status: 404 });
+      const session = await sessionFor(ent, token, body.session_id);
+      // The id path must still prove this session belongs to THIS till.
+      if (!session || String(session.terminal_id || '') !== String(terminal.id || ''))
+        return Response.json({ error: 'Display session not found' }, { status: 404 });
 
       if (session.status !== 'live') {
         return Response.json({
@@ -313,9 +334,9 @@ export async function handleCustomerDisplayAction({
         ? body.reason
         : 'closed';
       const token = String(body.session_token || '').trim();
-      const rows = rowsOf(await ent.filter({ session_token: token, terminal_id: terminal.id }));
-      const session = rows[0];
-      if (!session) return Response.json({ success: true, ended: true });
+      const session = await sessionFor(ent, token, body.session_id);
+      if (!session || String(session.terminal_id || '') !== String(terminal.id || ''))
+        return Response.json({ success: true, ended: true });
       await endSession(ent, session.id, reason);
       return Response.json({ success: true, ended: true, end_reason: reason });
     }
@@ -326,8 +347,7 @@ export async function handleCustomerDisplayAction({
     const token = String(body.session_token || '').trim();
     if (!token) return Response.json({ error: 'Missing session' }, { status: 400 });
 
-    const rows = rowsOf(await ent.filter({ session_token: token }));
-    const session = rows[0];
+    const session = await sessionFor(ent, token, body.session_id);
     if (!session) return Response.json({ success: false, ended: true, end_reason: 'unknown' });
 
     if (session.status !== 'live') {
@@ -350,7 +370,13 @@ export async function handleCustomerDisplayAction({
       });
     }
 
-    return Response.json({ success: true, ended: false, display: displayView(session) });
+    return Response.json({
+      success: true,
+      ended: false,
+      // The caller pins this and polls by id from now on.
+      session_id: session.id,
+      display: displayView(session),
+    });
   }
 
   // ── ATTACH: the customer enrolls / claims themselves from their phone ──
