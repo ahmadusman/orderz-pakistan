@@ -231,7 +231,7 @@ function RiderSection({ order, riders, dispatches = [], onAssignRider, vendorId,
           <Button
             size="sm"
             disabled={!riderId}
-            onClick={() => { onAssignRider(order.id, riderId); setRiderId(''); }}
+            onClick={() => { onAssignRider(order.id, riderId, order); setRiderId(''); }}
             className="bg-teal-600 hover:bg-teal-700"
           >
             Assign

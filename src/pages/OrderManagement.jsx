@@ -474,17 +474,40 @@ export default function OrderManagement() {
   // rider gate and the till use. It owns the in-house dispatch (the source of
   // truth) and the order's rider mirror, so the browser never writes rider
   // fields itself. WhatsApp hand-offs only run after it persisted.
-  const assignRiderToOrder = async (orderId, riderId) => {
-    const order = allOrders.find((o) => o.id === orderId);
+  const assignRiderToOrder = async (orderId, riderId, orderArg) => {
+    // The caller's own order object first: the loaded list is one PAGE, so a
+    // panel opened on an older order would otherwise hand us undefined here.
+    const order = orderArg || allOrders.find((o) => o.id === orderId) || null;
     const rider = riders.find((r) => r.id === riderId);
     if (!rider) return;
     try {
       await boardAssignMutation.mutateAsync({ orderId, riderId });
-      sendOrderToRider(order, rider);
-      sendRiderDetailsToCustomer(order, rider);
-      toast.success(`Order assigned to ${rider.name} - Notifications sent`);
-    } catch (error) {
+    } catch {
       toast.error(`Assignment to ${rider.name} did NOT go through — the order was not updated and nothing was sent.`, { duration: 8000 });
+      return;
+    }
+
+    // The save is done. Show the rider on the open panel straight away (the
+    // panel holds its own snapshot, so a refetch alone would not update it).
+    setSelectedOrder((prev) => (prev && prev.id === orderId
+      ? {
+        ...prev,
+        status: 'out_for_delivery',
+        delivery_rider_id: rider.id,
+        delivery_rider_name: rider.name,
+        delivery_rider_phone: rider.phone,
+      }
+      : prev));
+
+    // WhatsApp hand-offs are a courtesy after the save: a blocked popup or a
+    // message that cannot be built must never read as a failed assignment.
+    try {
+      if (order) {
+        sendOrderToRider(order, rider);
+        sendRiderDetailsToCustomer(order, rider);
+      }
+    } catch (e) {
+      console.error('rider assignment: WhatsApp hand-off skipped:', e?.message);
     }
   };
 

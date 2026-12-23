@@ -51,11 +51,15 @@ export async function assignRiderToOrder({
     return { ok: false, status: 400, error: 'Rider is already on a delivery' };
   }
 
-  if (!['confirmed', 'preparing', 'ready'].includes(order.status)) {
+  // A fresh dispatch moves the order out; a REASSIGN on an order that is
+  // already out for delivery keeps it there (the status write below is then a
+  // no-op transition). Both are the same operation to the vendor: pick a rider.
+  const DISPATCHABLE = ['confirmed', 'preparing', 'ready', 'out_for_delivery'];
+  if (!DISPATCHABLE.includes(order.status)) {
     return {
       ok: false,
       status: 400,
-      error: `Order must be confirmed, preparing or ready to dispatch. Current: ${order.status}`,
+      error: `Order must be confirmed, preparing, ready or out for delivery to dispatch. Current: ${order.status}`,
     };
   }
 

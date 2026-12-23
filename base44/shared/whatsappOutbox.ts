@@ -135,7 +135,7 @@ export async function rememberWhatsAppContact(
 // Queue one automatic status message. Returns the created row, or null when
 // nothing should be sent (config off, status not announced, no contact, or the
 // customer has already been told about this status).
-export async function enqueueStatusUpdate({ base44, order, status }: {
+async function enqueueStatusUpdateInner({ base44, order, status }: {
   base44: any;
   order: any;
   status: any;
@@ -204,6 +204,24 @@ export async function enqueueStatusUpdate({ base44, order, status }: {
   }
 
   return row;
+}
+
+// THE entry point every caller uses. Strictly best-effort: queueing a customer
+// notification can NEVER throw, so it can never roll back or fail the operation
+// that triggered it (a status change, a rider assignment, a payment). Any
+// failure — a missing config/template, a lookup or write error, an unknown
+// contact — is logged and the caller carries on as if nothing was queued.
+export async function enqueueStatusUpdate(args: {
+  base44: any;
+  order: any;
+  status: any;
+}): Promise<any> {
+  try {
+    return await enqueueStatusUpdateInner(args);
+  } catch (e: any) {
+    console.error('whatsappOutbox: status update not queued (ignored):', e?.message || e);
+    return null;
+  }
 }
 
 // ── BRIDGE END ────────────────────────────────────────────────────────────

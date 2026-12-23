@@ -49,7 +49,7 @@ export default function DeliveryColumn({
             <RiderSelect
               riders={activeRiders} riderId={riderId} setRiderId={setRiderId}
               label="Change"
-              onAssign={() => { onAssignRider(order.id, riderId); setRiderId(''); setChanging(false); }}
+              onAssign={() => { onAssignRider(order.id, riderId, order); setRiderId(''); setChanging(false); }}
             />
           )}
         </div>
@@ -57,7 +57,7 @@ export default function DeliveryColumn({
         <RiderSelect
           riders={activeRiders} riderId={riderId} setRiderId={setRiderId}
           label="Assign"
-          onAssign={() => { onAssignRider(order.id, riderId); setRiderId(''); }}
+          onAssign={() => { onAssignRider(order.id, riderId, order); setRiderId(''); }}
         />
       ) : (
         <Button size="sm" variant="outline" onClick={onOpenRoster} className="w-full rounded-vd-control">
