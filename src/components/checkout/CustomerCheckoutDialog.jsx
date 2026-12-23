@@ -12,7 +12,6 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ScheduledOrderPicker from '@/components/checkout/ScheduledOrderPicker';
-import DeliveryMap from '@/components/checkout/DeliveryMap';
 import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -90,7 +89,8 @@ function PickerMapController({ center }) {
 }
 
 // Tap-the-map delivery-location picker for the customer app checkout.
-function MapLocationPicker({ open, onOpenChange, initial, defaultCenter, onConfirm }) {
+// `embedded` renders it always-visible inline (no open/close, no X).
+function MapLocationPicker({ open, onOpenChange, initial, defaultCenter, onConfirm, embedded = false }) {
   const [pos, setPos] = useState(initial || null);
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -121,54 +121,66 @@ function MapLocationPicker({ open, onOpenChange, initial, defaultCenter, onConfi
   const startCenter = pos
     || (defaultCenter && Number.isFinite(defaultCenter.lat) ? defaultCenter : PICKER_FALLBACK_CENTER);
 
+  // Rendered INLINE inside the checkout (not a nested dialog) — a second modal
+  // over the checkout modal deadlocks the focus/scroll lock and freezes the UI.
+  if (!embedded && !open) return null;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogTitle className="flex items-center gap-2">
-          <MapPin className="h-5 w-5 text-emerald-600" />Pin your delivery location
-        </DialogTitle>
-        <DialogDescription>
-          Tap the map to drop a pin on your exact spot, or use your current location.
-        </DialogDescription>
-        <div className="space-y-3">
-          <Button type="button" variant="outline" onClick={useMyLocation} disabled={locating} className="w-full">
-            <LocateFixed className="mr-1.5 h-4 w-4" />
-            {locating ? 'Finding you…' : 'Use my current location'}
-          </Button>
-          {open && (
-            <div className="overflow-hidden rounded-lg border" style={{ height: 300 }}>
-              <MapContainer
-                center={[startCenter.lat, startCenter.lng]}
-                zoom={15}
-                scrollWheelZoom
-                style={{ height: '100%', width: '100%' }}
-              >
-                <TileLayer
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  attribution="&copy; OpenStreetMap contributors"
-                />
-                {pos && Number.isFinite(pos.lat) && <Marker position={[pos.lat, pos.lng]} />}
-                <PickerPinClick onSet={setPos} />
-                <PickerMapController center={pos} />
-              </MapContainer>
-            </div>
-          )}
-          <p className="text-xs text-gray-500">
-            {pos
-              ? `Pinned: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
-              : 'No location pinned yet — tap the map to set it.'}
-          </p>
-          <Button
+    <div className="rounded-lg border p-3 space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2 font-semibold text-sm">
+          <MapPin className="h-4 w-4 text-emerald-600" />Pin your delivery location
+        </span>
+        {!embedded && (
+          <button
             type="button"
-            onClick={confirm}
-            disabled={!pos || saving}
-            className="w-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+            onClick={() => onOpenChange(false)}
+            aria-label="Close map"
+            className="text-gray-400 hover:text-gray-600"
           >
-            {saving ? 'Saving…' : 'Confirm this location'}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-gray-500">Tap the map to drop a pin, or use your current location.</p>
+
+      <Button type="button" variant="outline" onClick={useMyLocation} disabled={locating} className="w-full">
+        <LocateFixed className="mr-1.5 h-4 w-4" />
+        {locating ? 'Finding you…' : 'Use my current location'}
+      </Button>
+
+      <div className="overflow-hidden rounded-lg border" style={{ height: 300 }}>
+        <MapContainer
+          center={[startCenter.lat, startCenter.lng]}
+          zoom={15}
+          scrollWheelZoom
+          style={{ height: '100%', width: '100%' }}
+        >
+          <TileLayer
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution="&copy; OpenStreetMap contributors"
+          />
+          {pos && Number.isFinite(pos.lat) && <Marker position={[pos.lat, pos.lng]} />}
+          <PickerPinClick onSet={setPos} />
+          <PickerMapController center={pos} />
+        </MapContainer>
+      </div>
+
+      <p className="text-xs text-gray-500">
+        {pos
+          ? `Pinned: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
+          : 'No location pinned yet — tap the map to set it.'}
+      </p>
+
+      <Button
+        type="button"
+        onClick={confirm}
+        disabled={!pos || saving}
+        className="w-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+      >
+        {saving ? 'Saving…' : 'Confirm this location'}
+      </Button>
+    </div>
   );
 }
 
@@ -197,7 +209,6 @@ export default function CustomerCheckoutDialog({
 }) {
   const squareCheckoutRef = useRef(null);
   const [paying, setPaying] = useState(false);
-  const [mapOpen, setMapOpen] = useState(false);
   // Tip: previewed here with the SAME integer-cent math the server uses; the
   // server recomputes from the choice on createOrder, so this is display only.
   const tipSettings = tipSettingsOf(profile);
@@ -558,15 +569,15 @@ export default function CustomerCheckoutDialog({
         <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-6 w-full max-w-2xl mx-auto">
           {/* Cart Items */}
           <div>
-            <h3 className="font-semibold text-lg mb-3">Your Order</h3>
-            <div className="space-y-2">
+            <h3 className="font-semibold text-base mb-2">Your Order</h3>
+            <div className="space-y-1.5">
               {cart.length === 0 ? (
-                <p className="text-center text-gray-500">Your cart is empty.</p>
+                <p className="text-center text-sm text-gray-500">Your cart is empty.</p>
               ) : (
                 cart.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div key={item.id} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg">
                     <div className="flex-1">
-                      <p className="font-medium">{item.name}</p>
+                      <p className="font-medium text-sm">{item.name}</p>
                       {item.variation && (
                         <p className="text-xs text-gray-600">Size: {item.variation.name}</p>
                       )}
@@ -624,41 +635,41 @@ export default function CustomerCheckoutDialog({
           </div>
 
           {/* Customer Information */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-lg">Contact Information</h3>
+          <div className="space-y-2">
+            <h3 className="font-semibold text-base">Contact Information</h3>
 
             {currentUser && (
-              <div className="border rounded-lg p-3" style={{ background: ckSuccessBg, borderColor: ckSuccessBorder }}>
-                <div className="flex items-center gap-2">
-                  <Check className="w-5 h-5" style={{ color: ckSuccess }} />
-                  <span className="font-semibold" style={{ color: ckSuccessText }}>Logged in as {currentUser.full_name}</span>
-                </div>
+              <div className="border rounded-lg px-3 py-2 flex items-center gap-2" style={{ background: ckSuccessBg, borderColor: ckSuccessBorder }}>
+                <Check className="w-4 h-4" style={{ color: ckSuccess }} />
+                <span className="text-sm font-medium" style={{ color: ckSuccessText }}>Logged in as {currentUser.full_name}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Your Name *</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Your Name *</Label>
                 <Input
                   value={orderForm.customer_name}
                   onChange={(e) => setOrderForm({ ...orderForm, customer_name: e.target.value })}
                   placeholder="John Doe"
+                  className="h-9"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Phone Number *</Label>
+              <div className="space-y-1">
+                <Label className="text-xs">Phone Number *</Label>
                 <Input
                   value={orderForm.customer_phone}
                   onChange={(e) => setOrderForm({ ...orderForm, customer_phone: e.target.value })}
                   placeholder="+92 300 1234567"
+                  className="h-9"
                 />
               </div>
             </div>
           </div>
 
           {/* Delivery Type */}
-          <div className="space-y-3">
-            <h3 className="font-semibold text-lg">Order Type</h3>
+          <div className="space-y-2">
+            <h3 className="font-semibold text-base">Order Type</h3>
 
             {orderForm.is_scheduled && (
               <div className="rounded-lg p-2 flex items-center gap-2" style={{ background: ckInfoBg, border: `1px solid ${ckInfoBorder}` }}>
@@ -680,42 +691,48 @@ export default function CustomerCheckoutDialog({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-3">
+            {/* Compact one-line segmented tabs */}
+            <div className="flex w-full gap-1 rounded-lg border p-1">
               {!tableId && (profile.vendor_order_types || ['pickup','delivery']).includes('pickup') && (
-                <Button variant={orderForm.delivery_type === 'pickup' ? 'default' : 'outline'} onClick={() => setOrderForm({ ...orderForm, delivery_type: 'pickup' })} className="flex-1 min-w-[120px] flex flex-col items-center gap-2 h-auto py-4">
-                  <ShoppingCart className="w-5 h-5" /><span>Pickup</span>
-                  {customerLocation && distanceFromRestaurant && (<span className="text-xs opacity-80">{distanceFromRestaurant.toFixed(1)} km</span>)}
-                </Button>
-              )}
-              {!tableId && profile?.scheduled_orders_enabled !== false && (
-                <Button variant={orderForm.is_scheduled ? 'default' : 'outline'} onClick={() => setOrderForm(prev => ({ ...prev, is_scheduled: !prev.is_scheduled, scheduled_for: !prev.is_scheduled ? prev.scheduled_for : null }))} className="flex-1 min-w-[120px] flex flex-col items-center gap-2 h-auto py-4">
-                  <CalendarDays className="w-5 h-5" /><span>Advance</span>
-                </Button>
+                <button
+                  type="button"
+                  onClick={() => setOrderForm({ ...orderForm, delivery_type: 'pickup' })}
+                  className="flex-1 flex items-center justify-center gap-1.5 rounded-md py-2 text-xs sm:text-sm font-medium transition-colors"
+                  style={orderForm.delivery_type === 'pickup' ? { background: ckPrimary, color: '#fff' } : { color: '#6b7280' }}
+                >
+                  <ShoppingCart className="w-4 h-4" />Pickup
+                </button>
               )}
               {!tableId && (profile.vendor_order_types || ['pickup','delivery']).includes('delivery') && (
-                <Button
-                  variant={orderForm.delivery_type === 'delivery' ? 'default' : 'outline'}
-                  onClick={() => setOrderForm({ ...orderForm, delivery_type: 'delivery' })}
+                <button
+                  type="button"
+                  onClick={() => { if (!deliveryBlocked) setOrderForm({ ...orderForm, delivery_type: 'delivery' }); }}
                   disabled={deliveryBlocked}
-                  className="flex-1 min-w-[120px] flex flex-col items-center gap-2 h-auto py-4"
+                  className="flex-1 flex items-center justify-center gap-1.5 rounded-md py-2 text-xs sm:text-sm font-medium transition-colors disabled:opacity-40"
+                  style={orderForm.delivery_type === 'delivery' ? { background: ckPrimary, color: '#fff' } : { color: '#6b7280' }}
                 >
-                  <Truck className="w-5 h-5" /><span>Delivery</span>
-                  {deliveryBlocked ? (
-                    <span className="text-xs opacity-80">Unavailable here</span>
-                  ) : customerLocation && distanceFromRestaurant && (
-                    <span className="text-xs opacity-80">{distanceFromRestaurant?.toFixed(1)} km</span>
-                  )}
-                </Button>
+                  <Truck className="w-4 h-4" />Delivery
+                </button>
               )}
-              <Button
-                variant={orderForm.delivery_type === 'dine_in' ? 'default' : 'outline'}
+              <button
+                type="button"
                 onClick={() => setOrderForm({ ...orderForm, delivery_type: 'dine_in' })}
-                className="flex-1 min-w-[120px] flex flex-col items-center gap-2 h-auto py-4"
                 disabled={!!tableId}
+                className="flex-1 flex items-center justify-center gap-1.5 rounded-md py-2 text-xs sm:text-sm font-medium transition-colors disabled:opacity-40"
+                style={orderForm.delivery_type === 'dine_in' ? { background: ckPrimary, color: '#fff' } : { color: '#6b7280' }}
               >
-                <Home className="w-5 h-5" />
-                <span>Dine-in</span>
-              </Button>
+                <Home className="w-4 h-4" />Dine-in
+              </button>
+              {!tableId && profile?.scheduled_orders_enabled !== false && (
+                <button
+                  type="button"
+                  onClick={() => setOrderForm(prev => ({ ...prev, is_scheduled: !prev.is_scheduled, scheduled_for: !prev.is_scheduled ? prev.scheduled_for : null }))}
+                  className="flex-1 flex items-center justify-center gap-1.5 rounded-md py-2 text-xs sm:text-sm font-medium transition-colors"
+                  style={orderForm.is_scheduled ? { background: ckPrimary, color: '#fff' } : { color: '#6b7280' }}
+                >
+                  <CalendarDays className="w-4 h-4" />Advance
+                </button>
+              )}
             </div>
           </div>
 
@@ -724,30 +741,7 @@ export default function CustomerCheckoutDialog({
               address they entered, and correcting it clears the warning. */}
           {(orderForm.delivery_type === 'delivery' || prepaidOnly) && (
             <div className="space-y-3">
-              <h3 className="font-semibold text-lg">Delivery Address</h3>
-
-              {customerLocation && (
-                <div className="border rounded-lg p-3" style={{ background: ckSuccessBg, borderColor: ckSuccessBorder }}>
-                  <div className="flex items-center gap-2">
-                    <Check className="w-5 h-5" style={{ color: ckSuccess }} />
-                    <div className="flex-1">
-                      <p className="font-semibold text-sm" style={{ color: ckSuccessText }}>GPS Location Set</p>
-                      <p className="text-xs" style={{ color: ckSuccess }}>
-                        {distanceFromRestaurant !== null && `${distanceFromRestaurant.toFixed(1)} km from restaurant`}
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleGetLocation}
-                      disabled={gettingLocation}
-                    >
-                      <Navigation className="w-4 h-4 mr-2" />
-                      {gettingLocation ? 'Updating...' : 'Update'}
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <h3 className="font-semibold text-base">Delivery Address</h3>
 
               {currentUser?.customer_delivery_addresses?.length > 0 && (
                 <div className="space-y-2">
@@ -781,20 +775,14 @@ export default function CustomerCheckoutDialog({
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label>Delivery Address *</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Delivery Address *</Label>
                 <Textarea
                   value={orderForm.customer_address}
                   onChange={(e) => setOrderForm({ ...orderForm, customer_address: e.target.value })}
-                  placeholder={customerLocation ? "Address auto-filled from GPS. You can edit if needed." : "Enter your complete delivery address"}
-                  rows={3}
+                  placeholder="House/flat no, street, area, landmark"
+                  rows={2}
                 />
-                <p className="text-xs text-gray-500">
-                  {customerLocation
-                    ? "✓ Address from GPS. You can edit or add more details (apartment number, landmarks, etc.)"
-                    : "Include building/apartment number, street name, and landmarks"
-                  }
-                </p>
                 {outsideDeliveryArea && (
                   <div
                     role="alert"
@@ -809,33 +797,11 @@ export default function CustomerCheckoutDialog({
                 )}
               </div>
 
-              {!customerLocation && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleGetLocation}
-                  disabled={gettingLocation}
-                  className="w-full"
-                >
-                  <Navigation className="w-4 h-4 mr-2" />
-                  {gettingLocation ? 'Getting Location...' : 'Use My Current Location'}
-                </Button>
-              )}
-
-              {/* Tap a map to pin the exact delivery spot — sets the order's
-                  delivery_location (rider map + WhatsApp link) and the address. */}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setMapOpen(true)}
-                className="w-full"
-              >
-                <MapPin className="w-4 h-4 mr-2" />Pick location on map
-              </Button>
+              {/* Map is always shown here so the customer can pin their exact spot. */}
               <MapLocationPicker
-                open={mapOpen}
-                onOpenChange={setMapOpen}
+                embedded
+                open
+                onOpenChange={() => {}}
                 initial={orderForm.delivery_location}
                 defaultCenter={profile?.vendor_location}
                 onConfirm={({ lat, lng, address }) => setOrderForm((f) => ({
@@ -845,20 +811,11 @@ export default function CustomerCheckoutDialog({
                 }))}
               />
 
-              {profile?.vendor_location && orderForm.delivery_location && (
-                <DeliveryMap
-                  restaurantLocation={profile.vendor_location}
-                  deliveryLocation={orderForm.delivery_location}
-                  restaurantName={profile.vendor_store_name}
-                  deliveryAddress={orderForm.customer_address}
-                />
-              )}
-
-              {orderForm.delivery_location && !profile?.vendor_location && (
-                <div className="border rounded-lg p-3 flex items-center gap-2" style={{ background: ckSuccessBg, borderColor: ckSuccessBorder }}>
-                  <Check className="w-5 h-5" style={{ color: ckSuccess }} />
-                  <span className="text-sm" style={{ color: ckSuccessText }}>
-                    Location captured: {orderForm.delivery_location.lat.toFixed(6)}, {orderForm.delivery_location.lng.toFixed(6)}
+              {orderForm.delivery_location && Number.isFinite(orderForm.delivery_location.lat) && (
+                <div className="flex items-center gap-2 rounded-lg px-3 py-2" style={{ background: ckSuccessBg, border: `1px solid ${ckSuccessBorder}` }}>
+                  <Check className="w-4 h-4" style={{ color: ckSuccess }} />
+                  <span className="text-xs font-medium" style={{ color: ckSuccessText }}>
+                    Delivery location pinned{distanceFromRestaurant !== null ? ` — ${distanceFromRestaurant.toFixed(1)} km from store` : ''}
                   </span>
                 </div>
               )}
