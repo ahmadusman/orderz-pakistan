@@ -171,44 +171,32 @@ export default function ScheduledOrderPicker({
   const selectedDateLabel = dateOptions.find(d => d.value === selectedDate)?.label || '';
 
   return (
-    <div className="space-y-3 border-2 border-blue-200 rounded-lg p-4 bg-blue-50">
+    <div className="space-y-2 border border-blue-200 rounded-lg p-3 bg-blue-50">
       <div className="flex items-center gap-2">
-        <Clock className="w-5 h-5 text-blue-600" />
-        <Label className="text-base font-semibold text-blue-900">Order Timing</Label>
+        <Clock className="w-4 h-4 text-blue-600" />
+        <Label className="text-sm font-semibold text-blue-900">Order Timing</Label>
       </div>
 
-      {/* Mode selector: ASAP vs Schedule */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Mode selector: ASAP vs Schedule (compact tabs) */}
+      <div className="flex gap-1 rounded-lg border border-blue-200 bg-white p-1">
         <button
           type="button"
           onClick={() => handleModeChange('asap')}
-          className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${
-            mode === 'asap'
-              ? 'border-blue-500 bg-blue-500 text-white'
-              : 'border-blue-200 bg-white text-blue-700 hover:border-blue-300'
+          className={`flex-1 flex items-center justify-center gap-1.5 rounded-md py-2 text-sm font-medium transition-colors ${
+            mode === 'asap' ? 'bg-blue-500 text-white' : 'text-blue-700'
           }`}
         >
-          <Zap className="w-5 h-5" />
-          <div className="text-left">
-            <p className="font-semibold text-sm">ASAP</p>
-            <p className={`text-xs ${mode === 'asap' ? 'text-blue-100' : 'text-gray-500'}`}>Ready as soon as possible</p>
-          </div>
+          <Zap className="w-4 h-4" />ASAP
         </button>
         <button
           type="button"
           onClick={() => handleModeChange('scheduled')}
           disabled={!scheduledEnabled}
-          className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${
-            mode === 'scheduled'
-              ? 'border-blue-500 bg-blue-500 text-white'
-              : 'border-blue-200 bg-white text-blue-700 hover:border-blue-300'
+          className={`flex-1 flex items-center justify-center gap-1.5 rounded-md py-2 text-sm font-medium transition-colors ${
+            mode === 'scheduled' ? 'bg-blue-500 text-white' : 'text-blue-700'
           } ${!scheduledEnabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <Calendar className="w-5 h-5" />
-          <div className="text-left">
-            <p className="font-semibold text-sm">Schedule for later</p>
-            <p className={`text-xs ${mode === 'scheduled' ? 'text-blue-100' : 'text-gray-500'}`}>Pick a date & time</p>
-          </div>
+          <Calendar className="w-4 h-4" />Schedule
         </button>
       </div>
 
