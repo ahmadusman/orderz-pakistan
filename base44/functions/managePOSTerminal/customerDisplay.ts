@@ -25,6 +25,7 @@ import {
 } from '../../shared/posLoyalty.ts';
 import { scopeIdForVendor } from '../../shared/restaurantGroup.ts';
 import { loyaltyEntitled, LOYALTY_PLAN_ERROR } from '../../shared/loyaltyPlan.ts';
+import { attachPendingAuthorization } from '../../shared/udhaarAuth.ts';
 
 export const CUSTOMER_DISPLAY_ACTIONS = new Set([
   'open_customer_display',
@@ -99,6 +100,10 @@ function displayView(session: any) {
     pending_points: Number(session.pending_points) || 0,
     attached_by: session.attached_by || '',
     member: session.loyalty_customer || null,
+    // The udhaar approval on this screen (null when none is pending). The
+    // customer's phone renders the PIN pad from this and nothing else — the
+    // cashier terminal never receives it.
+    udhaar: session.udhaar_auth || null,
   };
 }
 

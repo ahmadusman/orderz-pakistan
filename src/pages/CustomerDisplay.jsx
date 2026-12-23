@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { CheckCircle, XCircle, Loader2, Gift, Phone, Store } from 'lucide-react';
+import UdhaarPinPad from '@/components/display/UdhaarPinPad';
 
 // THE CUSTOMER'S PHONE VIEW
 //
@@ -170,6 +171,16 @@ export default function CustomerDisplay() {
             <p className="text-[11px] text-slate-500">Live from the counter</p>
           </div>
         </div>
+
+        {/* Udhaar approval. This pad lives ONLY on the customer's own screen:
+            the cashier's till asks for the approval and waits, and never shows
+            a PIN pad. */}
+        <UdhaarPinPad
+          token={token}
+          udhaar={display.udhaar}
+          currency={currency}
+          storeName={display.store_name}
+        />
 
         {/* Items */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">

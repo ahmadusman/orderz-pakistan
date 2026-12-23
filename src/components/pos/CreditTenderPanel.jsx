@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { formatMoney } from '@/lib/businessDay';
 import { Search, UserPlus, Loader2, AlertTriangle, CheckCircle, X } from 'lucide-react';
+import UdhaarApprovalCard from './UdhaarApprovalCard';
+import ManagerOverrideDialog from './ManagerOverrideDialog';
 
 // UDHAAR TENDER AT THE TILL.
 //
@@ -11,7 +13,7 @@ import { Search, UserPlus, Loader2, AlertTriangle, CheckCircle, X } from 'lucide
 // the credit may be granted: it re-reads the balance from the ledger, applies
 // the ceiling, and verifies the manager PIN. A limit warning shown here is a
 // courtesy, not the control.
-export default function CreditTenderPanel({ terminalToken, currency, total, onChange }) {
+export default function CreditTenderPanel({ terminalToken, currency, total, transactionId, onChange }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -33,17 +35,179 @@ export default function CreditTenderPanel({ terminalToken, currency, total, onCh
   const after = balance + creditPart;
   const overLimit = limit > 0 && after > limit;
 
-  // Publish the tender to the payment dialog (which owns the Pay button).
+  // ── CUSTOMER APPROVAL (required on EVERY udhaar charge) ──
+  // The customer approves on their own display with their PIN. This panel only
+  // ASKS for that approval and waits — it never renders a PIN pad and never
+  // learns the PIN. `auth.id` is the server's approval handle the sale is
+  // committed against.
+  const [auth, setAuth] = useState({ phase: 'idle' });
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogError, setDialogError] = useState('');
+  const requestSeq = useRef(0);
+
+  const requestApproval = useCallback(
+    async (customerId, amount) => {
+      const seq = ++requestSeq.current;
+      setAuth({ phase: 'requesting' });
+      try {
+        const res = await base44.functions.invoke('manageUdhaarAuth', {
+          action: 'request',
+          terminal_token: terminalToken,
+          customer_id: customerId,
+          amount,
+          transaction_id: transactionId || '',
+        });
+        if (seq !== requestSeq.current) return;
+        const d = res.data || {};
+        if (d.error) {
+          setAuth({ phase: 'error', message: d.error });
+          return;
+        }
+        const phase =
+          d.status === 'needs_enrollment'
+            ? 'enrollment'
+            : d.status === 'locked'
+              ? 'locked'
+              : d.status === 'approved'
+                ? 'approved'
+                : d.status === 'override'
+                  ? 'override'
+                  : 'awaiting';
+        setAuth({
+          phase,
+          id: d.authorization_id || '',
+          displayAttached: d.display_attached !== false,
+          attemptsLeft: d.attempts_left,
+          until: d.until,
+          message: d.error || '',
+        });
+      } catch (e) {
+        if (seq !== requestSeq.current) return;
+        setAuth({
+          phase: 'error',
+          message: e?.response?.data?.error || 'Could not ask the customer to approve.',
+        });
+      }
+    },
+    [terminalToken, transactionId]
+  );
+
+  // One request per customer/amount: the server reuses the open one, so a
+  // re-render or a re-poll can never stack approvals or move the display.
   useEffect(() => {
+    if (!customer || !(creditPart > 0)) {
+      requestSeq.current++;
+      setAuth({ phase: 'idle' });
+      return;
+    }
+    const id = setTimeout(() => requestApproval(customer.id, creditPart), 400);
+    return () => clearTimeout(id);
+  }, [customer?.id, creditPart, requestApproval]);
+
+  // Poll while the customer is deciding. Approved / overridden ends the wait.
+  useEffect(() => {
+    if (!auth.id || !['awaiting', 'enrollment'].includes(auth.phase)) return;
+    const authId = auth.id;
+    const tick = async () => {
+      try {
+        const res = await base44.functions.invoke('manageUdhaarAuth', {
+          action: 'status',
+          terminal_token: terminalToken,
+          authorization_id: authId,
+        });
+        const d = res.data || {};
+        if (d.error) return;
+        const phase =
+          d.status === 'approved'
+            ? 'approved'
+            : d.status === 'override'
+              ? 'override'
+              : d.status === 'failed'
+                ? 'failed'
+                : d.status === 'expired'
+                  ? 'expired'
+                  : d.status === 'locked'
+                    ? 'locked'
+                    : d.needs_enrollment
+                      ? 'enrollment'
+                      : 'awaiting';
+        setAuth((prev) =>
+          prev.id === authId
+            ? { ...prev, phase, attemptsLeft: d.attempts_left, until: d.locked_until || prev.until }
+            : prev
+        );
+      } catch {
+        // The next tick retries.
+      }
+    };
+    const id = setInterval(tick, 2000);
+    return () => clearInterval(id);
+  }, [auth.id, auth.phase, terminalToken]);
+
+  const submitOverride = async ({ pin: managerPin, reason }) => {
+    setDialogBusy(true);
+    setDialogError('');
+    try {
+      const res = await base44.functions.invoke('manageUdhaarAuth', {
+        action: 'manager_override',
+        terminal_token: terminalToken,
+        authorization_id: auth.id,
+        manager_pin: managerPin,
+        reason,
+      });
+      if (res.data?.error) {
+        setDialogError(res.data.error);
+        return;
+      }
+      setAuth((prev) => ({ ...prev, phase: 'override', message: '' }));
+      setOverrideOpen(false);
+    } catch (e) {
+      setDialogError(e?.response?.data?.error || 'That manager PIN was not accepted.');
+    } finally {
+      setDialogBusy(false);
+    }
+  };
+
+  const submitReset = async ({ pin: managerPin }) => {
+    setDialogBusy(true);
+    setDialogError('');
+    try {
+      const res = await base44.functions.invoke('manageUdhaarAuth', {
+        action: 'reset_pin',
+        terminal_token: terminalToken,
+        customer_id: customer?.id,
+        manager_pin: managerPin,
+      });
+      if (res.data?.error) {
+        setDialogError(res.data.error);
+        return;
+      }
+      setResetOpen(false);
+      setCustomer((prev) => (prev ? { ...prev, udhaar_pin_set: false, udhaar_pin_locked: false } : prev));
+      await requestApproval(customer.id, creditPart);
+    } catch (e) {
+      setDialogError(e?.response?.data?.error || 'That manager PIN was not accepted.');
+    } finally {
+      setDialogBusy(false);
+    }
+  };
+
+  // Publish the tender to the payment dialog (which owns the Pay button). A
+  // credit tender is only "ready" once the server holds an approval for it.
+  useEffect(() => {
+    const approved = auth.phase === 'approved' || auth.phase === 'override';
     onChange?.({
       customer,
       cash: cashPart,
       credit: creditPart,
       pin,
       overLimit,
-      ready: !!customer && creditPart > 0 && (!overLimit || pin.trim().length >= 4),
+      authorization_id: approved ? auth.id : '',
+      ready: !!customer && creditPart > 0 && approved && (!overLimit || pin.trim().length >= 4),
     });
-  }, [customer, cashPart, creditPart, pin, overLimit]);
+  }, [customer, cashPart, creditPart, pin, overLimit, auth.phase, auth.id]);
 
   const lookup = async (text) => {
     setSearching(true);
@@ -221,6 +385,17 @@ export default function CreditTenderPanel({ terminalToken, currency, total, onCh
             <span className="text-xl font-bold text-amber-700">{formatMoney(currency, creditPart)}</span>
           </div>
 
+          {/* The customer approves this on their own display — never here. */}
+          <UdhaarApprovalCard
+            auth={auth}
+            amount={creditPart}
+            currency={currency}
+            customerName={customer.customer_name}
+            onRetry={() => requestApproval(customer.id, creditPart)}
+            onOverride={() => { setDialogError(''); setOverrideOpen(true); }}
+            onResetPin={() => { setDialogError(''); setResetOpen(true); }}
+          />
+
           {overLimit && (
             <div className="rounded-xl border border-red-200 bg-red-50 p-3 space-y-2">
               <div className="flex items-start gap-2 text-red-700">
@@ -256,6 +431,24 @@ export default function CreditTenderPanel({ terminalToken, currency, total, onCh
           {error}
         </div>
       )}
+
+      {/* Manager PIN + reason. Verified server-side; the PIN is never stored. */}
+      <ManagerOverrideDialog
+        open={overrideOpen}
+        mode="override"
+        busy={dialogBusy}
+        error={dialogError}
+        onSubmit={submitOverride}
+        onClose={() => { if (!dialogBusy) setOverrideOpen(false); }}
+      />
+      <ManagerOverrideDialog
+        open={resetOpen}
+        mode="reset"
+        busy={dialogBusy}
+        error={dialogError}
+        onSubmit={submitReset}
+        onClose={() => { if (!dialogBusy) setResetOpen(false); }}
+      />
     </div>
   );
 }

@@ -24,12 +24,12 @@ import {
   findCreditCustomer,
   loadLedger,
   readAllCustomers,
-  recordCharge,
   recordPayment,
   toCents,
   fromCents,
 } from '../../shared/customerCredit.ts';
 import { requireManagerPin } from '../../shared/managerPin.ts';
+import { commitUdhaarCharge, peekAuthorization } from '../../shared/udhaarAuth.ts';
 import { derivePaymentStatus } from '../../shared/cashCompute.ts';
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
@@ -50,6 +50,12 @@ function customerView(customer: any, balanceCents: number) {
     is_credit_customer: customer.is_credit_customer === true,
     credit_limit: limit,
     balance_cents: balanceCents,
+    // Whether the customer has a PIN (never the PIN or its hash), and whether
+    // their PIN is currently locked after too many wrong tries.
+    udhaar_pin_set: customer.udhaar_pin_set === true,
+    udhaar_pin_locked:
+      !!customer.udhaar_pin_locked_until &&
+      new Date(customer.udhaar_pin_locked_until).getTime() > Date.now(),
     credit: creditLimitState(balanceCents, limit, 0),
   };
 }
@@ -257,10 +263,34 @@ export async function resolveCreditTender({ base44, terminal, order_data, total,
     override = gate.manager;
   }
 
+  // ── CUSTOMER APPROVAL ──
+  // Required on EVERY udhaar charge: the customer (or a manager) must have
+  // approved this exact customer + amount on the display, and that approval
+  // must still be open. Checked here so the order is never even created
+  // against an approval that could not be committed.
+  const authorizationId = String(order_data?.credit_authorization_id || '').trim();
+  const approval = await peekAuthorization({
+    base44,
+    vendor_id: vendorId,
+    authorization_id: authorizationId,
+    customer_id: customer.id,
+    amount: fromCents(creditCents),
+  });
+  if (!approval.ok) {
+    return {
+      ok: false,
+      response: Response.json(
+        { error: approval.error, needs_authorization: true },
+        { status: 403 }
+      ),
+    };
+  }
+
   return {
     ok: true,
     credit: {
       customer,
+      authorization_id: authorizationId,
       credit_cents: creditCents,
       credit_major: fromCents(creditCents),
       paid_major: paidNow,
@@ -281,23 +311,24 @@ export async function resolveCreditTender({ base44, terminal, order_data, total,
  */
 export async function commitCreditCharge({ base44, credit, order, terminal }: any) {
   if (!credit) return { ok: true, charged: false };
-  const actor = {
-    id: terminal.id,
-    name: terminal.terminal_name || 'POS Terminal',
-    role: 'pos',
-  };
-  try {
-    await recordCharge(base44, {
-      vendor_id: terminal.vendor_id,
-      customer: credit.customer,
-      amount: credit.credit_major,
-      order_id: order.id,
-      order_number: order.order_number,
-      note: credit.over_limit ? 'Credit limit overridden by manager' : '',
-      actor,
-    });
-  } catch (e: any) {
-    return { ok: false, charged: false, error: e?.message || 'The udhaar entry could not be recorded.' };
+
+  // THE ENFORCEMENT POINT (shared/udhaarAuth.ts commitUdhaarCharge): the ledger
+  // debit and the balance update are written ONLY against the customer's (or a
+  // manager's) approval for this exact customer and amount, and that approval
+  // is flipped to 'consumed' in the same operation — so it can never debit
+  // twice, and no debit can exist without one.
+  const committed = await commitUdhaarCharge({
+    base44,
+    authorization_id: credit.authorization_id,
+    vendor_id: terminal.vendor_id,
+    customer_id: credit.customer.id,
+    amount: credit.credit_major,
+    order_id: order.id,
+    order_number: order.order_number,
+    cashier_id: terminal.id,
+  });
+  if (!committed.ok) {
+    return { ok: false, charged: false, error: committed.error || 'The udhaar entry could not be recorded.' };
   }
 
   if (credit.override) {

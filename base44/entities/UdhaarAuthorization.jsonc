@@ -1,0 +1,136 @@
+{
+  "name": "UdhaarAuthorization",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "Store the charge is being approved at. Every read and write is scoped by it."
+    },
+    "terminal_id": {
+      "type": "string",
+      "description": "Till that requested the approval \u2014 the same terminal the customer display session is bound to."
+    },
+    "customer_id": {
+      "type": "string",
+      "description": "Credit customer whose udhaar this is. The approval can only ever be committed for this customer."
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Name snapshot for the customer-facing approval screen and the audit trail."
+    },
+    "amount": {
+      "type": "number",
+      "description": "The credit amount (major units) the customer is approving. A commit must match it \u2014 a cart changed after approval needs a fresh approval."
+    },
+    "transaction_id": {
+      "type": "string",
+      "description": "The till cart this approval belongs to (client_order_id), which is what binds it to one customer display session."
+    },
+    "cashier_id": {
+      "type": "string",
+      "description": "Who rang the sale (terminal id). Frozen onto the ledger row at commit for the audit trail."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "awaiting_pin",
+        "approved",
+        "override",
+        "failed",
+        "expired",
+        "consumed"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "blue",
+        "red",
+        "gray",
+        "gray"
+      ],
+      "default": "awaiting_pin",
+      "description": "awaiting_pin = the display is asking the customer; approved = the customer entered their PIN correctly; override = a manager approved it with their PIN and a reason; failed = too many wrong PINs (or the customer is locked); expired = nobody approved within the window; consumed = the debit was written, this approval can never be used again."
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "customer_pin",
+        "manager_override"
+      ],
+      "enumColors": [
+        "green",
+        "blue"
+      ],
+      "description": "How the charge was authorised. Empty while awaiting_pin."
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "Wrong PINs entered on THIS authorization. Three ends it (status failed)."
+    },
+    "needs_enrollment": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the customer had no udhaar PIN when the charge was requested \u2014 the display asks them to set one, which also approves this charge."
+    },
+    "manager_id": {
+      "type": "string",
+      "description": "Staff id of the manager who overrode (empty for a customer-PIN approval)."
+    },
+    "manager_name": {
+      "type": "string",
+      "description": "Manager name snapshot for the audit trail."
+    },
+    "override_reason": {
+      "type": "string",
+      "description": "Required for a manager override \u2014 why the charge was approved without the customer's PIN."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "While awaiting_pin: three minutes to enter the PIN. Once approved or overridden the window is extended to ten minutes for the cashier to finish the sale."
+    },
+    "authorized_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the charge was approved (customer PIN or manager override)."
+    },
+    "locked_until": {
+      "type": "string",
+      "description": "Mirror of the customer's PIN lockout at the moment this request was closed \u2014 shown to the customer and the cashier so they know when a PIN will be accepted again."
+    },
+    "consumed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the debit was written. An approval is single-use."
+    }
+  },
+  "required": [
+    "vendor_id",
+    "customer_id",
+    "amount",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

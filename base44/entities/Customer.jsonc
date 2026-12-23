@@ -59,6 +59,38 @@
       "default": 0,
       "description": "What this customer owes, in MINOR UNITS. DERIVED \u2014 a cache of the running sum of their CustomerCreditLedger rows (charges \u2212 payments + adjustments), written ONLY by the credit writer in the same operation as the ledger row. Never set from a client; statements recompute from the ledger."
     },
+    "udhaar_pin_hash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "PBKDF2-SHA256 hash of the customer's udhaar PIN (210,000 iterations, per-customer salt). NEVER the PIN itself, and never returned to any UI. Written only by setUdhaarPin."
+    },
+    "udhaar_pin_salt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Per-customer random salt (hex) used with udhaar_pin_hash. Not a secret on its own; it exists so the same PIN never hashes the same way twice."
+    },
+    "udhaar_pin_set": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once the customer has set a PIN on their own display. False = the next udhaar charge asks them to set one before approving."
+    },
+    "udhaar_pin_fail_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Consecutive wrong PINs across authorizations. Five locks the customer out for 15 minutes. Reset by a correct PIN or a manager PIN reset."
+    },
+    "udhaar_pin_locked_until": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "While this is in the future the customer cannot approve an udhaar charge and no PIN is even checked. Set after five consecutive wrong PINs; cleared by a correct PIN, expiry, or a manager PIN reset."
+    },
     "notes": {
       "type": "string",
       "description": "Vendor notes about this customer"

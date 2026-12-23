@@ -114,6 +114,43 @@
       "default": 0,
       "description": "Points this transaction will earn when paid, computed from the member's earn rate and the running subtotal. Never credited from here."
     },
+    "udhaar_auth": {
+      "type": "object",
+      "description": "The udhaar approval currently on this display: written by the till when it requests authorisation and updated by the server as the customer enters their PIN. The customer's phone renders the PIN pad from this and nothing else \u2014 the cashier terminal never shows it.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "UdhaarAuthorization id \u2014 the only handle the display uses to approve."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Credit amount the customer is approving (major units)."
+        },
+        "status": {
+          "type": "string",
+          "description": "awaiting_pin | approved | override | failed | expired | consumed"
+        },
+        "needs_enrollment": {
+          "type": "boolean",
+          "description": "True = this customer has no PIN yet, so the display asks them to set one (which approves the charge)."
+        },
+        "customer_name": {
+          "type": "string"
+        },
+        "attempts_left": {
+          "type": "number",
+          "description": "Wrong PINs still allowed on this authorization."
+        },
+        "locked_until": {
+          "type": "string",
+          "description": "While in the future the customer's PIN is locked and no entry is accepted."
+        },
+        "expires_at": {
+          "type": "string",
+          "description": "After this instant the approval window is closed."
+        }
+      }
+    },
     "expires_at": {
       "type": "string",
       "format": "date-time",

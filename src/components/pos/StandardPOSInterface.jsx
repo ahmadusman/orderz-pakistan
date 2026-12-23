@@ -841,6 +841,9 @@ export default function StandardPOSInterface({
                 credit_customer_name: splitData.credit_customer_name,
                 credit_amount: splitData.credit_amount,
                 credit_override_pin: splitData.credit_override_pin,
+                // The approval the customer (or a manager) gave on the display.
+                // create_pos_order refuses the credit without a valid one.
+                credit_authorization_id: splitData.credit_authorization_id,
               }
             : {}),
           discount_amount: discountAmount || 0,
@@ -1996,6 +1999,7 @@ export default function StandardPOSInterface({
           onClose={() => setShowPaymentDialog(false)}
           vendorId={terminalData.vendor_id}
           terminalToken={terminalToken}
+          transactionId={clientOrderIdRef.current}
           isStandalone={isStandalone}
           offlineMode={offline.isOffline}
         />

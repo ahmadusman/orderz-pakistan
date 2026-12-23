@@ -227,6 +227,10 @@ export async function appendLedgerRow(
     note = '',
     actor = {},
     allocations = [],
+    // Charges only: the UdhaarAuthorization that approved this debit (who
+    // approved it, how, and why when a manager overrode). Written in the same
+    // row so the ledger itself is the audit trail.
+    audit = null,
   }: any
 ) {
   if (!vendor_id) throw new Error('A vendor is required for a credit entry.');
@@ -253,6 +257,12 @@ export async function appendLedgerRow(
     actor_role: actor.role || 'vendor',
     resulting_balance: resulting,
     allocations: allocations || [],
+    authorization_id: audit?.authorization_id || '',
+    verification_method: audit?.verification_method || '',
+    authorized_at: audit?.authorized_at || '',
+    cashier_id: audit?.cashier_id || '',
+    manager_id: audit?.manager_id || '',
+    override_reason: audit?.override_reason || '',
   });
 
   // Cache only — the ledger row above is the truth.

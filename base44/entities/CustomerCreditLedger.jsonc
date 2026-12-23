@@ -103,6 +103,39 @@
         }
       }
     },
+    "authorization_id": {
+      "type": "string",
+      "description": "Charges only: the UdhaarAuthorization that approved this debit. Empty means the row predates PIN approval. The authorization is single-use and is marked consumed in the same operation as this row."
+    },
+    "verification_method": {
+      "type": "string",
+      "enum": [
+        "customer_pin",
+        "manager_override"
+      ],
+      "enumColors": [
+        "green",
+        "blue"
+      ],
+      "description": "Charges only: how the customer authorised this udhaar \u2014 their own PIN on the display, or a manager's PIN with a recorded reason."
+    },
+    "authorized_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Charges only: when the authorization was approved (copied from the UdhaarAuthorization at commit)."
+    },
+    "cashier_id": {
+      "type": "string",
+      "description": "Charges only: the till that rang the sale."
+    },
+    "manager_id": {
+      "type": "string",
+      "description": "Charges only: the staff member who overrode the customer PIN (empty for a customer approval)."
+    },
+    "override_reason": {
+      "type": "string",
+      "description": "Charges only: the manager's stated reason when the charge was approved by override."
+    },
     "description": {
       "type": "string",
       "maxLength": 1000,

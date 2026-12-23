@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Banknote, CreditCard, Split, CheckCircle, Minus, Plus, Gift, Loader2, AlertCircle, Wallet } from 'lucide-react';
 import CreditTenderPanel from './CreditTenderPanel';
 
-export default function PaymentDialog({ total, currency, loading, onPay, onClose, vendorId, terminalToken, isStandalone, offlineMode, capturePhone }) {
+export default function PaymentDialog({ total, currency, loading, onPay, onClose, vendorId, terminalToken, transactionId, isStandalone, offlineMode, capturePhone }) {
   const [mode, setMode] = useState(null); // 'cash' | 'card' | 'split' | 'gift_card' | 'credit'
   // The udhaar tender chosen in the credit panel (customer + how much is on
   // credit). The SERVER re-checks the balance, the limit and the PIN.
@@ -157,6 +157,9 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
         credit_amount: credit.credit,
         cash_received: credit.cash,
         credit_override_pin: credit.pin || null,
+        // The server-held approval this charge is committed against. Without a
+        // valid one the sale is refused — the UI never decides that.
+        credit_authorization_id: credit.authorization_id || null,
       });
     }
   };
@@ -283,6 +286,7 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
                 terminalToken={terminalToken}
                 currency={currency}
                 total={total}
+                transactionId={transactionId}
                 onChange={setCredit}
               />
               <button
