@@ -13,6 +13,10 @@
       "type": "string",
       "description": "ID of the Customer record (this store's credit book) the order belongs to. Stamped from the attached credit customer on every udhaar sale, so the order is never saved as 'Walk-in Customer' and the person's history, totals and merged book all key off one id. Never a user account id \u2014 that is customer_user_id."
     },
+    "wa_sender": {
+      "type": "string",
+      "description": "The customer's WhatsApp chat identity \u2014 exactly the `sender` string the restaurant's bridge sent \u2014 for an order placed through the WhatsApp chat ordering flow. This is the chat an automatic order-status update is delivered to. Orders from any other channel leave it empty and are resolved through WhatsAppContact by normalized phone."
+    },
     "order_number": {
       "type": "string"
     },
@@ -574,7 +578,7 @@
     "whatsapp_updates": {
       "type": "array",
       "default": [],
-      "description": "Append-only records of WhatsApp status updates the vendor OPENED (wa.me click-to-chat from the Orders prompt). 'Opened' is the honest label \u2014 the platform cannot see whether the message was actually sent in WhatsApp. Appended atomically by the recordWhatsAppUpdate function; one record per status retires the prompt for that status so the same update isn't offered twice, and each shows in the order's activity history.",
+      "description": "Append-only records of WhatsApp status updates the customer has been sent for this order. Written when the vendor OPENS a wa.me click-to-chat from the Orders prompt (recordWhatsAppUpdate) and when the server QUEUES an automatic update (shared/whatsappOutbox). One record per status retires the manual prompt for that status so the same update is never offered or sent twice, and each shows in the order's activity history.",
       "items": {
         "type": "object",
         "properties": {

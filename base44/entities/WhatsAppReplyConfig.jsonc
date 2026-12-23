@@ -45,6 +45,27 @@
       "type": "string",
       "default": "Hi! I can help with:\n\u2022 To order, reply ORDER\n\u2022 Order status \u2014 send your order number\n\u2022 menu\n\u2022 deals\nJust type one.",
       "description": "Fallback reply when nothing in the message matched."
+    },
+    "status_notify": {
+      "type": "array",
+      "default": [
+        "confirmed",
+        "preparing",
+        "ready",
+        "out_for_delivery",
+        "delivered"
+      ],
+      "description": "Order statuses that send an automatic WhatsApp message to the customer. Empty = the defaults. 'accepted' is read as the app's 'confirmed'.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status_templates": {
+      "type": "object",
+      "description": "Per-status message text for the automatic updates, keyed by status. Placeholders {order_number} and {customer_name} are filled server-side; a blank entry uses the built-in default. Free-form because the keys are the vendor's chosen statuses \u2014 declaring a fixed list made the DB drop every other key.",
+      "additionalProperties": {
+        "type": "string"
+      }
     }
   },
   "required": [

@@ -8,6 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/lib/dialogs';
 import { Bot, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import WhatsAppStatusNotifySection from '@/components/settings/WhatsAppStatusNotifySection';
+import { NOTIFY_STATUSES } from '@/lib/whatsappStatusTemplates';
 
 const ENDPOINT = 'https://orderzpk.base44.app/functions/whatsappAutoReply';
 
@@ -20,6 +22,8 @@ const DEFAULTS = {
   location_text: '',
   handoff_message: 'Thanks! A team member will reply to you shortly.',
   greeting: "Hi! I can help with:\n• To order, reply ORDER\n• Order status — send your order number\n• menu\n• deals\nJust type one.",
+  status_notify: NOTIFY_STATUSES,
+  status_templates: {},
 };
 
 const FIELDS = [
@@ -140,6 +144,7 @@ export default function WhatsAppAutoReplySettings({ vendor }) {
               </Button>
             </div>
             <p>POST body: {'{ "vendor", "sender", "message" }'}</p>
+            <p>Queued order updates: {'{ "vendor", "action": "outbox_fetch" }'} then ack each id with {'{ "vendor", "action": "outbox_ack", "id", "status": "sent" }'}</p>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
@@ -169,6 +174,12 @@ export default function WhatsAppAutoReplySettings({ vendor }) {
             <Label className="text-sm">Human handoff message</Label>
             <Textarea rows={2} value={form.handoff_message} onChange={(e) => set('handoff_message', e.target.value)} className="text-sm" />
           </div>
+
+          <WhatsAppStatusNotifySection
+            notify={form.status_notify}
+            templates={form.status_templates}
+            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+          />
 
           <Button size="sm" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
             {saveMutation.isPending ? 'Saving…' : 'Save auto-reply settings'}

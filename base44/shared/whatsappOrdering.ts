@@ -13,6 +13,7 @@
 
 import { discountedBase } from './orderPricing.ts';
 import { readAll } from './entityPaging.ts';
+import { rememberWhatsAppContact } from './whatsappOutbox.ts';
 
 export const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_QTY = 50;
@@ -215,7 +216,7 @@ function summaryReply(session: any, profile: any, fmt: (n: number) => string): s
 // Place the order through createOrder (the online checkout's own function), then
 // mark it as awaiting the restaurant's confirmation.
 async function placeOrder(ctx: any) {
-  const { base44, service, vendor, session } = ctx;
+  const { base44, service, vendor, sender, session } = ctx;
   const invoke = base44.asServiceRole?.functions?.invoke
     ? base44.asServiceRole.functions.invoke.bind(base44.asServiceRole.functions)
     : base44.functions.invoke.bind(base44.functions);
@@ -251,10 +252,20 @@ async function placeOrder(ctx: any) {
   }
   if (!created) return { error: 'please try again' };
 
-  // Staff accept/reject it like any other incoming order.
+  // Staff accept/reject it like any other incoming order. The chat identity is
+  // stamped in the same write, so every later status change can be delivered
+  // straight back into this conversation (shared/whatsappOutbox), and it is
+  // remembered against the phone so an order placed another way still reaches
+  // the same chat.
   try {
-    await service.entities.Order.update(created.id, { awaiting_confirmation: true });
+    await service.entities.Order.update(created.id, {
+      awaiting_confirmation: true,
+      wa_sender: sender,
+    });
   } catch { /* the order exists — the flag is a nicety, not a condition */ }
+  try {
+    await rememberWhatsAppContact(base44, vendor, session.customer_phone, sender);
+  } catch { /* the map is an optimisation — the order's own wa_sender still works */ }
 
   await clearSession(service, session);
   return { order: created };

@@ -1,6 +1,7 @@
 import { releaseTableWhenOrderDone, isOrderDoneStatus } from './tableOccupancy.ts';
 import { clawbackOrderPoints } from './loyaltyClawback.ts';
 import { isDeliveryFulfilment } from './fulfilment.ts';
+import { enqueueStatusUpdate } from './whatsappOutbox.ts';
 
 // THE ONE writer of Order.status.
 //
@@ -100,6 +101,14 @@ export async function setOrderStatus({
   }
 
   const to = String(toStatus);
+
+  // Automatic customer update: queued for the vendor's WhatsApp bridge. In its
+  // own try/catch — a notification can never block or fail the status change.
+  try {
+    await enqueueStatusUpdate({ base44, order: { ...order, status: to }, status: to });
+  } catch (e) {
+    console.error('orderStatusWriter: WhatsApp update enqueue failed:', (e as Error).message);
+  }
 
   if (sideEffects) {
     // A completed dine-in order frees its table (done → available), unless

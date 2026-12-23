@@ -6,6 +6,7 @@ import {
   loadVendorProfile,
   runOrdering,
 } from '../../shared/whatsappOrdering.ts';
+import { ackOutbox, fetchOutbox } from '../../shared/whatsappOutbox.ts';
 
 // Public WhatsApp auto-reply endpoint: POST /functions/whatsappAutoReply
 //
@@ -18,6 +19,11 @@ import {
 // Input:  { vendor, sender, message }   Header: x-api-key
 // Output: { reply: "<text>" }  — 401 when the vendor row is missing or the key
 // is wrong, so an unauthenticated caller learns nothing.
+//
+// The same bridge also DRAINS the store's automatic order-status updates from
+// here, selected by an `action` field (no action = the inbound reply above):
+//   { vendor, action: "outbox_fetch" }        -> { messages: [{ id, to, text }] }
+//   { vendor, action: "outbox_ack", id, status, failed_reason? }
 
 const RATE_WINDOW_MS = 3000;
 
@@ -132,10 +138,13 @@ export default async function (req: Request) {
     }
 
     const vendor = String(body.vendor || '').trim();
+    const action = String(body.action || '').trim();
     const sender = String(body.sender || '').trim();
     const message = String(body.message || '').trim();
     if (!vendor) return Response.json({ error: 'vendor is required' }, { status: 400 });
-    if (!message) return Response.json({ error: 'message is required' }, { status: 400 });
+    if (!action && !message) {
+      return Response.json({ error: 'message is required' }, { status: 400 });
+    }
 
     const base44 = createClientFromRequest(req);
     const service = base44.asServiceRole;
@@ -146,6 +155,32 @@ export default async function (req: Request) {
     const providedKey = req.headers.get('x-api-key') || '';
     if (!config || !config.api_key || !safeEqual(providedKey, config.api_key)) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // ── OUTBOX (automatic order-status updates) ───────────────────────────
+    // outbox_fetch hands the bridge up to 20 queued messages and moves those
+    // rows to 'sending'; outbox_ack closes one 'sent' or 'failed'. The bridge
+    // is the only party that can actually deliver, so nothing is sent here.
+    if (action) {
+      if (config.enabled === false) return Response.json({ messages: [] });
+      if (action === 'outbox_fetch') {
+        return Response.json({ messages: await fetchOutbox(service, vendor) });
+      }
+      if (action === 'outbox_ack') {
+        const ackStatus = String(body.status || '').trim();
+        if (!body.id) return Response.json({ error: 'id is required' }, { status: 400 });
+        if (!['sent', 'failed'].includes(ackStatus)) {
+          return Response.json({ error: 'status must be sent or failed' }, { status: 400 });
+        }
+        const acked = await ackOutbox(service, vendor, {
+          id: body.id,
+          status: ackStatus,
+          failed_reason: body.failed_reason || body.reason,
+        });
+        if (!acked) return Response.json({ error: 'Not found' }, { status: 404 });
+        return Response.json({ ok: true, ...acked });
+      }
+      return Response.json({ error: 'Unknown action' }, { status: 400 });
     }
 
     if (config.enabled === false) return Response.json({ reply: '' });

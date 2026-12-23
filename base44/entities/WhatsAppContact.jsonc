@@ -1,0 +1,78 @@
+{
+  "name": "WhatsAppContact",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor whose WhatsApp chat this is. One row per store + phone."
+    },
+    "phone_normalized": {
+      "type": "string",
+      "description": "The customer's phone in the comparable form every lookup uses (digits only, Pakistani country code folded \u2014 see shared/customerIdentity). The key an order without wa_sender is resolved by."
+    },
+    "wa_sender": {
+      "type": "string",
+      "description": "The WhatsApp chat identity (the `sender` the bridge sent) that belongs to this phone. Written whenever a chat order supplies both, so an order placed another way can still be answered in the same conversation."
+    },
+    "updated_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this mapping was last confirmed by a real message."
+    }
+  },
+  "required": [
+    "vendor_id",
+    "phone_normalized",
+    "wa_sender"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.vendor_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
