@@ -16,7 +16,17 @@ import BankTransferDetails from '@/components/checkout/BankTransferDetails';
 import ManualTransferDetails from '@/components/checkout/ManualTransferDetails';
 import TipSelector from '@/components/checkout/TipSelector';
 import SavedAddressPicker from '@/components/checkout/SavedAddressPicker';
-import LocationPicker from '@/components/settings/LocationPicker';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+// Leaflet's default marker icons break under bundlers — point them at a CDN once.
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
 import { resolveTip, tipSettingsOf, toCents } from '@/lib/tipMath';
 import { vendorTaxFor } from '@/lib/taxAuthority';
 
@@ -42,12 +52,39 @@ async function reverseGeocode(lat, lng) {
   }
 }
 
+// Karachi — last-resort map center only when neither a pin, the store, nor GPS
+// is known. Normally the map opens on the store's own location.
+const PICKER_FALLBACK_CENTER = { lat: 24.8607, lng: 67.0011 };
+
+// Tap anywhere on the map to drop / move the pin.
+function PinClickHandler({ onSet }) {
+  useMapEvents({ click: (e) => onSet({ lat: e.latlng.lat, lng: e.latlng.lng }) });
+  return null;
+}
+
+// The map mounts inside a dialog that fades/scales in, so Leaflet first measures
+// the canvas at the wrong size and renders blank. Re-measure a few times after
+// it appears, and recenter when the pin moves.
+function PickerMapController({ center }) {
+  const map = useMap();
+  useEffect(() => {
+    const fix = () => map.invalidateSize();
+    const timers = [60, 250, 500, 900].map((ms) => setTimeout(fix, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [map]);
+  useEffect(() => {
+    if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
+      map.setView([center.lat, center.lng], map.getZoom() || 15, { animate: true });
+    }
+  }, [center?.lat, center?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 // Customer-facing "pin your delivery spot on a map" dialog. Tap the map to drop
-// the pin (reuses the same Leaflet picker the store uses for its own location),
-// or jump to the device GPS. On confirm it hands back { lat, lng, address } —
-// the coordinates become the order's delivery_location (what the rider map and
-// the WhatsApp map link use) and the address fills the checkout text box.
-function MapLocationPicker({ open, onOpenChange, initial, onConfirm }) {
+// the pin, or jump to the device GPS. On confirm it hands back { lat, lng,
+// address } — the coordinates become the order's delivery_location (what the
+// rider map and the WhatsApp map link use) and the address fills the text box.
+function MapLocationPicker({ open, onOpenChange, initial, defaultCenter, onConfirm }) {
   const [pos, setPos] = useState(initial || null);
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -75,6 +112,9 @@ function MapLocationPicker({ open, onOpenChange, initial, onConfirm }) {
     onOpenChange(false);
   };
 
+  const startCenter = pos
+    || (defaultCenter && Number.isFinite(defaultCenter.lat) ? defaultCenter : PICKER_FALLBACK_CENTER);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
@@ -91,7 +131,24 @@ function MapLocationPicker({ open, onOpenChange, initial, onConfirm }) {
             {locating ? 'Finding you…' : 'Use my current location'}
           </Button>
 
-          <LocationPicker position={pos} setPosition={setPos} />
+          {open && (
+            <div className="overflow-hidden rounded-lg border" style={{ height: 300 }}>
+              <MapContainer
+                center={[startCenter.lat, startCenter.lng]}
+                zoom={15}
+                scrollWheelZoom
+                style={{ height: '100%', width: '100%' }}
+              >
+                <TileLayer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  attribution="&copy; OpenStreetMap contributors"
+                />
+                {pos && Number.isFinite(pos.lat) && <Marker position={[pos.lat, pos.lng]} />}
+                <PinClickHandler onSet={setPos} />
+                <PickerMapController center={pos} />
+              </MapContainer>
+            </div>
+          )}
 
           <p className="text-xs text-gray-500">
             {pos
@@ -296,6 +353,7 @@ export default function WebMenuCheckoutDialog({
                 open={mapOpen}
                 onOpenChange={setMapOpen}
                 initial={orderForm.delivery_location}
+                defaultCenter={profile?.vendor_location}
                 onConfirm={({ lat, lng, address }) => setOrderForm(p => ({
                   ...p,
                   delivery_location: { lat, lng },
