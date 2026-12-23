@@ -157,4 +157,33 @@ describe('shared filters', () => {
     expect(listView).not.toMatch(/OpsHeader/);
     expect(boardView).not.toMatch(/OpsHeader/);
   });
+
+  // An udhaar order is a REAL, workable order from the moment it is rung — it
+  // is never held back because it is unpaid. Payment state only ever narrows
+  // the list when staff switch the "Unpaid / Udhaar" filter ON.
+  it('an unpaid udhaar order is listed like any other order', () => {
+    const udhaar = {
+      id: 'u1', status: 'confirmed', order_type: 'counter',
+      payment_method: 'credit', payment_status: 'pending',
+      created_date: new Date().toISOString(),
+    };
+    // Every status tab that matches its STATUS keeps it.
+    expect(statusTabMatches(udhaar, 'today')).toBe(true);
+    expect(statusTabMatches(udhaar, 'new')).toBe(true);
+    expect(statusTabMatches(udhaar, 'all')).toBe(true);
+    // And it survives scoping untouched — default filters, no date range.
+    expect(scopeOrders([udhaar], {}).map((o) => o.id)).toEqual(['u1']);
+    // The payment filter is the only thing that narrows to it, and it is opt-in.
+    expect(scopeOrders([udhaar], { unpaidUdhaar: true }).map((o) => o.id)).toEqual(['u1']);
+    expect(scopeOrders([{ ...udhaar, id: 'cash', payment_method: 'cash' }], { unpaidUdhaar: true })).toEqual([]);
+  });
+
+  it('the Unpaid / Udhaar filter is wired to the page and off by default', () => {
+    const page = read('src/pages/OrderManagement.jsx');
+    expect(page).toContain('const [unpaidOnly, setUnpaidOnly] = useState(false);');
+    expect(page).toContain('unpaidUdhaar: unpaidOnly');
+    expect(page).toContain('onToggleUnpaid');
+    const header = read('src/components/ops/OpsHeader.jsx');
+    expect(header).toContain('Unpaid / Udhaar');
+  });
 });

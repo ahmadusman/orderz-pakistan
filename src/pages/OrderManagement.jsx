@@ -79,6 +79,9 @@ export default function OrderManagement() {
   const [orderTypeFilter, setOrderTypeFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  // "Unpaid / Udhaar" — lists the money still owed on credit. OFF by default:
+  // the screen opens showing every order, whatever its payment state.
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [sortBy, setSortBy] = useState('date');
   const [sortDesc, setSortDesc] = useState(true);
 
@@ -140,7 +143,7 @@ export default function OrderManagement() {
   // batches of 25. Search / date / channel filters need the full history so
   // they can still match older orders, so they bypass the cap.
   const [ordersLimit, setOrdersLimit] = useState(25);
-  const filterActive = channel !== 'all' || !!searchQuery || !!dateFrom || !!dateTo;
+  const filterActive = channel !== 'all' || !!searchQuery || !!dateFrom || !!dateTo || unpaidOnly;
   const effectiveLimit = filterActive ? 500 : ordersLimit;
 
   const { data: ordersData, isLoading, isFetching } = useQuery({
@@ -241,8 +244,8 @@ export default function OrderManagement() {
 
   // ── The one filtered set both views consume ─────────────────────────────
   const scopedOrders = useMemo(
-    () => scopeOrders(allOrders, { channel, search: searchQuery, dateFrom, dateTo }),
-    [allOrders, channel, searchQuery, dateFrom, dateTo]
+    () => scopeOrders(allOrders, { channel, search: searchQuery, dateFrom, dateTo, unpaidUdhaar: unpaidOnly }),
+    [allOrders, channel, searchQuery, dateFrom, dateTo, unpaidOnly]
   );
   const statusCounts = useMemo(() => opsStatusCounts(scopedOrders), [scopedOrders]);
   const filteredOrders = useMemo(() => {
@@ -769,6 +772,8 @@ export default function OrderManagement() {
           statusTab={statusTab}
           onStatusTabChange={setStatusTab}
           statusCounts={statusCounts}
+          unpaidOnly={unpaidOnly}
+          onToggleUnpaid={() => setUnpaidOnly((v) => !v)}
           channel={channel}
           onChannelChange={setChannel}
           search={searchQuery}

@@ -19,6 +19,7 @@ export default function OpsHeader({
   dateFrom, onDateFromChange,
   dateTo, onDateToDateChange,
   sortBy, onSortByChange, sortDesc, onToggleSortDesc,
+  unpaidOnly, onToggleUnpaid,
   onOpenRiders,
 }) {
   return (
@@ -52,6 +53,19 @@ export default function OpsHeader({
             );
           })}
         </div>
+        {/* Payment filter, NOT a status tab: it narrows the same list to the
+            money still owed on udhaar. Off by default. */}
+        <button
+          type="button"
+          onClick={onToggleUnpaid}
+          aria-pressed={!!unpaidOnly}
+          title="Show only orders with money still owed on udhaar"
+          className={`shrink-0 whitespace-nowrap rounded-vd-pill px-3 py-1.5 text-[13px] font-semibold transition ${
+            unpaidOnly ? 'bg-vd-warnChip text-vd-warnChipText' : 'bg-vd-muted text-vd-meta hover:text-vd-body'
+          }`}
+        >
+          Unpaid / Udhaar
+        </button>
         <Button size="sm" variant="outline" onClick={onOpenRiders} className="flex shrink-0 items-center gap-1.5 rounded-vd-control">
           <Bike className="h-4 w-4" /> Riders
         </Button>

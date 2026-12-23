@@ -25,14 +25,41 @@ export const CASH_FAMILY_METHODS = [
 // Udhaar (store credit) is legitimately unpaid too — the vendor carries the
 // debt — so it must never read as a card-pending order or be held off the
 // kitchen. It is NOT part of the cash family above: its badge is its own
-// ("On udhaar"), so the two lists stay separate.
+// ("Unpaid — Udhaar"), so the two lists stay separate.
 export const LEGITIMATELY_UNPAID_METHODS = [...CASH_FAMILY_METHODS, 'credit'];
+
+// Was any of this sale put on udhaar? The till writes 'credit' when the whole
+// sale goes on udhaar, and 'split' when part was taken in cash/card and the
+// rest went on udhaar. A cash+card split is collected IN FULL at the till, so
+// it always lands 'paid' — an unpaid 'split' is therefore a udhaar split.
+// This is what lets the row badge and the "Unpaid / Udhaar" filter recognise a
+// part-cash udhaar sale without stamping an extra field on every order.
+export function hasUdhaar(order) {
+  const pm = String(order?.payment_method || '').toLowerCase();
+  if (pm === 'credit') return true;
+  if (pm !== 'split') return false;
+  return String(order?.payment_status || 'pending') !== 'paid';
+}
+
+// Outstanding udhaar: credit extended on this order that has not been
+// collected yet. Once settled it is simply a paid order — nothing about the
+// order's presence in any list changes.
+export function isOutstandingUdhaar(order) {
+  const ps = String(order?.payment_status || 'pending');
+  return hasUdhaar(order) && ps !== 'paid' && ps !== 'refunded';
+}
 
 export function paymentBadge(order) {
   const ps = String(order?.payment_status || 'pending');
   const pm = String(order?.payment_method || 'cash').toLowerCase();
   if (ps === 'paid') {
     return { label: 'Paid', cls: 'bg-vd-accentSoft text-vd-accentText', isFailed: false };
+  }
+  // Udhaar comes BEFORE 'partial': an unpaid credit sale is not a half-finished
+  // card charge, it is money the vendor is owed. Staff must read that, and the
+  // row still shows the exact amount due beside the badge.
+  if (hasUdhaar(order)) {
+    return { label: 'Unpaid — Udhaar', cls: 'bg-vd-warnChip text-vd-warnChipText', isFailed: false };
   }
   if (ps === 'partial') {
     return { label: 'Partially paid', cls: 'bg-vd-warnChip text-vd-warnChipText', isFailed: false };
@@ -45,9 +72,6 @@ export function paymentBadge(order) {
   }
   if (ps === AWAITING_VERIFICATION_STATUS) {
     return { label: 'Awaiting payment verification', cls: 'bg-vd-infoChip text-vd-infoChipText', isFailed: false };
-  }
-  if (pm === 'credit') {
-    return { label: 'On udhaar', cls: 'bg-vd-warnChip text-vd-warnChipText', isFailed: false };
   }
   if (CASH_FAMILY_METHODS.includes(pm)) {
     return { label: 'Awaiting cash', cls: 'bg-vd-warnChip text-vd-warnChipText', isFailed: false };

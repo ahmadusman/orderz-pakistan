@@ -10,6 +10,7 @@
 // orders are unpaid but REAL and always visible.
 
 import { orderFulfilment } from './fulfilment';
+import { isOutstandingUdhaar } from './paymentBadge';
 
 export const OPS_STATUS_TABS = [
   { value: 'today', label: 'Today' },
@@ -95,11 +96,24 @@ export function statusTabMatches(order, tab) {
   return t.statuses.includes(order?.status);
 }
 
-// Non-status scoping (channel + search + date range). Status tab counts are
-// computed against this set so the counts reflect the other active filters.
-export function scopeOrders(orders, { channel = 'all', search = '', dateFrom = '', dateTo = '' } = {}) {
+// Non-status scoping (channel + search + date range + the "Unpaid / Udhaar"
+// toggle). Status tab counts are computed against this set so the counts
+// reflect the other active filters.
+//
+// unpaidUdhaar narrows the set to orders carrying money still owed on udhaar.
+// It is OFF by default — the screen always opens showing every order, whatever
+// its payment state. Payment state NEVER removes an order from a list; this is
+// a filter staff switch on, not a gate.
+export function scopeOrders(
+  orders,
+  { channel = 'all', search = '', dateFrom = '', dateTo = '', unpaidUdhaar = false } = {}
+) {
   return (orders || []).filter(
-    (o) => channelMatches(o, channel) && searchMatches(o, search) && dateInRange(o, dateFrom, dateTo)
+    (o) =>
+      channelMatches(o, channel) &&
+      searchMatches(o, search) &&
+      dateInRange(o, dateFrom, dateTo) &&
+      (!unpaidUdhaar || isOutstandingUdhaar(o))
   );
 }
 
