@@ -2,6 +2,9 @@ import { toast, confirmDialog } from '@/lib/dialogs';
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { orderNetContribution } from '@/lib/revenue';
+// The same phone rule the server matches on: the same number typed differently
+// is the same person, never a second customer record.
+import { normalizePhone } from '@/lib/customerIdentity';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -199,8 +202,10 @@ export default function CRM() {
 
       // Aggregate order data by customer phone
       orders.forEach(order => {
-        const phone = order.customer_phone;
-        if (!phone || phone === 'N/A') return;
+        // Grouped on the comparable form, so "+92 300 1234567" and
+        // "03001234567" can never open two customers in the book.
+        const phone = normalizePhone(order.customer_phone);
+        if (!phone || order.customer_phone === 'N/A') return;
 
         if (!customerMap.has(phone)) {
           customerMap.set(phone, {
@@ -223,7 +228,7 @@ export default function CRM() {
       // Only sync customers that don't exist or need updating
       const syncPromises = [];
       for (const [phone, data] of customerMap) {
-        const existingCustomer = customers.find(c => c.customer_phone === phone);
+        const existingCustomer = customers.find(c => normalizePhone(c.customer_phone) === phone);
         
         const customerData = {
           vendor_id: user.id,
@@ -312,7 +317,13 @@ export default function CRM() {
 
   const customerOrders = useMemo(() => {
     if (!selectedCustomer) return [];
-    return orders.filter(o => o.customer_phone === selectedCustomer.customer_phone)
+    // The order's customer_id is the real link; the normalized phone still
+    // catches orders recorded before it existed.
+    const phone = normalizePhone(selectedCustomer.customer_phone);
+    return orders.filter(o =>
+      (selectedCustomer.id && o.customer_id === selectedCustomer.id) ||
+      (phone && normalizePhone(o.customer_phone) === phone)
+    )
       .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
   }, [selectedCustomer, orders]);
 
