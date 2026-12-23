@@ -132,6 +132,20 @@ export async function rememberWhatsAppContact(
   });
 }
 
+// The app's own order hand-off, as the customer forwards it to the store:
+//   "*New Order!* … 📋 Order #O005 …"          (web menu / customer app)
+//   "*New Order Received!* … 📋 *Order #O005*"
+// It is not a question — it names the order the app already created, and the
+// chat it arrived from is that customer's. Returns that order number, or '' for
+// an ordinary message.
+export function orderNumberFromNotification(message: any): string {
+  const text = String(message || '');
+  if (!/new order|order\s*#/i.test(text)) return '';
+  const match =
+    text.match(/order\s*#\s*([A-Za-z0-9-]{2,})/i) || text.match(/#\s*([A-Za-z0-9-]{2,})/);
+  return match ? match[1].trim() : '';
+}
+
 // Link the chat an order came in on to the Order itself.
 //
 // The app places the order and then hands the customer a prefilled message to
