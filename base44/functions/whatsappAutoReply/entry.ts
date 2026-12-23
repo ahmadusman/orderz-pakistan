@@ -6,7 +6,7 @@ import {
   loadVendorProfile,
   runOrdering,
 } from '../../shared/whatsappOrdering.ts';
-import { ackOutbox, fetchOutbox } from '../../shared/whatsappOutbox.ts';
+import { ackOutbox, fetchOutbox, linkOrderChat } from '../../shared/whatsappOutbox.ts';
 
 // Public WhatsApp auto-reply endpoint: POST /functions/whatsappAutoReply
 //
@@ -124,6 +124,19 @@ function orderCandidates(message) {
     .map((token) => token.replace(/[#\s]/g, ''))
     .filter((token) => token.length >= 3);
   return [...new Set(cleaned)].slice(0, 5);
+}
+
+// The app's own order hand-off, as the customer forwards it to the store:
+//   "*New Order!* … 📋 Order #O005 …"        (web menu / customer app)
+//   "*New Order Received!* … 📋 *Order #O005*"
+// It is not a question — it names the order the app already created, and the
+// chat it arrived from is that customer's. Returns that order number, or '' for
+// an ordinary message.
+function orderNumberFromNotification(message: string): string {
+  const text = String(message || '');
+  if (!/new order|order\s*#/i.test(text)) return '';
+  const match = text.match(/order\s*#\s*([A-Za-z0-9-]{2,})/i) || text.match(/#\s*([A-Za-z0-9-]{2,})/);
+  return match ? match[1].trim() : '';
 }
 
 export default async function (req: Request) {
@@ -250,6 +263,19 @@ export default async function (req: Request) {
         menuUrl,
       });
       return Response.json({ reply });
+    }
+
+    // ── THE APP'S ORDER MESSAGE ───────────────────────────────────────────
+    // The web/app menu creates the order, then hands the customer a prefilled
+    // "Order #O005 …" message to send to the store. When it lands here it is
+    // the join between that order and this chat: stamp the chat onto the order
+    // (and the phone → chat map) and answer nothing. Placed BEFORE the keyword
+    // checks because the message carries an address line that contains words
+    // like "Location" and would otherwise be read as a question.
+    const notifiedOrder = orderNumberFromNotification(message);
+    if (notifiedOrder) {
+      const linked = await linkOrderChat(service, vendor, notifiedOrder, sender);
+      if (linked) return Response.json({ reply: '' });
     }
 
     // Keywords win over any order lookup: hours, location and a request for a

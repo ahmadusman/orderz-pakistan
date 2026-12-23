@@ -598,7 +598,7 @@ export default function WebMenu({ previewMode, previewData } = {}) {
       }
 
       const currency = profile?.vendor_currency || 'USD';
-      let msg = `*New Order!*\n📋 #${order.order_number}\n👤 ${order.customer_name}\n📞 ${order.customer_phone}\n`;
+      let msg = `*New Order!*\n📋 Order #${order.order_number}\n👤 ${order.customer_name}\n📞 ${order.customer_phone}\n`;
       if (order.customer_address) msg += `🏠 ${order.customer_address}\n`;
       if (order.delivery_location) {
         msg += `📍 Location: https://www.google.com/maps/search/?api=1&query=${order.delivery_location.lat},${order.delivery_location.lng}\n`;

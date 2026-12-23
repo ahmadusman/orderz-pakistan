@@ -132,6 +132,48 @@ export async function rememberWhatsAppContact(
   });
 }
 
+// Link the chat an order came in on to the Order itself.
+//
+// The app places the order and then hands the customer a prefilled message to
+// send to the store's WhatsApp — so the order the app created and the chat the
+// customer is writing from are the same sale. Until they are joined, a status
+// change has nowhere to go. This stamps the chat onto the order (only when it
+// carries none yet) and refreshes the phone → chat map, so every later order
+// for that customer can be reached too.
+//
+// Best-effort: linking a chat can never fail the inbound message handling.
+export async function linkOrderChat(
+  service: any,
+  vendor: string,
+  orderNumber: string,
+  sender: string,
+): Promise<any> {
+  const number = String(orderNumber || '').trim();
+  const chat = String(sender || '').trim();
+  if (!number || !chat) return null;
+  try {
+    const db = dbOf(service);
+    const variants = [...new Set([number, number.toUpperCase(), number.toLowerCase()])];
+    const order = firstRow(
+      await db.entities.Order.filter(
+        { vendor_id: vendor, order_number: { $in: variants } },
+        { sort: '-created_date', limit: 1 },
+      ),
+    );
+    if (!order) return null;
+
+    if (!String(order.wa_sender || '').trim()) {
+      await db.entities.Order.update(order.id, { wa_sender: chat });
+      order.wa_sender = chat;
+    }
+    await rememberWhatsAppContact(service, vendor, order.customer_phone, chat).catch(() => {});
+    return order;
+  } catch (e: any) {
+    console.error('whatsappOutbox: order chat link failed:', e?.message);
+    return null;
+  }
+}
+
 // Queue one automatic status message. Returns the created row, or null when
 // nothing should be sent (config off, status not announced, no contact, or the
 // customer has already been told about this status).
