@@ -419,6 +419,10 @@ export async function receivables(base44: any, vendorId: string) {
       customer_name: customer.customer_name || '',
       customer_phone: customer.customer_phone || '',
       is_credit_customer: customer.is_credit_customer === true,
+      // Whether the customer has a udhaar PIN, and until when it is locked —
+      // never the PIN or its hash. Drives the "Set / Reset Udhaar PIN" control.
+      udhaar_pin_set: customer.udhaar_pin_set === true,
+      udhaar_pin_locked_until: customer.udhaar_pin_locked_until || '',
       credit_limit: Math.trunc(Number(customer.credit_limit) || 0),
       // Normalised on read too: a null cache is 0, never null.
       current_balance: Math.trunc(Number(customer.current_balance) || 0),

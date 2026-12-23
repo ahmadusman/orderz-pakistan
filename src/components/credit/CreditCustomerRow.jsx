@@ -1,4 +1,5 @@
 import React from 'react';
+import moment from 'moment';
 import { formatMoney } from '@/lib/businessDay';
 import { ChevronRight, Phone } from 'lucide-react';
 
@@ -10,6 +11,8 @@ export default function CreditCustomerRow({ customer, currency, onOpen }) {
   const limit = (Number(customer.credit_limit) || 0) / 100;
   const owing = balance > 0;
   const overLimit = limit > 0 && balance > limit;
+  const lockedUntil = customer.udhaar_pin_locked_until || '';
+  const locked = !!lockedUntil && moment(lockedUntil).isAfter(moment());
 
   return (
     <button
@@ -34,6 +37,17 @@ export default function CreditCustomerRow({ customer, currency, onOpen }) {
           <Phone className="w-3 h-3" /> {customer.customer_phone || '—'}
           {owing && customer.oldest_days > 30 && (
             <span className="text-amber-700 font-semibold">· {customer.oldest_days} days old</span>
+          )}
+        </p>
+        <p className="text-[10px] mt-0.5">
+          {locked ? (
+            <span className="text-red-700 font-semibold">
+              Udhaar PIN: Locked until {moment(lockedUntil).format('D MMM, h:mm A')}
+            </span>
+          ) : customer.udhaar_pin_set ? (
+            <span className="text-vd-meta">Udhaar PIN: Set</span>
+          ) : (
+            <span className="text-amber-700 font-semibold">Udhaar PIN: Not set</span>
           )}
         </p>
       </div>

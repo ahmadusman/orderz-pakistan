@@ -145,6 +145,38 @@ Deno.serve(async (req) => {
           { status: 409 }
         );
       }
+
+      // ── Standalone enrollment: the pad is on screen with NO charge on it ──
+      // The customer is the one the SERVER wrote onto this session (staff asked
+      // for it from the customer record), never an id posted from the browser.
+      if (session.udhaar_auth?.mode === 'enrollment') {
+        // Single use: once the PIN is saved the state flips to 'enrolled', so a
+        // saved QR link can never come back and change the customer's PIN.
+        if (session.udhaar_auth?.status !== 'awaiting_enrollment') {
+          return Response.json(
+            { ok: false, error: 'This PIN link has already been used. Ask staff for a new one.' },
+            { status: 409 }
+          );
+        }
+        const enrolled = await loadCustomer(
+          base44,
+          session.vendor_id,
+          String(session.udhaar_auth?.customer_id || '')
+        );
+        if (!enrolled) return Response.json({ ok: false, error: 'Customer not found' }, { status: 404 });
+
+        const savedPin = await setCustomerPin({ base44, customer: enrolled, pin: body?.pin });
+        if (!savedPin.ok) return Response.json(savedPin, { status: 400 });
+
+        // Done: the pad can never be used again on this link, and the screen
+        // shows the confirmation instead of the keypad.
+        await base44.asServiceRole.entities.CustomerDisplaySession.updateMany(
+          { id: session.id, status: 'live' },
+          { $set: { udhaar_auth: { ...session.udhaar_auth, status: 'enrolled' } } }
+        );
+        return Response.json({ ok: true, pin_set: true, enrolled: true });
+      }
+
       const auth = await loadAuthorization(base44, session.udhaar_auth?.id);
       if (!auth || String(auth.vendor_id || '') !== String(session.vendor_id || '')) {
         return Response.json(

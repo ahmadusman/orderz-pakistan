@@ -156,6 +156,46 @@ export default function CustomerDisplay() {
   const member = display.member;
   const currency = display.currency;
 
+  // ── PIN ENROLLMENT ONLY ──
+  // The customer record asked this customer to set their Udhaar PIN: there is
+  // no sale on screen, so the order and rewards blocks would be noise. Just the
+  // pad, and the confirmation once the PIN is saved.
+  if (display.udhaar?.mode === 'enrollment') {
+    return (
+      <div className="min-h-screen bg-slate-100">
+        <div className="max-w-md mx-auto px-4 py-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center">
+              <Store className="w-4 h-4 text-white" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900 truncate">
+                {display.store_name || 'Udhaar PIN'}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {display.udhaar.customer_name
+                  ? `Udhaar PIN for ${display.udhaar.customer_name}`
+                  : 'Set your Udhaar PIN'}
+              </p>
+            </div>
+          </div>
+
+          <UdhaarPinPad
+            token={token}
+            udhaar={display.udhaar}
+            currency={currency}
+            storeName={display.store_name}
+          />
+
+          <p className="text-center text-[11px] text-slate-500 leading-relaxed px-4">
+            This PIN approves your udhaar payments. It is stored as a one-way
+            hash — staff can reset it, but never see it.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100">
       <div className="max-w-md mx-auto px-4 py-6 space-y-4">

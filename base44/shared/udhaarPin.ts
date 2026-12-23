@@ -13,7 +13,10 @@
 // own display session. The KDF exists so a database leak does not hand over the
 // PIN in usable form for the customer's other accounts.
 
-const ITERATIONS = 210_000;
+// 100,000 is the MAXIMUM this runtime's WebCrypto accepts — asking for more
+// throws "iteration counts above 100000 are not supported", which silently
+// broke every PIN save. Do not raise it without checking the runtime cap.
+const ITERATIONS = 100_000;
 const KEY_BITS = 256;
 const SALT_BYTES = 16;
 

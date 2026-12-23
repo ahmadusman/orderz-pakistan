@@ -43,10 +43,29 @@ export default function UdhaarPinPad({ token, udhaar, currency, storeName }) {
   const [localStatus, setLocalStatus] = useState('');
 
   if (!udhaar) return null;
-  const status = localStatus || udhaar.status || 'awaiting_pin';
-  if (!['awaiting_pin', 'approved', 'override', 'failed', 'expired', 'locked'].includes(status)) return null;
+  // A standalone enrollment sets a PIN with NO charge on screen (the customer
+  // record asked for it). A charge approval may also ask for enrollment first.
+  const enrollmentOnly = udhaar.mode === 'enrollment';
+  const status =
+    localStatus || udhaar.status || (enrollmentOnly ? 'awaiting_enrollment' : 'awaiting_pin');
+  if (
+    ![
+      'awaiting_pin',
+      'awaiting_enrollment',
+      'enrolled',
+      'approved',
+      'override',
+      'failed',
+      'expired',
+      'locked',
+    ].includes(status)
+  ) {
+    return null;
+  }
 
-  const enrolled = udhaar.needs_enrollment === true;
+  // `approving` = the customer already has a PIN and is approving a charge.
+  // Anything else is a setup pad (choose the PIN twice).
+  const approving = !enrollmentOnly && udhaar.needs_enrollment !== true;
   const amount = money(currency, udhaar.amount);
 
   const reset = () => {
@@ -128,7 +147,7 @@ export default function UdhaarPinPad({ token, udhaar, currency, storeName }) {
         reset();
         return;
       }
-      setLocalStatus('approved');
+      setLocalStatus(enrollmentOnly ? 'enrolled' : 'approved');
       reset();
     } catch (e) {
       setError(e?.response?.data?.error || 'Your PIN could not be saved.');
@@ -137,6 +156,20 @@ export default function UdhaarPinPad({ token, udhaar, currency, storeName }) {
       setBusy(false);
     }
   };
+
+  // ── PIN saved (standalone enrollment) ──
+  if (status === 'enrolled') {
+    return (
+      <div className="bg-white rounded-2xl shadow-sm p-6 text-center">
+        <CheckCircle className="w-12 h-12 text-green-500 mx-auto" />
+        <p className="mt-2 text-base font-bold text-slate-900">PIN set ✓</p>
+        <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+          You will use this PIN to approve udhaar at {storeName || 'this store'}.
+          Nobody else can see it.
+        </p>
+      </div>
+    );
+  }
 
   // ── Already decided ──
   if (status === 'approved' || status === 'override') {
@@ -181,14 +214,18 @@ export default function UdhaarPinPad({ token, udhaar, currency, storeName }) {
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-amber-600" />
           <p className="text-xs font-bold text-amber-900 uppercase tracking-wide">
-            {enrolled ? 'Approve udhaar' : 'Set your Udhaar PIN'}
+            {approving ? 'Approve udhaar' : 'Set your Udhaar PIN'}
           </p>
         </div>
         <p className="mt-1.5 text-sm text-slate-900 font-semibold">
-          {enrolled ? `${amount} at ${storeName || 'this store'}` : `Choose a PIN to pay ${amount} on udhaar`}
+          {approving
+            ? `${amount} at ${storeName || 'this store'}`
+            : enrollmentOnly
+              ? `Choose a PIN for your udhaar tab at ${storeName || 'this store'}`
+              : `Choose a PIN to pay ${amount} on udhaar`}
         </p>
         <p className="mt-1 text-[11px] text-slate-600 leading-relaxed">
-          {enrolled
+          {approving
             ? 'Enter your Udhaar PIN. The cashier never sees it.'
             : 'Your PIN stays on this screen — only you know it. You will use it for every udhaar payment.'}
         </p>
@@ -232,7 +269,7 @@ export default function UdhaarPinPad({ token, udhaar, currency, storeName }) {
         )}
 
         <button
-          onClick={enrolled ? submitVerify : submitEnrollment}
+          onClick={approving ? submitVerify : submitEnrollment}
           disabled={!canSubmit}
           className="mt-3 w-full bg-slate-900 text-white text-sm font-bold py-3.5 rounded-xl hover:bg-slate-800 disabled:opacity-40 transition flex items-center justify-center gap-2"
         >
@@ -241,7 +278,13 @@ export default function UdhaarPinPad({ token, udhaar, currency, storeName }) {
           ) : (
             <>
               <Lock className="w-4 h-4" />
-              {enrolled ? 'Approve' : stage === 'enter' ? 'Continue' : 'Set PIN & approve'}
+              {approving
+                ? 'Approve'
+                : stage === 'enter'
+                  ? 'Continue'
+                  : enrollmentOnly
+                    ? 'Set PIN'
+                    : 'Set PIN & approve'}
             </>
           )}
         </button>

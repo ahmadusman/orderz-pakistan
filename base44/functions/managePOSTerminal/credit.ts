@@ -53,6 +53,7 @@ function customerView(customer: any, balanceCents: number) {
     // Whether the customer has a PIN (never the PIN or its hash), and whether
     // their PIN is currently locked after too many wrong tries.
     udhaar_pin_set: customer.udhaar_pin_set === true,
+    udhaar_pin_locked_until: customer.udhaar_pin_locked_until || '',
     udhaar_pin_locked:
       !!customer.udhaar_pin_locked_until &&
       new Date(customer.udhaar_pin_locked_until).getTime() > Date.now(),

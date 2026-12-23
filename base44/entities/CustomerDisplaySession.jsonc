@@ -8,7 +8,7 @@
     },
     "terminal_id": {
       "type": "string",
-      "description": "POS terminal the display is bound to. A session only ever shows that terminal's current transaction."
+      "description": "POS terminal the display is bound to. A session only ever shows that terminal's current transaction. Empty on an enrollment-only session opened from the back office (no till involved)."
     },
     "terminal_name": {
       "type": "string"
@@ -23,7 +23,7 @@
     },
     "transaction_id": {
       "type": "string",
-      "description": "The till cart this session belongs to (client_order_id of the sale being rung). One QR = one transaction: a new transaction gets a fresh session and this link stops showing live data."
+      "description": "The till cart this session belongs to (client_order_id of the sale being rung). One QR = one transaction: a new transaction gets a fresh session and this link stops showing live data. Empty on an enrollment-only session."
     },
     "status": {
       "type": "string",
@@ -116,19 +116,27 @@
     },
     "udhaar_auth": {
       "type": "object",
-      "description": "The udhaar approval currently on this display: written by the till when it requests authorisation and updated by the server as the customer enters their PIN. The customer's phone renders the PIN pad from this and nothing else \u2014 the cashier terminal never shows it.",
+      "description": "The udhaar pad currently on this display: either a CHARGE approval (written by the till when it requests authorisation) or a standalone PIN ENROLLMENT (mode = enrollment, opened from the customer record or the till). The customer's phone renders the PIN pad from this and nothing else \u2014 the cashier terminal never shows it.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "UdhaarAuthorization id \u2014 the only handle the display uses to approve."
+          "description": "UdhaarAuthorization id \u2014 the only handle the display uses to approve. Empty for an enrollment (there is no charge to approve)."
+        },
+        "mode": {
+          "type": "string",
+          "description": "charge = approving a udhaar sale (empty on older rows); enrollment = setting a PIN with no charge on screen. Declared here because the DB drops undeclared keys on write."
+        },
+        "customer_id": {
+          "type": "string",
+          "description": "Enrollment only: the Customer whose PIN is being set. Written server-side \u2014 the display may only set the PIN of the customer named here."
         },
         "amount": {
           "type": "number",
-          "description": "Credit amount the customer is approving (major units)."
+          "description": "Credit amount the customer is approving (major units). 0 for an enrollment."
         },
         "status": {
           "type": "string",
-          "description": "awaiting_pin | approved | override | failed | expired | consumed"
+          "description": "awaiting_pin | awaiting_enrollment | enrolled | approved | override | failed | expired | consumed"
         },
         "needs_enrollment": {
           "type": "boolean",

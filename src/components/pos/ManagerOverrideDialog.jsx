@@ -18,6 +18,7 @@ export default function ManagerOverrideDialog({
   error,
   onSubmit,
   onClose,
+  requireReason = false,
 }) {
   const [pin, setPin] = useState('');
   const [reason, setReason] = useState('');
@@ -32,7 +33,10 @@ export default function ManagerOverrideDialog({
   if (!open) return null;
 
   const isReset = mode === 'reset';
-  const canSubmit = pin.trim().length >= 4 && (isReset || reason.trim().length > 0) && !busy;
+  // A reset normally needs only the manager's PIN; an on-demand PIN reset from
+  // the customer record also records WHY, so `requireReason` turns the field on.
+  const needsReason = !isReset || requireReason;
+  const canSubmit = pin.trim().length >= 4 && (!needsReason || reason.trim().length > 0) && !busy;
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -55,7 +59,7 @@ export default function ManagerOverrideDialog({
 
         <p className="mt-2 text-xs text-gray-500 leading-relaxed">
           {isReset
-            ? 'The PIN is cleared, not shown. The customer sets a new one on the display the next time they pay on udhaar.'
+            ? 'The PIN is cleared, not shown. The customer sets a new one on the display — their screen, never yours.'
             : 'This approves the udhaar without the customer’s PIN. Your PIN and the reason are recorded on the udhaar entry.'}
         </p>
 
@@ -68,7 +72,7 @@ export default function ManagerOverrideDialog({
             placeholder="Manager PIN"
             className="w-full text-center tracking-[0.3em] font-bold text-gray-900 bg-gray-50 rounded-lg py-2.5 border border-gray-200 focus:border-amber-500 outline-none"
           />
-          {!isReset && (
+          {needsReason && (
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value.slice(0, 200))}

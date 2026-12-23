@@ -159,6 +159,120 @@ export async function attachPendingAuthorization(
   return payload;
 }
 
+/** How long the customer has to set their PIN when no charge is on screen. */
+export const ENROLLMENT_TTL_MS = 10 * 60 * 1000;
+
+/** A charge approval that is still in play — never overwritten by an enrollment. */
+const CHARGE_OPEN = ['awaiting_pin', 'approved', 'override'];
+
+function newDisplayToken(): string {
+  return (
+    crypto.randomUUID().replace(/-/g, '') +
+    crypto.randomUUID().replace(/-/g, '').slice(0, 10)
+  );
+}
+
+/**
+ * Put the "Set your Udhaar PIN" pad on the customer's screen — with NO charge
+ * involved. Used when a customer must set (or re-set) their PIN on demand,
+ * from the back office or from the till.
+ *
+ * The pad is attached to the till's live display session when there is one (the
+ * second screen beside the till). If the till has no live link — or its link is
+ * holding a charge approval that must not be replaced — a short-lived
+ * enrollment-only session is opened instead, so the customer can still do it on
+ * their own phone from the QR.
+ *
+ * The PIN itself is never part of this: the display posts it to
+ * manageUdhaarAuth's set_pin, which writes the hash.
+ */
+export async function startEnrollment({ base44, vendor_id, terminal_id, customer }: any) {
+  const ent = base44.asServiceRole.entities.CustomerDisplaySession;
+  const now = Date.now();
+  const expires_at = new Date(now + ENROLLMENT_TTL_MS).toISOString();
+  const payload = {
+    id: '',
+    mode: 'enrollment',
+    status: 'awaiting_enrollment',
+    customer_id: customer.id,
+    customer_name: customer.customer_name || '',
+    needs_enrollment: true,
+    amount: 0,
+    expires_at,
+  };
+
+  const isOpen = (s: any) => !timeOf(s.expires_at) || timeOf(s.expires_at) > now;
+  const holdsCharge = (s: any) =>
+    s?.udhaar_auth?.mode !== 'enrollment' &&
+    CHARGE_OPEN.includes(String(s?.udhaar_auth?.status || ''));
+
+  // 1. The till's own live screen, when it is free to show the pad.
+  let session: any = null;
+  if (terminal_id) {
+    const live = rowsOf(
+      await ent.filter({ terminal_id, status: 'live' }, { sort: '-created_date', limit: 10 })
+    );
+    session = live.find((s: any) => isOpen(s) && !holdsCharge(s)) || null;
+  }
+
+  // 2. An enrollment already open for this same customer — reuse, never stack.
+  if (!session) {
+    const mine = rowsOf(
+      await ent.filter(
+        { vendor_id, terminal_id: terminal_id || '', status: 'live' },
+        { sort: '-created_date', limit: 10 }
+      )
+    );
+    session =
+      mine.find(
+        (s: any) =>
+          isOpen(s) &&
+          s.udhaar_auth?.mode === 'enrollment' &&
+          String(s.udhaar_auth?.customer_id || '') === String(customer.id)
+      ) || null;
+  }
+
+  if (session) {
+    // The window starts NOW: reusing a link must never hand the customer an
+    // almost-expired one.
+    await ent.updateMany(
+      { id: session.id, status: 'live' },
+      { $set: { udhaar_auth: payload, expires_at } }
+    );
+    return {
+      ok: true,
+      session: { ...session, udhaar_auth: payload, expires_at },
+      created: false,
+    };
+  }
+
+  let storeName = '';
+  try {
+    const prof = rowsOf(
+      await base44.asServiceRole.entities.PublicVendorProfile.filter(
+        { vendor_id },
+        { limit: 1 }
+      )
+    )[0];
+    storeName = prof?.vendor_store_name || '';
+  } catch {
+    // The store name is cosmetic on the customer's screen.
+  }
+
+  const created = await ent.create({
+    vendor_id,
+    terminal_id: terminal_id || '',
+    terminal_name: '',
+    store_name: storeName,
+    session_token: newDisplayToken(),
+    transaction_id: '',
+    status: 'live',
+    udhaar_auth: payload,
+    expires_at,
+  });
+  return { ok: true, session: created, created: true };
+}
+
 /** The live session for a display token (the customer's proof of identity). */
 export async function sessionByToken(base44: any, token: string) {
   const clean = String(token || '').trim();

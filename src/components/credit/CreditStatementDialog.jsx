@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import UdhaarPinStatus from '@/components/credit/UdhaarPinStatus';
 import { confirmDialog, toast } from '@/lib/dialogs';
 import { formatMoney } from '@/lib/businessDay';
 import {
@@ -174,6 +175,14 @@ export default function CreditStatementDialog({ customer, currency, vendorId, ve
                 <MessageCircle className="w-4 h-4" /> WhatsApp
               </Button>
             </div>
+
+            {/* The customer sets (or resets) their PIN on their own screen —
+                this dialog only asks for it and shows the status. */}
+            <UdhaarPinStatus
+              customer={customer}
+              payload={{ vendor_id: vendorId || undefined }}
+              onChanged={() => { load(); onChanged?.(); }}
+            />
 
             <div className="space-y-2 rounded-xl border border-vd-border p-3">
               <p className="text-sm font-semibold text-vd-text">Receive a payment</p>

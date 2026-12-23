@@ -4,6 +4,7 @@ import { formatMoney } from '@/lib/businessDay';
 import { Search, UserPlus, Loader2, AlertTriangle, CheckCircle, X } from 'lucide-react';
 import UdhaarApprovalCard from './UdhaarApprovalCard';
 import ManagerOverrideDialog from './ManagerOverrideDialog';
+import UdhaarPinStatus from '@/components/credit/UdhaarPinStatus';
 
 // UDHAAR TENDER AT THE TILL.
 //
@@ -232,6 +233,23 @@ export default function CreditTenderPanel({ terminalToken, currency, total, tran
     return () => clearTimeout(id);
   }, []);
 
+  // Re-read the selected customer after the PIN changes, so the status line
+  // shows what the server now holds.
+  const refreshCustomer = async () => {
+    if (!customer?.customer_phone) return;
+    try {
+      const res = await base44.functions.invoke('managePOSTerminal', {
+        action: 'credit_lookup',
+        terminal_token: terminalToken,
+        query: customer.customer_phone,
+      });
+      const found = (res.data?.customers || []).find((c) => c.id === customer.id);
+      if (found) setCustomer(found);
+    } catch {
+      // The status the customer record already shows stays as it is.
+    }
+  };
+
   const createCustomer = async () => {
     if (!newName.trim() || !newPhone.trim()) {
       setError('Enter the customer’s name and phone number.');
@@ -358,6 +376,14 @@ export default function CreditTenderPanel({ terminalToken, currency, total, tran
               <span className="font-semibold text-gray-800">{limit > 0 ? formatMoney(currency, limit) : '—'}</span>
             </div>
           </div>
+
+          {/* PIN status + on-demand enrollment. The customer types the PIN on
+              their own screen; this till only asks for it. */}
+          <UdhaarPinStatus
+            customer={customer}
+            payload={{ terminal_token: terminalToken }}
+            onChanged={refreshCustomer}
+          />
 
           <div>
             <p className="text-gray-500 text-xs mb-1.5">Cash received now</p>
