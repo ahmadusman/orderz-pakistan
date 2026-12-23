@@ -4,7 +4,6 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import WhatsAppStatusSettings from '@/components/settings/WhatsAppStatusSettings';
 import WhatsAppAutoReplySettings from '@/components/settings/WhatsAppAutoReplySettings';
 import TipSettingsSection from '@/components/settings/TipSettingsSection';
 import { Clock, MessageCircle, Star, BellRing } from 'lucide-react';
@@ -12,7 +11,7 @@ import { Clock, MessageCircle, Star, BellRing } from 'lucide-react';
 // Extracted VERBATIM from StoreSettings' Features tab — the inline version is
 // the source of truth (this file's previous content was a stale, drifted
 // extraction and was replaced, not reconciled from). Every change flows back
-// through setFormData; WhatsAppStatusSettings keeps its own vendor prop.
+// through setFormData; WhatsAppAutoReplySettings keeps its own vendor prop.
 export default function FeaturesSection({ formData, setFormData, user }) {
   return (
     <Card>
@@ -285,12 +284,12 @@ export default function FeaturesSection({ formData, setFormData, user }) {
                   )}
                 </div>
 
-                {/* WhatsApp Status Updates — per-status prompt toggles + editable
-                    message templates (Urdu / Roman Urdu welcome) */}
-                <WhatsAppStatusSettings vendor={user} />
-
-                {/* WhatsApp Auto-Reply Bot — public bot config (menu, deals,
-                    order status) keyed by the vendor's own API key */}
+                {/* WhatsApp Auto-Reply Bot — public bot config (menu, deals) PLUS
+                    the order-status update toggles + templates. This is the ONE
+                    status-update config the sender reads (WhatsAppReplyConfig);
+                    the old standalone WhatsAppStatusSettings card wrote a second
+                    entity (WhatsAppStatusConfig) that nothing read, so it was a
+                    dead duplicate and has been removed. */}
                 <WhatsAppAutoReplySettings vendor={user} />
 
                 {/* Online Table Booking */}
