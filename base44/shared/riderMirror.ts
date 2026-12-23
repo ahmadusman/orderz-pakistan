@@ -141,6 +141,48 @@ export async function releaseInHouseDispatch(
   return { cancelled: (live || []).length, released };
 }
 
+// Delivery FINISHED: close the order's live in-house dispatch (history) and put
+// its rider back on the floor, counting the delivery. Idempotent — if the
+// dispatch is already dead (e.g. the rider app's mark_delivered already closed
+// it) there is nothing live, so this does nothing and never double-counts. The
+// mirror is left as-is: a delivered order keeps its rider stamp as history.
+export async function completeInHouseDispatch(
+  client: any,
+  { vendorId, orderId }: { vendorId: string; orderId: string }
+): Promise<{ completed: number; released: string[] }> {
+  if (!orderId) return { completed: 0, released: [] };
+  const live = await client.entities.DeliveryDispatch.filter({
+    order_id: orderId,
+    vendor_id: vendorId,
+    ...IN_HOUSE_DISPATCH_QUERY,
+  }).catch(() => []);
+
+  const released: string[] = [];
+  for (const dispatch of live || []) {
+    await client.entities.DeliveryDispatch.update(dispatch.id, {
+      status: 'delivered',
+      actual_delivery_time: new Date().toISOString(),
+    }).catch(() => {});
+    if (dispatch.rider_id) {
+      // Count the delivery, then free the rider (releaseRiderIfIdle confirms no
+      // OTHER live order still holds them before flipping to 'available').
+      try {
+        const rows = await client.entities.DeliveryRider.filter({ id: dispatch.rider_id, vendor_id: vendorId });
+        const rider = rows[0];
+        if (rider) {
+          await client.entities.DeliveryRider.update(rider.id, {
+            total_deliveries: (rider.total_deliveries || 0) + 1,
+          }).catch(() => {});
+        }
+      } catch { /* ignore: counting must never block the release */ }
+      if (await releaseRiderIfIdle(client, vendorId, dispatch.rider_id)) {
+        released.push(dispatch.rider_id);
+      }
+    }
+  }
+  return { completed: (live || []).length, released };
+}
+
 // ── BACKFILL (idempotent) ───────────────────────────────────────────────────
 // Brings existing data onto the dispatch-is-truth model. Never touches money,
 // status or delivered orders; a second run finds nothing to change.
