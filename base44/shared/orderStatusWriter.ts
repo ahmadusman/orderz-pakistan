@@ -2,6 +2,7 @@ import { releaseTableWhenOrderDone, isOrderDoneStatus } from './tableOccupancy.t
 import { clawbackOrderPoints } from './loyaltyClawback.ts';
 import { isDeliveryFulfilment } from './fulfilment.ts';
 import { enqueueStatusUpdate } from './whatsappOutbox.ts';
+import { completeInHouseDispatch } from './riderMirror.ts';
 
 // THE ONE writer of Order.status.
 //
@@ -108,6 +109,19 @@ export async function setOrderStatus({
     await enqueueStatusUpdate({ base44, order: { ...order, status: to }, status: to });
   } catch (e) {
     console.error('orderStatusWriter: WhatsApp update enqueue failed:', (e as Error).message);
+  }
+
+  // Delivery finished: close the in-house dispatch and free the rider, WHATEVER
+  // channel marked it delivered (the dashboard/POS path used to skip this, so
+  // riders stayed stuck 'on_delivery' forever). Unconditional + best-effort so it
+  // can never block the status change; idempotent so the rider-app path, which
+  // already closes the dispatch, never double-counts.
+  if (to === 'delivered') {
+    try {
+      await completeInHouseDispatch(base44, { vendorId: order.vendor_id, orderId: order.id });
+    } catch (e) {
+      console.error('orderStatusWriter: rider release on delivery failed:', (e as Error).message);
+    }
   }
 
   if (sideEffects) {
