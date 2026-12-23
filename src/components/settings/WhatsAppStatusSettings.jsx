@@ -101,10 +101,10 @@ export default function WhatsAppStatusSettings({ vendor }) {
           WhatsApp Status Updates
         </h3>
         <p className="text-sm text-gray-600 mt-1">
-          The WhatsApp updates toggle on the Orders screen opens WhatsApp automatically with
-          the status message whenever an order&rsquo;s status changes. Below, turn individual
-          statuses on or off and rewrite the message text — Urdu and Roman Urdu welcome.
-          The same copy is used for push notifications.
+          When an order&rsquo;s status changes, the update is sent to the customer silently
+          through your connected WhatsApp phone app — no WhatsApp window opens on the till or
+          dashboard. Below, turn individual statuses on or off and rewrite the message text —
+          Urdu and Roman Urdu welcome. The same copy is used for push notifications.
         </p>
       </div>
 

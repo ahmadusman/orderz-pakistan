@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
-import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import {
   ArrowLeft, Crown, Package, PauseCircle, PlayCircle, MessageCircle, Truck,
@@ -34,9 +33,7 @@ import {
 import { orderFulfilment } from '@/lib/fulfilment';
 import { refundFromPanel, recordCodCollected } from '@/lib/opsMoney';
 import { riderGate as checkRiderGate } from '@/lib/orderStatusGate';
-import { aimAutoOpen, abandonAutoOpen } from '@/lib/whatsappAutoOpen';
-import { defaultMasterEnabled } from '@/lib/statusMessages';
-import { makeStatusChangeHandler } from '@/lib/opsStatusChange';
+
 import { NEXT_STATUS } from '@/components/ops/OrderRow';
 import { useModuleGate } from '@/hooks/useModuleGate';
 import { planLabel } from '@/lib/vendorNav';
@@ -44,12 +41,6 @@ import { planLabel } from '@/lib/vendorNav';
 // Standalone (?app=1) and starter-plan states keep the order lifecycle arrays
 // the wrapped app has always used.
 const BOARD_ORDER_STATUSES = ['scheduled', 'pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'];
-
-// The master WhatsApp toggle's default lives with the message copy
-// (src/lib/statusMessages.js → defaultMasterEnabled): vendor accounts created
-// BEFORE the launch cutoff start OFF so the feature never surprises an
-// operating store; accounts created after it start ON. The settings save and
-// the backfill use the same rule.
 
 // Phone check: the detail panel opens as a full-height sheet below this width.
 function useIsPhone() {
@@ -194,10 +185,12 @@ export default function OrderManagement() {
     staleTime: 60 * 1000,
   });
 
-  // Vendor's WhatsApp configuration (master toggle + per-status toggles +
-  // template overrides). No record = computed default: master ON for
-  // post-launch accounts, OFF for existing ones; all six statuses on with the
-  // shared push-notification copy. Edited in Store Settings → Features.
+  // Vendor's WhatsApp configuration (per-status toggles + template overrides),
+  // used only by the detail panel's explicit manual send action. Automatic
+  // updates are SILENT: the server queues a WhatsAppOutbox row on every
+  // notified status change and the restaurant's phone bridge delivers it, so
+  // no WhatsApp window is ever opened on this device. Edited in Store
+  // Settings → Features.
   const { data: waConfigRecord } = useQuery({
     queryKey: ['whatsapp-status-config', user?.id],
     queryFn: () => base44.entities.WhatsAppStatusConfig.filter({ vendor_id: user.id }).then((l) => l[0] || null),
@@ -207,38 +200,6 @@ export default function OrderManagement() {
   const whatsappConfig = waConfigRecord
     ? { statuses: waConfigRecord.statuses, templates: waConfigRecord.templates }
     : {};
-
-  // ── Master WhatsApp toggle ─────────────────────────────────────────────
-  // ON  → changing an order's status auto-opens WhatsApp click-to-chat with
-  //       that status's message prefilled (the popup is claimed synchronously
-  //       in the vendor's click handler, aimed only once the change applied).
-  // OFF → status changes do nothing else; the detail panel's manual send
-  //       action remains for occasional messages.
-  // Persisted per vendor (WhatsAppStatusConfig.master_enabled), so it
-  // survives reload. The optimistic override makes the switch feel instant;
-  // it resets only when a save fails.
-  const [masterOverride, setMasterOverride] = useState(null);
-  const masterDefault = useMemo(
-    () => defaultMasterEnabled(user?.created_date),
-    [user?.created_date]
-  );
-  const waMaster = masterOverride !== null
-    ? masterOverride
-    : (waConfigRecord?.master_enabled === true || (!waConfigRecord && masterDefault));
-
-  const masterToggleMutation = useMutation({
-    mutationFn: async (next) => {
-      // Patch, never overwrite — per-status toggles and templates must
-      // survive a master-toggle flip.
-      if (waConfigRecord) return base44.entities.WhatsAppStatusConfig.update(waConfigRecord.id, { master_enabled: next });
-      return base44.entities.WhatsAppStatusConfig.create({ vendor_id: user.id, master_enabled: next });
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['whatsapp-status-config'] }),
-    onError: () => {
-      setMasterOverride(null);
-      toast.error('Could not save the WhatsApp toggle — try again');
-    },
-  });
 
   const allOrders = ordersData?.orders || [];
 
@@ -311,31 +272,11 @@ export default function OrderManagement() {
       }
       return updatedOrder;
     },
-    onSuccess: (updatedOrder, vars) => {
+    onSuccess: () => {
       invalidateAll();
       toast.success('Order updated successfully!');
-      // Auto-open: aim the claimed popup at WhatsApp NOW that the change has
-      // actually applied, and record the update as OPENED (never "sent" — what
-      // happens inside WhatsApp is unknowable). The popup was claimed
-      // synchronously in the vendor's click handler, before this await.
-      if (vars?.waUrl) {
-        if (vars.waWindow) {
-          aimAutoOpen(vars.waWindow, vars.waUrl);
-          whatsappOpenedMutation.mutate({ orderId: vars.orderId, status: vars.waStatus });
-        } else {
-          // Popup blocked despite the direct gesture — a one-tap fallback,
-          // offered only after the change applied. Not recorded as opened:
-          // the vendor may never tap it.
-          toast('Order updated — WhatsApp popup was blocked', {
-            action: { label: 'Open WhatsApp', onClick: () => window.open(vars.waUrl, '_blank') },
-          });
-        }
-      }
     },
     onError: (error, vars) => {
-      // The claimed popup must never survive a failed change — the vendor
-      // must not end up having messaged a status that didn't apply.
-      abandonAutoOpen(vars?.waWindow);
       const gate = error?.response?.data;
       if (gate?.code === 'rider_required') {
         if (isStandalone) { setRiderGate(gate); return; }
@@ -445,8 +386,8 @@ export default function OrderManagement() {
   // Records that the vendor OPENED a customer WhatsApp update for a status —
   // the honest label; whether it was actually sent in WhatsApp is unknowable.
   // Routed through the canonical function so the append is atomic; the
-  // record retires the offer for that status and shows in the order's
-  // activity history. Used by the auto-open and the panel's manual action.
+  // record shows in the order's activity history. Written only by the detail
+  // panel's manual action — status changes never open WhatsApp.
   const whatsappOpenedMutation = useMutation({
     mutationFn: ({ orderId, status }) =>
       base44.functions.invoke('recordWhatsAppUpdate', { order_id: orderId, status }).then((r) => r.data),
@@ -465,18 +406,13 @@ export default function OrderManagement() {
 
   // ── Status changes — the ONE path every control uses (list row advance,
   // standalone orders board, delivery board 'Mark delivered') ──────────────
-  // Extracted into lib/opsStatusChange.js so the PAGE path — claim the
-  // popup synchronously, then mutate with the claim threaded through to
-  // updateOrderStatus's onSuccess (aimAutoOpen) / onError (abandonAutoOpen)
-  // — is testable (tests/opsStatusChange.test.js), not just the helpers.
-  const handleStatusChange = makeStatusChangeHandler({
-    orders: allOrders,
-    master: waMaster,
-    config: whatsappConfig,
-    vendor: user,
-    dispatches,
-    mutate: (vars) => updateOrderMutation.mutate(vars),
-  });
+  // A plain status write, nothing else. Customer WhatsApp updates are SILENT:
+  // the server queues a WhatsAppOutbox row (updateOrderStatus →
+  // orderStatusWriter) and the restaurant's phone bridge sends it, so no
+  // WhatsApp window is ever opened on this device.
+  const handleStatusChange = (orderId, newStatus) => {
+    updateOrderMutation.mutate({ orderId, data: { status: newStatus } });
+  };
 
   // Standalone orders board: a failed card charge is accepted only through the
   // two-step "Accept anyway" — acknowledge unpaid (payment_status → pending),
@@ -700,27 +636,6 @@ export default function OrderManagement() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {/* Master WhatsApp toggle — per-vendor, persisted, survives reload.
-              ON: every status change auto-opens WhatsApp with that status's
-              message. OFF: status changes do nothing else; the panel's
-              manual send action remains. */}
-          <div className="flex items-center gap-2">
-            <div className="hidden flex-col items-end md:flex">
-              <label htmlFor="wa-master-toggle" className="cursor-pointer text-xs font-semibold text-vd-body">
-                WhatsApp updates
-              </label>
-              <span className="text-[12px] leading-tight text-vd-meta">
-                Opens WhatsApp automatically on every status change
-              </span>
-            </div>
-            <Switch
-              id="wa-master-toggle"
-              aria-label="WhatsApp updates"
-              checked={waMaster}
-              onCheckedChange={(next) => { setMasterOverride(next); masterToggleMutation.mutate(next); }}
-              disabled={masterToggleMutation.isPending}
-            />
-          </div>
           <Button onClick={() => setShowWhatsAppCenter(true)} variant="outline" size="sm" className="rounded-vd-control">
             <MessageCircle className="h-4 w-4" /><span className="hidden sm:inline">WhatsApp</span>
           </Button>

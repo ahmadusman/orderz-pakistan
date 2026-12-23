@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { MessageCircle } from 'lucide-react';
 import { WHATSAPP_STATUSES, normalizePhone, countryForCurrency } from '@/lib/statusMessages';
-import { whatsappLinkFor } from '@/lib/whatsappAutoOpen';
+import { whatsappLinkFor } from '@/lib/whatsappLink';
 
 // Manual "Send update on WhatsApp" action for the detail panel's Order
 // section. Available, never offered: no banner, no prompt — a vendor who
@@ -22,7 +22,7 @@ export default function WhatsAppManualAction({ order, vendor, config, trackingUr
     const url = whatsappLinkFor(order, vendor, config, trackingUrl);
     if (!url) return;
     window.open(url, '_blank');
-    onOpened?.(order.id, status);
+    onOpened?.({ orderId: order.id, status });
   };
 
   return (

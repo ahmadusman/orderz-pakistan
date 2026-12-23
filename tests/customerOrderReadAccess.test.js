@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveCustomerOrderAccess, isCustomerOwnOrder } from '../base44/shared/customerOrderProjection.ts';
 import { signGuestSession, verifyGuestSession, hashQrToken } from '../base44/shared/tablesideAuth.ts';
-import { buildWhatsAppMessage } from '../src/lib/whatsappAutoOpen';
+import { buildWhatsAppMessage } from '../src/lib/whatsappLink';
 
 // The two identity cases the customer order data must keep serving after the
 // Order RLS read was narrowed to vendor+admin:

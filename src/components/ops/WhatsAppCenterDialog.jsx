@@ -38,15 +38,15 @@ export default function WhatsAppCenterDialog({ open, onOpenChange }) {
           <div className="rounded-vd-card border border-vd-divider p-4">
             <h4 className="mb-3 flex items-center gap-2 font-semibold text-vd-text"><CheckCircle className="h-5 w-5 text-vd-accent" />How It Works</h4>
             <ol className="space-y-2 text-sm text-vd-body">
-              <li><strong className="text-vd-accent">1.</strong> Click "Open WhatsApp Web" to login once</li>
-              <li><strong className="text-vd-accent">2.</strong> Change order status or click "Send Update"</li>
-              <li><strong className="text-vd-accent">3.</strong> Message auto-opens with customer chat</li>
-              <li><strong className="text-vd-accent">4.</strong> Review & send from WhatsApp Web</li>
+              <li><strong className="text-vd-accent">1.</strong> Change an order status — the update is queued automatically</li>
+              <li><strong className="text-vd-accent">2.</strong> Your connected phone app sends it to the customer</li>
+              <li><strong className="text-vd-accent">3.</strong> Nothing opens on this screen, nothing to send by hand</li>
+              <li><strong className="text-vd-accent">4.</strong> To message someone yourself, use "Send update on WhatsApp" in the order panel</li>
             </ol>
           </div>
           <div className="rounded-vd-card border border-vd-divider p-4">
             <h4 className="mb-2 font-semibold text-vd-text">Auto-Messages</h4>
-            <p className="text-sm text-vd-body">Every status change offers a pre-written message including:</p>
+            <p className="text-sm text-vd-body">Every notified status change sends a pre-written message including:</p>
             <ul className="mt-2 space-y-1 text-xs text-vd-meta">
               <li>• Customer name & order number</li>
               <li>• Status update message</li>
