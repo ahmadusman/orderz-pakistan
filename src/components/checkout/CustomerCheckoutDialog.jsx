@@ -13,13 +13,16 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ScheduledOrderPicker from '@/components/checkout/ScheduledOrderPicker';
 import DeliveryMap from '@/components/checkout/DeliveryMap';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
 import VendorSquareCheckout from './VendorSquareCheckout';
 import BankTransferDetails from './BankTransferDetails';
 import ManualTransferDetails from './ManualTransferDetails';
 import TipSelector from './TipSelector';
 import { resolveTip, tipSettingsOf, toCents } from '@/lib/tipMath';
 import { vendorTaxFor } from '@/lib/taxAuthority';
-import { Minus, Plus, X, Check, AlertCircle, Truck, ShoppingCart, Home, MapPin, Navigation, Tag, CalendarDays, Star, Gift } from 'lucide-react';
+import { Minus, Plus, X, Check, AlertCircle, Truck, ShoppingCart, Home, MapPin, Navigation, LocateFixed, Tag, CalendarDays, Star, Gift } from 'lucide-react';
 import LoyaltyRedemptionDialog from './LoyaltyRedemptionDialog';
 import { releaseLoyaltyReservation } from '@/lib/loyaltyReservation';
 import GiftCardCheckout from '@/components/giftcard/GiftCardCheckout';
@@ -34,6 +37,141 @@ import {
 // delivery, payment, coupon, summary) lives in its own focused component and
 // CustomerMenu stays under the platform's file-size limit. The Square card
 // payment is wired in here.
+// Leaflet's default marker icons break under bundlers — point them at a CDN once.
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+const PICKER_FALLBACK_CENTER = { lat: 24.8607, lng: 67.0011 }; // Karachi — last resort only.
+
+// Turn a pinned point into one short readable address line (OpenStreetMap).
+async function pickerReverseGeocode(lat, lng) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+    );
+    if (!res.ok) return '';
+    const data = await res.json();
+    const a = data?.address || {};
+    const line1 = [a.house_number, a.road || a.pedestrian].filter(Boolean).join(' ');
+    const line2 = a.neighbourhood || a.suburb || a.city_district
+      || a.city || a.town || a.village || a.municipality || '';
+    const parts = [line1, line2].filter(Boolean);
+    if (parts.length) return parts.join(', ');
+    return (data?.display_name || '').split(',').slice(0, 3).map((s) => s.trim()).filter(Boolean).join(', ');
+  } catch {
+    return '';
+  }
+}
+
+function PickerPinClick({ onSet }) {
+  useMapEvents({ click: (e) => onSet({ lat: e.latlng.lat, lng: e.latlng.lng }) });
+  return null;
+}
+
+// Re-measure the Leaflet canvas after the dialog appears (it mounts mid-animation
+// so Leaflet first sizes it wrong and renders blank), and recenter on the pin.
+function PickerMapController({ center }) {
+  const map = useMap();
+  useEffect(() => {
+    const fix = () => map.invalidateSize();
+    const timers = [60, 250, 500, 900].map((ms) => setTimeout(fix, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [map]);
+  useEffect(() => {
+    if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
+      map.setView([center.lat, center.lng], map.getZoom() || 15, { animate: true });
+    }
+  }, [center?.lat, center?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+// Tap-the-map delivery-location picker for the customer app checkout.
+function MapLocationPicker({ open, onOpenChange, initial, defaultCenter, onConfirm }) {
+  const [pos, setPos] = useState(initial || null);
+  const [locating, setLocating] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) setPos(initial && Number.isFinite(initial.lat) ? initial : null);
+  }, [open, initial?.lat, initial?.lng]);
+
+  const useMyLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(false); },
+      () => setLocating(false),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+    );
+  };
+
+  const confirm = async () => {
+    if (!pos) return;
+    setSaving(true);
+    const address = await pickerReverseGeocode(pos.lat, pos.lng);
+    setSaving(false);
+    onConfirm?.({ lat: pos.lat, lng: pos.lng, address });
+    onOpenChange(false);
+  };
+
+  const startCenter = pos
+    || (defaultCenter && Number.isFinite(defaultCenter.lat) ? defaultCenter : PICKER_FALLBACK_CENTER);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogTitle className="flex items-center gap-2">
+          <MapPin className="h-5 w-5 text-emerald-600" />Pin your delivery location
+        </DialogTitle>
+        <DialogDescription>
+          Tap the map to drop a pin on your exact spot, or use your current location.
+        </DialogDescription>
+        <div className="space-y-3">
+          <Button type="button" variant="outline" onClick={useMyLocation} disabled={locating} className="w-full">
+            <LocateFixed className="mr-1.5 h-4 w-4" />
+            {locating ? 'Finding you…' : 'Use my current location'}
+          </Button>
+          {open && (
+            <div className="overflow-hidden rounded-lg border" style={{ height: 300 }}>
+              <MapContainer
+                center={[startCenter.lat, startCenter.lng]}
+                zoom={15}
+                scrollWheelZoom
+                style={{ height: '100%', width: '100%' }}
+              >
+                <TileLayer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  attribution="&copy; OpenStreetMap contributors"
+                />
+                {pos && Number.isFinite(pos.lat) && <Marker position={[pos.lat, pos.lng]} />}
+                <PickerPinClick onSet={setPos} />
+                <PickerMapController center={pos} />
+              </MapContainer>
+            </div>
+          )}
+          <p className="text-xs text-gray-500">
+            {pos
+              ? `Pinned: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
+              : 'No location pinned yet — tap the map to set it.'}
+          </p>
+          <Button
+            type="button"
+            onClick={confirm}
+            disabled={!pos || saving}
+            className="w-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+          >
+            {saving ? 'Saving…' : 'Confirm this location'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function CustomerCheckoutDialog({
   open, onOpenChange,
   cart, updateQuantity, removeFromCart,
@@ -59,6 +197,7 @@ export default function CustomerCheckoutDialog({
 }) {
   const squareCheckoutRef = useRef(null);
   const [paying, setPaying] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   // Tip: previewed here with the SAME integer-cent math the server uses; the
   // server recomputes from the choice on createOrder, so this is display only.
   const tipSettings = tipSettingsOf(profile);
@@ -682,6 +821,29 @@ export default function CustomerCheckoutDialog({
                   {gettingLocation ? 'Getting Location...' : 'Use My Current Location'}
                 </Button>
               )}
+
+              {/* Tap a map to pin the exact delivery spot — sets the order's
+                  delivery_location (rider map + WhatsApp link) and the address. */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMapOpen(true)}
+                className="w-full"
+              >
+                <MapPin className="w-4 h-4 mr-2" />Pick location on map
+              </Button>
+              <MapLocationPicker
+                open={mapOpen}
+                onOpenChange={setMapOpen}
+                initial={orderForm.delivery_location}
+                defaultCenter={profile?.vendor_location}
+                onConfirm={({ lat, lng, address }) => setOrderForm((f) => ({
+                  ...f,
+                  delivery_location: { lat, lng },
+                  customer_address: address || f.customer_address,
+                }))}
+              />
 
               {profile?.vendor_location && orderForm.delivery_location && (
                 <DeliveryMap
