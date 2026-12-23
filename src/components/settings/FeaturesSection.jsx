@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import WhatsAppStatusSettings from '@/components/settings/WhatsAppStatusSettings';
+import WhatsAppAutoReplySettings from '@/components/settings/WhatsAppAutoReplySettings';
 import TipSettingsSection from '@/components/settings/TipSettingsSection';
 import { Clock, MessageCircle, Star, BellRing } from 'lucide-react';
 
@@ -287,6 +288,10 @@ export default function FeaturesSection({ formData, setFormData, user }) {
                 {/* WhatsApp Status Updates — per-status prompt toggles + editable
                     message templates (Urdu / Roman Urdu welcome) */}
                 <WhatsAppStatusSettings vendor={user} />
+
+                {/* WhatsApp Auto-Reply Bot — public bot config (menu, deals,
+                    order status) keyed by the vendor's own API key */}
+                <WhatsAppAutoReplySettings vendor={user} />
 
                 {/* Online Table Booking */}
                 <div className="border rounded-lg p-4 space-y-4">
