@@ -17,9 +17,19 @@ const RATE_WINDOW_MS = 3000;
 const DEFAULTS = {
   currency_symbol: 'Rs',
   greeting:
-    "Hi! Reply with your ORDER NUMBER and I'll check its status. You can also type: menu, hours, location.",
+    'Hi! I can help with:\n• Order status — send your order number\n• menu\n• deals\nJust type one.',
   handoff_message: 'Thanks! A team member will reply to you shortly.',
 };
+
+// WhatsApp trims very long messages, so every reply is capped.
+function cap(text, max = 900) {
+  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
+}
+
+function allRows(result) {
+  if (Array.isArray(result)) return result;
+  return result?.items || [];
+}
 
 // Length-independent comparison so the shared secret is not leaked by timing.
 function safeEqual(a, b) {
@@ -157,16 +167,23 @@ export default async function (req: Request) {
     }
 
     const lower = message.toLowerCase();
+    const symbol = config.currency_symbol || DEFAULTS.currency_symbol;
+    const menuUrl = config.menu_url || '';
+    const normalise = (value) => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const fmt = (amount) =>
+      `${symbol} ${Number((Number(amount) || 0).toFixed(2)).toLocaleString('en-US')}`;
 
-    // Keywords win over any order lookup: "menu", "hours", "where" and "human"
-    // are never order numbers.
-    if (lower.includes('menu')) {
-      return Response.json({
-        reply: config.menu_url
-          ? `Our menu: ${config.menu_url}`
-          : 'Our menu is on our website — please visit it to see the full menu.',
-      });
-    }
+    // The price the customer actually pays for a discounted item.
+    const discountedPrice = (item) => {
+      const base = Number(item.base_price) || 0;
+      if (!item.has_discount) return base;
+      const value = Number(item.discount_value) || 0;
+      const price = item.discount_type === 'fixed' ? base - value : base * (1 - value / 100);
+      return Math.max(0, price);
+    };
+
+    // Keywords win over any order lookup: hours, location and a request for a
+    // human are never order numbers.
     if (['hour', 'time', 'open', 'close'].some((word) => lower.includes(word))) {
       return Response.json({
         reply: config.hours_text || 'Please ask us for our current opening hours.',
@@ -183,6 +200,90 @@ export default async function (req: Request) {
       )
     ) {
       return Response.json({ reply: config.handoff_message || DEFAULTS.handoff_message });
+    }
+
+    // MENU: naming a category lists that category's available items with live
+    // prices; asking for the menu generally lists the categories instead.
+    const categories = await service.entities.Category.filter(
+      { vendor_id: vendor, is_active: true },
+      { sort: 'sort_order', limit: 60 },
+    );
+    const categoryRows = allRows(categories).filter((row) => row?.name);
+    const spoken = normalise(message);
+    const words = (value) => value.split(/[^a-z0-9]+/).filter(Boolean);
+    const spokenWords = new Set(words(spoken));
+    // "Burgers", "burgers" or "i want a burger" all reach the Burgers category.
+    const categoryMatch = categoryRows.find((row) => {
+      const name = normalise(row.name);
+      if (!name) return false;
+      if (spoken === name || (name.length >= 3 && spoken.includes(name))) return true;
+      return words(name).some((word) => {
+        const stem = word.endsWith('s') ? word.slice(0, -1) : word;
+        return stem.length >= 4 && (spokenWords.has(word) || spokenWords.has(stem));
+      });
+    });
+
+    if (categoryMatch) {
+      const items = await service.entities.MenuItem.filter(
+        { vendor_id: vendor, category_id: categoryMatch.id, is_available: true },
+        { sort: 'sort_order', limit: 25 },
+      );
+      const itemRows = allRows(items).filter((row) => row?.name);
+      if (!itemRows.length) {
+        return Response.json({
+          reply: cap(
+            `${categoryMatch.name}: nothing available right now.${
+              menuUrl ? ` Full menu: ${menuUrl}` : ''
+            }`,
+          ),
+        });
+      }
+      const lines = itemRows.map((item) =>
+        item.has_discount
+          ? `${item.name} — ${fmt(discountedPrice(item))} (was ${fmt(item.base_price)})`
+          : `${item.name} — ${fmt(item.base_price)}`,
+      );
+      const more = itemRows.length >= 25 && menuUrl ? `\n…and more. Full menu: ${menuUrl}` : '';
+      return Response.json({
+        reply: cap(`${categoryMatch.name}:\n${lines.join('\n')}${more}`),
+      });
+    }
+
+    if (['menu', 'items', 'food'].some((word) => lower.includes(word))) {
+      if (!categoryRows.length) {
+        return Response.json({
+          reply: menuUrl
+            ? `Our full menu: ${menuUrl}`
+            : 'Our menu is being updated — please check back soon.',
+        });
+      }
+      const names = categoryRows.map((row) => row.name).join('\n');
+      const tail = menuUrl
+        ? `\n\nReply with a category name to see its items, or visit: ${menuUrl}`
+        : '\n\nReply with a category name to see its items.';
+      return Response.json({ reply: cap(`🍽️ Our menu categories:\n${names}${tail}`) });
+    }
+
+    // DEALS: everything currently discounted and available.
+    if (
+      ['deal', 'deals', 'offer', 'offers', 'discount', 'sale'].some((word) =>
+        lower.includes(word),
+      )
+    ) {
+      const deals = await service.entities.MenuItem.filter(
+        { vendor_id: vendor, has_discount: true, is_available: true },
+        { sort: 'sort_order', limit: 20 },
+      );
+      const dealRows = allRows(deals).filter((row) => row?.name);
+      if (!dealRows.length) {
+        return Response.json({
+          reply: cap(`No active deals right now — check back soon!${menuUrl ? ` Menu: ${menuUrl}` : ''}`),
+        });
+      }
+      const lines = dealRows.map(
+        (item) => `${item.name} — ${fmt(discountedPrice(item))} (was ${fmt(item.base_price)})`,
+      );
+      return Response.json({ reply: cap(`🔥 Today's deals:\n${lines.join('\n')}`) });
     }
 
     // Primary path: the customer quoted their order number.

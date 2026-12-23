@@ -18,7 +18,7 @@
     "currency_symbol": {
       "type": "string",
       "default": "Rs",
-      "description": "Prefix used before totals in replies."
+      "description": "Prefix used before prices and totals in replies."
     },
     "business_name": {
       "type": "string",
@@ -26,7 +26,7 @@
     },
     "menu_url": {
       "type": "string",
-      "description": "Link sent when a customer asks for the menu. Empty = the reply asks them to visit the website."
+      "description": "Link sent when a customer asks for the menu, and appended to category, item and deal replies. Empty = those replies omit the link."
     },
     "hours_text": {
       "type": "string",
@@ -43,7 +43,7 @@
     },
     "greeting": {
       "type": "string",
-      "default": "Hi! Reply with your ORDER NUMBER and I'll check its status. You can also type: menu, hours, location.",
+      "default": "Hi! I can help with:\n\u2022 Order status \u2014 send your order number\n\u2022 menu\n\u2022 deals\nJust type one.",
       "description": "Fallback reply when nothing in the message matched."
     }
   },
