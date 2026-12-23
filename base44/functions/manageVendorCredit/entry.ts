@@ -30,12 +30,14 @@ import {
   findCreditCustomer,
   fromCents,
   loadLedger,
+  mergeDuplicateCustomers,
   readAllCustomers,
   receivables,
   recordAdjustment,
   recordPayment,
   toCents,
 } from '../../shared/customerCredit.ts';
+import { normalizePhone } from '../../shared/customerIdentity.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -63,6 +65,11 @@ Deno.serve(async (req) => {
 
     // ── Receivables + aging for the whole store ──
     if (action === 'summary') {
+      // ONE CUSTOMER PER PERSON. A phone typed differently over time must not
+      // split a person into two books, so duplicates are folded into the oldest
+      // record before the list is read (ledger + orders repointed, merge
+      // logged). Idempotent, and a no-op once the book is clean.
+      await mergeDuplicateCustomers(base44, vendorId, { actor });
       const data = await receivables(base44, vendorId);
       const query = String(body.query || '').trim().toLowerCase();
       const customers = query
@@ -141,7 +148,9 @@ Deno.serve(async (req) => {
       const created = await base44.asServiceRole.entities.Customer.create({
         vendor_id: vendorId,
         customer_name: name,
-        customer_phone: phone,
+        // The comparable form, so this person is matched — not duplicated — the
+        // next time the phone is typed differently.
+        customer_phone: normalizePhone(phone) || phone,
         is_credit_customer: true,
         credit_limit: limitCents,
         current_balance: 0,
@@ -219,6 +228,14 @@ Deno.serve(async (req) => {
       });
       await base44.asServiceRole.entities.Customer.delete(customer.id);
       return Response.json({ success: true, deleted_rows: rows.length });
+    }
+
+    // ── Fold duplicate records for the same phone into one customer ──
+    // The same cleanup the summary runs on load; exposed so it can be applied
+    // deliberately (and re-run safely) from the book.
+    if (action === 'merge_duplicates') {
+      const result = await mergeDuplicateCustomers(base44, vendorId, { actor });
+      return Response.json({ success: true, ...result });
     }
 
     // ── The credit book (customers + balances, no report maths) ──

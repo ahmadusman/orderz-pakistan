@@ -39,6 +39,7 @@ import {
   resolveCreditTender,
   commitCreditCharge,
 } from './credit.ts';
+import { normalizePhone } from '../../shared/customerIdentity.ts';
 import { handleGetOnlineOrders } from './onlineOrders.ts';
 import {
   resolveGuestContext,
@@ -1449,8 +1450,17 @@ Deno.serve(async (req) => {
           order_type: order_data.order_type || 'counter',
           table_id: order_data.table_id || null,
           table_number: order_data.table_number || null,
-          customer_name: order_data.customer_name || 'Walk-in Customer',
-          customer_phone: loyaltyPhone || null,
+          // THE CREDIT CUSTOMER IS THE ORDER'S CUSTOMER. An udhaar sale is
+          // somebody's debt: the order carries their record id, name and phone,
+          // so it can never be saved as "Walk-in Customer" while a customer is
+          // attached, and their history/totals key off one id.
+          customer_id: credit ? credit.customer.id : null,
+          customer_name: credit
+            ? credit.customer.customer_name || order_data.customer_name || 'Walk-in Customer'
+            : order_data.customer_name || 'Walk-in Customer',
+          customer_phone: credit
+            ? normalizePhone(credit.customer.customer_phone) || loyaltyPhone || null
+            : loyaltyPhone || null,
           items: auditedItems,
           subtotal: subtotal,
           discount_amount: discountAmount,

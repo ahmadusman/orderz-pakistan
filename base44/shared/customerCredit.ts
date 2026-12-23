@@ -24,6 +24,15 @@
 import { toCents, fromCents } from './tipMath.ts';
 import { readPage } from './entityPaging.ts';
 import { derivePaymentStatus } from './cashCompute.ts';
+import {
+  findCustomerByPhone,
+  findOrCreateCustomer,
+  groupCustomersByPhone,
+  normalizePhone,
+  phoneKey,
+  pickOldest,
+  readCustomers,
+} from './customerIdentity.ts';
 
 /** Ways a customer can hand money back against their balance. */
 export const CREDIT_METHODS = ['cash', 'jazzcash', 'easypaisa', 'raast', 'bank', 'card'];
@@ -198,16 +207,6 @@ export async function loadVendorLedger(base44: any, vendorId: string): Promise<a
   return rows;
 }
 
-function groupByCustomer(rows: any[]): Record<string, any[]> {
-  const out: Record<string, any[]> = {};
-  for (const row of rows || []) {
-    const key = String(row?.customer_id || '');
-    if (!key) continue;
-    (out[key] = out[key] || []).push(row);
-  }
-  return out;
-}
-
 /**
  * Append one ledger row and stamp the resulting balance. The balance is
  * recomputed from the rows (never read from a client), the row is written, and
@@ -374,9 +373,28 @@ export async function recordAdjustment(
   });
 }
 
+/**
+ * Every Customer record that is the SAME person as this one — a duplicate left
+ * behind by a differently typed phone still carries rows that belong to this
+ * statement.
+ */
+async function customerRecordIds(base44: any, vendorId: string, customer: any): Promise<string[]> {
+  const key = phoneKey(customer?.customer_phone);
+  if (!key) return [customer.id];
+  const all = await readCustomers(base44, vendorId);
+  const ids = all.filter((c: any) => phoneKey(c.customer_phone) === key).map((c: any) => c.id);
+  return ids.includes(customer.id) ? ids : [customer.id, ...ids];
+}
+
 /** Everything a statement screen needs for one customer. */
 export async function customerStatement(base44: any, vendorId: string, customer: any) {
-  const rows = await loadLedger(base44, vendorId, customer.id);
+  // A person's WHOLE book: rows from any duplicate record for the same phone
+  // are part of this statement, so the detail view lists every transaction and
+  // its balance is the balance the Udhaar list shows.
+  const ids = await customerRecordIds(base44, vendorId, customer);
+  const rows: any[] = [];
+  for (const id of ids) rows.push(...(await loadLedger(base44, vendorId, id)));
+  rows.sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')));
   const balance = balanceFromRows(rows);
   return {
     customer: {
@@ -403,29 +421,46 @@ export async function receivables(base44: any, vendorId: string) {
     loadVendorLedger(base44, vendorId),
     readAllCustomers(base44, vendorId),
   ]);
-  const byCustomer = groupByCustomer(rows);
+  // ONE ROW PER PERSON. Two Customer records carrying the same phone are one
+  // book: their ledger rows are summed and the OLDEST record represents the
+  // person, so the Udhaar list can never show somebody twice. (merge
+  // duplicates folds the records themselves together; this keeps the list
+  // honest even before that has run.)
+  const groups = groupCustomersByPhone(customers);
+  const groupKeyByCustomer: Record<string, string> = {};
+  for (const [key, members] of groups) {
+    for (const member of members) groupKeyByCustomer[member.id] = key;
+  }
+  const rowsByGroup: Record<string, any[]> = {};
+  for (const row of rows) {
+    const key = groupKeyByCustomer[String(row?.customer_id || '')];
+    if (!key) continue;
+    (rowsByGroup[key] = rowsByGroup[key] || []).push(row);
+  }
+
   const buckets: any[] = [];
   const perCustomer: any[] = [];
   let owing = 0;
 
-  for (const customer of customers) {
-    const customerRows = byCustomer[customer.id] || [];
+  for (const [key, members] of groups) {
+    const keeper = pickOldest(members) || members[0];
+    const customerRows = rowsByGroup[key] || [];
     const balance = balanceFromRows(customerRows);
     if (balance > 0) owing += 1;
     const aging = agingForRows(customerRows);
     buckets.push(aging);
     perCustomer.push({
-      id: customer.id,
-      customer_name: customer.customer_name || '',
-      customer_phone: customer.customer_phone || '',
-      is_credit_customer: customer.is_credit_customer === true,
+      id: keeper.id,
+      customer_name: keeper.customer_name || '',
+      customer_phone: keeper.customer_phone || '',
+      is_credit_customer: members.some((c: any) => c.is_credit_customer === true),
       // Whether the customer has a udhaar PIN, and until when it is locked —
       // never the PIN or its hash. Drives the "Set / Reset Udhaar PIN" control.
-      udhaar_pin_set: customer.udhaar_pin_set === true,
-      udhaar_pin_locked_until: customer.udhaar_pin_locked_until || '',
-      credit_limit: Math.trunc(Number(customer.credit_limit) || 0),
-      // Normalised on read too: a null cache is 0, never null.
-      current_balance: Math.trunc(Number(customer.current_balance) || 0),
+      udhaar_pin_set: keeper.udhaar_pin_set === true,
+      udhaar_pin_locked_until: keeper.udhaar_pin_locked_until || '',
+      credit_limit: Math.max(0, ...members.map((c: any) => Math.trunc(Number(c.credit_limit) || 0))),
+      // The balance shown is the one the ledger computes, never a stale cache.
+      current_balance: balance,
       balance_cents: balance,
       oldest_days: aging.oldest_days,
     });
@@ -442,18 +477,7 @@ export async function receivables(base44: any, vendorId: string) {
 
 /** Every Customer record for one store (paged). */
 export async function readAllCustomers(base44: any, vendorId: string): Promise<any[]> {
-  const out: any[] = [];
-  let cursor: string | null = null;
-  do {
-    const page = await readPage(
-      base44.asServiceRole.entities.Customer,
-      { vendor_id: vendorId },
-      { cursor, sort: 'customer_name', limit: 200 }
-    );
-    out.push(...page.items);
-    cursor = page.next;
-  } while (cursor);
-  return out;
+  return await readCustomers(base44, vendorId);
 }
 
 /**
@@ -462,26 +486,105 @@ export async function readAllCustomers(base44: any, vendorId: string): Promise<a
  */
 export async function findCreditCustomer(base44: any, vendorId: string, { customer_id, phone, name }: any) {
   if (customer_id) {
-    const customer = await base44.asServiceRole.entities.Customer.get(customer_id);
+    const customer = await base44.asServiceRole.entities.Customer.get(customer_id).catch(() => null);
     if (customer && customer.vendor_id === vendorId) return customer;
-    return null;
   }
-  const trimmedPhone = String(phone || '').trim();
-  if (!trimmedPhone) return null;
-  const matches = await base44.asServiceRole.entities.Customer.filter({
-    vendor_id: vendorId,
-    customer_phone: trimmedPhone,
-  });
-  if (matches && matches.length > 0) return matches[0];
-  if (!String(name || '').trim()) return null;
-  return await base44.asServiceRole.entities.Customer.create({
-    vendor_id: vendorId,
-    customer_name: String(name).trim(),
-    customer_phone: trimmedPhone,
-    is_credit_customer: true,
-    credit_limit: 0,
-    current_balance: 0,
-  });
+
+  // The SAME PERSON, however the phone was typed this time — never a second
+  // book for a number the store already has.
+  const matched = await findCustomerByPhone(base44, vendorId, phone);
+  if (matched) return matched;
+
+  if (!String(phone || '').trim() || !String(name || '').trim()) return null;
+  const { customer } = await findOrCreateCustomer(base44, vendorId, { name, phone });
+  return customer;
+}
+
+/**
+ * ONE-TIME CLEANUP (safe to re-run): fold duplicate Customer records that
+ * carry the same phone into the oldest one.
+ *
+ * Their ledger rows and orders are repointed at the surviving record, the
+ * balance is recomputed from the merged ledger (one balance, never two caches
+ * added together), the extras are removed, and the merge is written to the
+ * staff activity trail. Records with no usable phone are never merged — there
+ * is nothing to prove they are the same person.
+ */
+export async function mergeDuplicateCustomers(base44: any, vendorId: string, { actor = {} }: any = {}) {
+  const customers = await readCustomers(base44, vendorId);
+  const groups = groupCustomersByPhone(customers);
+  const merges: any[] = [];
+
+  for (const [, members] of groups) {
+    if (members.length < 2) continue;
+    const keeper = pickOldest(members) || members[0];
+    const extras = members.filter((c: any) => c.id !== keeper.id);
+
+    for (const duplicate of extras) {
+      await base44.asServiceRole.entities.CustomerCreditLedger.updateMany(
+        { vendor_id: vendorId, customer_id: duplicate.id },
+        { $set: { customer_id: keeper.id } }
+      );
+      await base44.asServiceRole.entities.Order.updateMany(
+        { vendor_id: vendorId, customer_id: duplicate.id },
+        { $set: { customer_id: keeper.id } }
+      );
+    }
+
+    // Orders that carry one of this person's spellings but no customer link
+    // yet now point at the surviving record, so their history is one history.
+    const phones = [
+      ...new Set(
+        members
+          .flatMap((c: any) => [
+            String(c.customer_phone || '').trim(),
+            normalizePhone(c.customer_phone),
+          ])
+          .filter(Boolean)
+      ),
+    ] as string[];
+    for (const phone of phones) {
+      await base44.asServiceRole.entities.Order.updateMany(
+        { vendor_id: vendorId, customer_phone: phone, customer_id: { $exists: false } },
+        { $set: { customer_id: keeper.id } }
+      );
+    }
+
+    const balance = balanceFromRows(await loadLedger(base44, vendorId, keeper.id));
+    const patch: any = { current_balance: balance };
+    if (members.some((c: any) => c.is_credit_customer === true)) patch.is_credit_customer = true;
+    const limit = Math.max(0, ...members.map((c: any) => Math.trunc(Number(c.credit_limit) || 0)));
+    if (limit > Math.trunc(Number(keeper.credit_limit) || 0)) patch.credit_limit = limit;
+    if (!String(keeper.customer_phone || '').trim() && phones.length > 0) {
+      patch.customer_phone = phones[0];
+    }
+    await base44.asServiceRole.entities.Customer.update(keeper.id, patch);
+
+    for (const duplicate of extras) {
+      await base44.asServiceRole.entities.Customer.delete(duplicate.id);
+    }
+
+    merges.push({ kept: keeper.id, removed: extras.map((c: any) => c.id), balance_cents: balance });
+  }
+
+  const removed = merges.reduce((n, m) => n + m.removed.length, 0);
+  if (removed > 0) {
+    try {
+      await base44.asServiceRole.entities.StaffActivityLog.create({
+        vendor_id: vendorId,
+        staff_id: actor.id || '',
+        staff_name: actor.name || 'System',
+        action_type: 'settings_changed',
+        action_description: `Merged ${removed} duplicate credit customer record(s) into ${merges.length} customer(s) — ledger entries and orders repointed, one balance kept.`,
+        related_entity_type: 'Customer',
+        related_entity_id: merges[0].kept,
+      });
+    } catch {
+      // The merge itself is done; the trail is best-effort.
+    }
+  }
+
+  return { merged: merges, removed };
 }
 
 /**

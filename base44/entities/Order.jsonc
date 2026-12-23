@@ -9,6 +9,10 @@
       "type": "string",
       "description": "ID of the customer user account (if logged in)"
     },
+    "customer_id": {
+      "type": "string",
+      "description": "ID of the Customer record (this store's credit book) the order belongs to. Stamped from the attached credit customer on every udhaar sale, so the order is never saved as 'Walk-in Customer' and the person's history, totals and merged book all key off one id. Never a user account id \u2014 that is customer_user_id."
+    },
     "order_number": {
       "type": "string"
     },

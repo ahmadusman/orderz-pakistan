@@ -31,6 +31,7 @@ import {
 import { requireManagerPin } from '../../shared/managerPin.ts';
 import { commitUdhaarCharge, peekAuthorization } from '../../shared/udhaarAuth.ts';
 import { derivePaymentStatus } from '../../shared/cashCompute.ts';
+import { normalizePhone } from '../../shared/customerIdentity.ts';
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -128,7 +129,9 @@ export async function handleCreditAction({ base44, action, body, findTerminal, a
     const created = await base44.asServiceRole.entities.Customer.create({
       vendor_id: vendorId,
       customer_name: name,
-      customer_phone: phone,
+      // The comparable form, so this person is matched — not duplicated — the
+      // next time the phone is typed differently.
+      customer_phone: normalizePhone(phone) || phone,
       is_credit_customer: true,
       current_balance: 0,
     });
@@ -220,7 +223,11 @@ export async function resolveCreditTender({ base44, terminal, order_data, total,
     return {
       ok: false,
       response: Response.json(
-        { error: 'Choose the customer this sale is on credit for.' },
+        {
+          error:
+            'Attach the credit customer first — udhaar has to be owed by someone. Search or add the customer on the Udhaar / Credit tender, then charge it.',
+          needs_customer: true,
+        },
         { status: 400 }
       ),
     };
@@ -330,6 +337,24 @@ export async function commitCreditCharge({ base44, credit, order, terminal }: an
   });
   if (!committed.ok) {
     return { ok: false, charged: false, error: committed.error || 'The udhaar entry could not be recorded.' };
+  }
+
+  // The person's book stays in step with their orders — how many they have
+  // placed, what they have spent and when they last bought. Best-effort: the
+  // ledger row above is the money record, and a failed mirror never unwinds
+  // the sale.
+  try {
+    const now = new Date().toISOString();
+    const spent = round2(Number(order?.total_amount) || 0);
+    await base44.asServiceRole.entities.Customer.update(credit.customer.id, {
+      is_credit_customer: true,
+      total_orders: (Number(credit.customer.total_orders) || 0) + 1,
+      total_spent: round2((Number(credit.customer.total_spent) || 0) + spent),
+      last_order_date: now,
+      ...(credit.customer.first_order_date ? {} : { first_order_date: now }),
+    });
+  } catch {
+    // Nothing to unwind: the order and the ledger row already stand.
   }
 
   if (credit.override) {
