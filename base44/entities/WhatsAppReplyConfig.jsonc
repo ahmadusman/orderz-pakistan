@@ -43,7 +43,7 @@
     },
     "greeting": {
       "type": "string",
-      "default": "Hi! I can help with:\n\u2022 Order status \u2014 send your order number\n\u2022 menu\n\u2022 deals\nJust type one.",
+      "default": "Hi! I can help with:\n\u2022 To order, reply ORDER\n\u2022 Order status \u2014 send your order number\n\u2022 menu\n\u2022 deals\nJust type one.",
       "description": "Fallback reply when nothing in the message matched."
     }
   },

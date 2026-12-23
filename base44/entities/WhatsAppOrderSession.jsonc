@@ -1,0 +1,99 @@
+{
+  "name": "WhatsAppOrderSession",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "description": "ID of the vendor the chat order is being built for. Every row is scoped to one store."
+    },
+    "customer_key": {
+      "type": "string",
+      "description": "The `sender` value the WhatsApp bridge sent (the customer's number). One active session per vendor + customer_key."
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "building",
+        "await_type",
+        "await_name",
+        "await_phone",
+        "await_address",
+        "await_confirm"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "green"
+      ],
+      "default": "building",
+      "description": "Where the customer is in the chat order: adding items, choosing pickup/delivery/dine-in, giving name, phone, delivery address, or confirming. Sessions older than 2 hours are ignored and deleted."
+    },
+    "cart": {
+      "type": "array",
+      "default": [],
+      "description": "Items added so far, priced at the item's discounted price at the moment it was added.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "menu_item_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "description": "Unit price shown to the customer (discounted when the item carries a discount). The real order is priced again from stored menu data by createOrder."
+          },
+          "quantity": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "order_type": {
+      "type": "string",
+      "description": "pickup | delivery | dine_in once the customer has chosen."
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "customer_address": {
+      "type": "string",
+      "description": "Delivery address (delivery orders only)."
+    }
+  },
+  "required": [
+    "vendor_id",
+    "customer_key",
+    "stage"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

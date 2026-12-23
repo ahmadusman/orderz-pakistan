@@ -19,7 +19,7 @@ const DEFAULTS = {
   hours_text: '',
   location_text: '',
   handoff_message: 'Thanks! A team member will reply to you shortly.',
-  greeting: "Hi! I can help with:\n• Order status — send your order number\n• menu\n• deals\nJust type one.",
+  greeting: "Hi! I can help with:\n• To order, reply ORDER\n• Order status — send your order number\n• menu\n• deals\nJust type one.",
 };
 
 const FIELDS = [

@@ -1,4 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import {
+  looksLikeOrderStart,
+  loadActiveSession,
+  loadAvailableItems,
+  loadVendorProfile,
+  runOrdering,
+} from '../../shared/whatsappOrdering.ts';
 
 // Public WhatsApp auto-reply endpoint: POST /functions/whatsappAutoReply
 //
@@ -17,7 +24,7 @@ const RATE_WINDOW_MS = 3000;
 const DEFAULTS = {
   currency_symbol: 'Rs',
   greeting:
-    'Hi! I can help with:\n• Order status — send your order number\n• menu\n• deals\nJust type one.',
+    'Hi! I can help with:\n• To order, reply ORDER\n• Order status — send your order number\n• menu\n• deals\nJust type one.',
   handoff_message: 'Thanks! A team member will reply to you shortly.',
 };
 
@@ -182,6 +189,34 @@ export default async function (req: Request) {
       return Math.max(0, price);
     };
 
+    const loadCategories = async () => {
+      const rows = allRows(
+        await service.entities.Category.filter(
+          { vendor_id: vendor, is_active: true },
+          { sort: 'sort_order', limit: 60 },
+        ),
+      );
+      return rows.filter((row) => row?.name);
+    };
+
+    // ── CHAT ORDERING ─────────────────────────────────────────────────────
+    // An open order session owns the conversation: a mid-order "2", "yes" or
+    // item name must never be read as a keyword. The state machine answers and
+    // places the order through createOrder once the customer confirms.
+    const activeSession = await loadActiveSession(service, vendor, sender);
+    if (activeSession) {
+      const reply = await runOrdering({
+        base44, service, vendor, sender, config, message,
+        session: activeSession,
+        itemRows: await loadAvailableItems(service, vendor),
+        categoryRows: await loadCategories(),
+        profile: await loadVendorProfile(service, vendor),
+        fmt,
+        menuUrl,
+      });
+      return Response.json({ reply });
+    }
+
     // Keywords win over any order lookup: hours, location and a request for a
     // human are never order numbers.
     if (['hour', 'time', 'open', 'close'].some((word) => lower.includes(word))) {
@@ -204,11 +239,7 @@ export default async function (req: Request) {
 
     // MENU: naming a category lists that category's available items with live
     // prices; asking for the menu generally lists the categories instead.
-    const categories = await service.entities.Category.filter(
-      { vendor_id: vendor, is_active: true },
-      { sort: 'sort_order', limit: 60 },
-    );
-    const categoryRows = allRows(categories).filter((row) => row?.name);
+    const categoryRows = await loadCategories();
     const spoken = normalise(message);
     const words = (value) => value.split(/[^a-z0-9]+/).filter(Boolean);
     const spokenWords = new Set(words(spoken));
@@ -296,6 +327,23 @@ export default async function (req: Request) {
         ),
       );
       if (order) return Response.json({ reply: buildStatusReply(order, config) });
+    }
+
+    // START AN ORDER: an explicit request to order, or a quantity of an item,
+    // opens a session instead of falling through to the status/greeting reply.
+    // Placed before the recent-order fallback so "i want 2 zingers" from a
+    // returning customer starts an order rather than repeating their last one.
+    if (looksLikeOrderStart(message)) {
+      const reply = await runOrdering({
+        base44, service, vendor, sender, config, message,
+        session: null,
+        itemRows: await loadAvailableItems(service, vendor),
+        categoryRows,
+        profile: await loadVendorProfile(service, vendor),
+        fmt,
+        menuUrl,
+      });
+      return Response.json({ reply });
     }
 
     // Fallback: the most recent order from this phone number in the last week.
