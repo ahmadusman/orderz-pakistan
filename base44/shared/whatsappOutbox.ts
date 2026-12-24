@@ -88,6 +88,16 @@ export function fillPlaceholders(template: any, vars: Record<string, any>): stri
 // Where this order's update goes: its own chat identity first, else the phone
 // → sender map. Empty string means "no WhatsApp contact known".
 export async function resolveWaSender(base44: any, vendor: string, order: any): Promise<string> {
+  // Route by PHONE NUMBER, never the WhatsApp contact/display name. The store
+  // phone often has the customer saved as a contact, so the inbound chat shows a
+  // NAME (e.g. "Orderz") — but the order always carries the real number, and the
+  // bridge app caches each chat's reply handle under that number too. Digits
+  // only, taken from customer_phone, so the server key and the app key match.
+  const phoneDigits = String(order?.customer_phone || '').replace(/\D/g, '');
+  if (phoneDigits.length >= 9) return phoneDigits;
+
+  // Legacy fallback only (order with no usable phone): the stored chat id, then
+  // the phone → chat map.
   const direct = String(order?.wa_sender || '').trim();
   if (direct) return direct;
   const phone = normalizePhone(order?.customer_phone);
@@ -177,8 +187,12 @@ export async function linkOrderChat(
     if (!order) return null;
 
     if (!String(order.wa_sender || '').trim()) {
-      await db.entities.Order.update(order.id, { wa_sender: chat });
-      order.wa_sender = chat;
+      // Stamp the PHONE NUMBER (digits) as the chat identity, not the contact
+      // display name the app happened to see — so status updates route by number.
+      const phoneDigits = String(order.customer_phone || '').replace(/\D/g, '');
+      const stamp = phoneDigits.length >= 9 ? phoneDigits : chat;
+      await db.entities.Order.update(order.id, { wa_sender: stamp });
+      order.wa_sender = stamp;
     }
     await rememberWhatsAppContact(service, vendor, order.customer_phone, chat).catch(() => {});
     return order;
