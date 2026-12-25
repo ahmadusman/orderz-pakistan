@@ -25,6 +25,9 @@ export default function PosLoyaltyRedeem({
   const [error, setError] = useState(null);
   const [member, setMember] = useState(null);
   const [rewards, setRewards] = useState([]);
+  // Stage C: after a reward is held, the customer must approve it with their PIN
+  // on their display before the sale can commit. While that's pending we poll.
+  const [pendingPin, setPendingPin] = useState(null);
   const scanRef = useRef(null);
 
   // A barcode scanner types the code and presses Enter.
@@ -76,7 +79,7 @@ export default function PosLoyaltyRedeem({
         items,
         idempotency_key: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       });
-      onApplied?.({
+      const result = {
         member_code: data.member_code,
         reservation_id: data.reservation_id,
         reward_id: data.reward_id,
@@ -85,11 +88,61 @@ export default function PosLoyaltyRedeem({
         discount_amount: data.discount_amount,
         grant: data.grant,
         available_points: data.available_points,
-      });
+      };
+      // Stage C: at the till the hold is PIN-gated — don't apply the discount
+      // until the customer approves on their display. Kiosks/older flows that
+      // don't gate just apply straight away.
+      if (data.needs_pin) {
+        setPendingPin({ reservation_id: data.reservation_id, reward_name: data.reward_name, result });
+      } else {
+        onApplied?.(result);
+      }
     } catch (e) {
       setError(e?.response?.data?.error || e.message || 'The reward could not be applied.');
     } finally {
       setApplyingId(null);
+    }
+  };
+
+  // Poll until the customer approves (or the hold is released/expired) on their
+  // display. On approval, apply the discount to the sale.
+  useEffect(() => {
+    if (!pendingPin) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const data = await invoke({ action: 'loyalty_status', reservation_id: pendingPin.reservation_id });
+        if (!alive) return;
+        if (data.status === 'approved') {
+          onApplied?.(pendingPin.result);
+          setPendingPin(null);
+          return;
+        }
+        if (data.reservation_status && data.reservation_status !== 'reserved') {
+          setPendingPin(null);
+          setError('The redemption was not completed. Please try again.');
+        }
+      } catch {
+        /* keep waiting; the next tick retries */
+      }
+    };
+    tick();
+    const id = setInterval(tick, 2500);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [pendingPin]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cancelPending = async () => {
+    const rid = pendingPin?.reservation_id;
+    setPendingPin(null);
+    if (rid) {
+      try {
+        await invoke({ action: 'release', reservation_id: rid });
+      } catch {
+        /* the hold expires on its own */
+      }
     }
   };
 
@@ -102,6 +155,28 @@ export default function PosLoyaltyRedeem({
     }
     onCleared?.();
   };
+
+  // ── Waiting for the customer to approve on their display ──
+  if (pendingPin) {
+    return (
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-center space-y-3">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-600 mx-auto" />
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Waiting for customer approval</p>
+          <p className="text-xs text-slate-600 mt-1">
+            Ask the customer to approve <b>{pendingPin.reward_name || 'the reward'}</b> with their PIN on their screen.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={cancelPending}
+          className="text-xs text-slate-500 hover:text-slate-700 underline"
+        >
+          Cancel redemption
+        </button>
+      </div>
+    );
+  }
 
   // ── An applied reward: show what it is worth and how to drop it ──
   if (applied) {
