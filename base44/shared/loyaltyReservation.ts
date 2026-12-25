@@ -234,6 +234,11 @@ export async function reserveReward(
       discount_type: args.discountType,
       discount_value: num(args.discountValue),
       status: 'reserved',
+      // The customer must approve this redemption with their PIN before it can
+      // be committed (see claimReservation). verifyLoyaltyPin flips this to
+      // 'approved' once the customer enters the correct PIN (on the POS
+      // customer-display, or in their own app).
+      pin_confirm_status: 'awaiting',
       expires_at: new Date(Date.now() + ttl).toISOString(),
       idempotency_key: idempotencyKey || '',
       // Frozen proof of what the reward was priced against, so the commit can
@@ -289,6 +294,19 @@ export async function claimReservation(
     );
     if (num(lapse?.updated) === 1) await freeHold(base44, row.wallet_id, row.points_held);
     return { ok: false, status: 409, error: 'This reward reservation expired. Please re-apply the reward.' };
+  }
+
+  // PIN REDEMPTION GATE: the hold can be spent only after the customer has
+  // approved it with their PIN (verifyLoyaltyPin flips pin_confirm_status to
+  // 'approved'). Both the POS and the online/app commit claim through here, so
+  // this one check protects every path. Anything other than 'approved' —
+  // awaiting, or a field never stamped — blocks.
+  if (row.pin_confirm_status !== 'approved') {
+    return {
+      ok: false,
+      status: 428,
+      error: 'Waiting for the customer to approve this redemption with their PIN.',
+    };
   }
 
   const claim: any = await base44.asServiceRole.entities.LoyaltyReservation.updateMany(
