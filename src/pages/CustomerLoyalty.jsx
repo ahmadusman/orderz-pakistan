@@ -360,7 +360,14 @@ export default function CustomerLoyalty() {
         {/* Digital loyalty card — logged-in customers only. Anonymous visitors
             never reach the card (and never get a barcode). */}
         {currentUser && customerData && (
-          <LoyaltyCard vendor={vendor} customer={customerData} />
+          /* Show the signed-in ACCOUNT's name on the customer's own card. The
+             loyalty record is matched by phone and keeps the name from whoever
+             first ordered on that number (often a different/older name), so
+             without this the customer sees a stale name instead of their own. */
+          <LoyaltyCard
+            vendor={vendor}
+            customer={{ ...customerData, customer_name: currentUser.full_name || customerData.customer_name }}
+          />
         )}
 
         {/* Gamified Loyalty Progress */}
