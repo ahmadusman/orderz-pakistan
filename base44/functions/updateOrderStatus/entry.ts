@@ -307,6 +307,7 @@ async function switchToPickup(base44: any, user: any, body: any) {
     // refund workflow (manageOrderIssue) BEFORE this action — money never
     // moves in this function.
   }
+  
   const { order: updated } = await setOrderStatus({
     base44,
     order,
