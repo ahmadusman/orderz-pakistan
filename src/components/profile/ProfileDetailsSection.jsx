@@ -38,13 +38,16 @@ export default function ProfileDetailsSection({ user, onSaved }) {
     setError('');
     setSaving(true);
     try {
-      await base44.auth.updateMe({
+      const payload = {
         full_name: form.full_name.trim(),
         customer_phone: form.customer_phone.trim(),
         customer_whatsapp: form.customer_whatsapp.trim(),
-      });
-      const fresh = await base44.auth.me();
-      onSaved?.(fresh);
+      };
+      await base44.auth.updateMe(payload);
+      // Hand the parent the saved values directly. Re-reading auth.me() right
+      // after updateMe can return a cached/stale user, which would snap the
+      // fields back to the old values ("saves then reverts").
+      onSaved?.({ ...(user || {}), ...payload });
       toast.success('Details saved');
     } catch (e) {
       setError(e?.message || 'Could not save your details. Please try again.');
