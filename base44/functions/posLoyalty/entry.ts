@@ -28,6 +28,67 @@ import { releaseReservation } from '../../shared/loyaltyReservation.ts';
 import { loyaltyEntitled, LOYALTY_PLAN_ERROR } from '../../shared/loyaltyPlan.ts';
 import { scopeIdForVendor } from '../../shared/restaurantGroup.ts';
 
+// Stage C — POS PIN redemption: after the till holds a reward, push the pending
+// redemption to the customer's display so they approve it with their PIN on
+// their own screen (the cashier screen never shows the pad). Mirrors udhaar's
+// pushAuthToDisplay; the PIN is verified from the display by manageUdhaarAuth
+// (loyalty_verify / loyalty_set_pin), which flips the hold to pin_confirm_status
+// 'approved' — the same gate claimReservation enforces at commit.
+async function pushLoyaltyAuthToDisplay(
+  base44: any,
+  args: { terminalId: string; vendorId: string; reservation: any; rewardName: string },
+): Promise<void> {
+  const { terminalId, vendorId, reservation, rewardName } = args;
+  if (!terminalId || !reservation?.id) return;
+
+  // The Customer that holds the PIN (same PIN as udhaar), by phone within vendor.
+  const phone = String(reservation.customer_phone || '');
+  let customer: any = null;
+  if (phone) {
+    const exact = await base44.asServiceRole.entities.Customer.filter({ vendor_id: vendorId, customer_phone: phone });
+    customer = (Array.isArray(exact) ? exact : exact?.items || [])[0] || null;
+    if (!customer) {
+      const tail = phone.replace(/\D/g, '').slice(-10);
+      if (tail.length >= 7) {
+        const all = await base44.asServiceRole.entities.Customer.filter({ vendor_id: vendorId }, { limit: 500 });
+        const rows = Array.isArray(all) ? all : all?.items || [];
+        customer = rows.find((c: any) => String(c.customer_phone || '').replace(/\D/g, '').endsWith(tail)) || null;
+      }
+    }
+  }
+  const hasPin = !!(customer && customer.udhaar_pin_set && customer.udhaar_pin_hash);
+
+  // The terminal's newest still-open display link (same rule as udhaar).
+  const live = await base44.asServiceRole.entities.CustomerDisplaySession.filter(
+    { terminal_id: terminalId, status: 'live' },
+    { sort: '-created_date', limit: 10 },
+  );
+  const rows = Array.isArray(live) ? live : live?.items || [];
+  const now = Date.now();
+  const session = rows.find((s: any) => !s.expires_at || new Date(s.expires_at).getTime() > now);
+  if (!session) return;
+
+  await base44.asServiceRole.entities.CustomerDisplaySession.updateMany(
+    { id: session.id, status: 'live' },
+    {
+      $set: {
+        loyalty_auth: {
+          reservation_id: reservation.id,
+          customer_id: customer?.id || '',
+          customer_name: customer?.customer_name || '',
+          reward_name: rewardName || '',
+          points: Number(reservation.points_held) || 0,
+          status: hasPin ? 'awaiting_pin' : 'awaiting_enrollment',
+          needs_enrollment: !hasPin,
+          attempts_left: 5,
+          locked_until: customer?.udhaar_pin_locked_until || '',
+          expires_at: reservation.expires_at || '',
+        },
+      },
+    },
+  );
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -37,6 +98,7 @@ Deno.serve(async (req) => {
     // ── Who is asking: a till (terminal token) or a kiosk (vendor) ──
     let vendorId = '';
     let source = '';
+    let terminalId = '';
     if (body?.terminal_token) {
       const terminals = await base44.asServiceRole.entities.POSTerminal.filter({
         terminal_token: String(body.terminal_token),
@@ -46,6 +108,7 @@ Deno.serve(async (req) => {
         return Response.json({ error: 'Invalid or inactive terminal' }, { status: 404 });
       }
       vendorId = terminal.vendor_id;
+      terminalId = terminal.id;
       source = 'pos';
     } else if (body?.surface === 'kiosk' && body?.vendor_id) {
       const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({
@@ -172,8 +235,22 @@ Deno.serve(async (req) => {
       });
       if (!applied.ok) return Response.json({ error: applied.error }, { status: applied.status });
 
+      // Stage C: the hold is created pin_confirm_status 'awaiting' — it can't be
+      // committed until the customer approves it with their PIN on the display.
+      // Push the pad to the till's customer display (best-effort). The till then
+      // polls `loyalty_status`.
+      if (source === 'pos') {
+        await pushLoyaltyAuthToDisplay(base44, {
+          terminalId,
+          vendorId,
+          reservation: applied.reservation,
+          rewardName: applied.reward?.reward_name || '',
+        }).catch(() => {});
+      }
+
       return Response.json({
         success: true,
+        needs_pin: source === 'pos',
         reservation_id: applied.reservation.id,
         member_code: normalizeMemberCode(body?.member_code),
         reward_id: applied.reward.id,
@@ -187,6 +264,22 @@ Deno.serve(async (req) => {
     }
 
     // ── RELEASE: the reward was removed or the sale was voided ──
+    // ── TILL: poll whether the customer has approved the redemption on their
+    // display. Not plan-gated — the till must always be able to watch a hold. ──
+    if (action === 'loyalty_status') {
+      const rid = String(body?.reservation_id || '').trim();
+      if (!rid) return Response.json({ error: 'reservation_id is required' }, { status: 400 });
+      const rows = await base44.asServiceRole.entities.LoyaltyReservation.filter({ id: rid });
+      const r = (Array.isArray(rows) ? rows : rows?.items || [])[0];
+      if (!r) return Response.json({ error: 'Redemption not found' }, { status: 404 });
+      return Response.json({
+        success: true,
+        status: r.pin_confirm_status || 'awaiting',
+        reservation_status: r.status || '',
+        expired: !!(r.expires_at && new Date(r.expires_at).getTime() < Date.now()),
+      });
+    }
+
     if (action === 'release') {
       const reservationId = String(body?.reservation_id || '').trim();
       if (!reservationId) return Response.json({ error: 'reservation_id is required' }, { status: 400 });
