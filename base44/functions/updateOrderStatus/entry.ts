@@ -7,6 +7,7 @@ import { customerCancelFailedGate } from '../../shared/customerCancelGate.ts';
 import { switchPaymentMethodGate } from '../../shared/switchPaymentGate.ts';
 import { manualVerificationWorkGate } from '../../shared/manualPayments.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { enqueueStatusUpdate } from '../../shared/whatsappOutbox.ts';
 import { fulfilmentOf, isDeliveryFulfilment } from '../../shared/fulfilment.ts';
 
 // The ONE gated entry for order status changes. Every writer that can move an
@@ -25,6 +26,20 @@ const ALLOWED_STATUSES = [
   'scheduled', 'pending', 'confirmed', 'preparing', 'ready',
   'out_for_delivery', 'delivered', 'cancelled',
 ];
+
+// Queue the automatic WhatsApp status update for the customer. STRICTLY
+// best-effort: it can never throw, block, or fail the status change that
+// triggered it. Idempotent at the queue level (one row per order + status), so
+// calling it here is safe even if a downstream writer also enqueues — the
+// second call is a no-op. Added here directly because the deployed
+// orderStatusWriter.setOrderStatus does not enqueue on its own.
+async function queueWhatsAppUpdate(base44: any, order: any, status: string) {
+  try {
+    await enqueueStatusUpdate({ base44, order: { ...(order || {}), status }, status });
+  } catch (e) {
+    console.error('updateOrderStatus: WhatsApp enqueue failed:', (e as Error).message);
+  }
+}
 
 export default async function (req: Request) {
   try {
@@ -172,6 +187,11 @@ async function setStatus(base44: any, user: any, body: any) {
     force: true,
   });
 
+  // Automatic customer WhatsApp update for this status change. Best-effort and
+  // idempotent — see queueWhatsAppUpdate. ('cancelled' is simply not in the
+  // vendor's notify list, so it queues nothing.)
+  await queueWhatsAppUpdate(base44, updated || order, status);
+
   // Cancelling ends any rider assignment: the live in-house dispatch is
   // cancelled, the rider goes back to 'available' and the order's rider
   // mirror is emptied — the dispatch is the source of truth.
@@ -300,6 +320,9 @@ async function switchToPickup(base44: any, user: any, body: any) {
     reason: 'switched to pickup',
     force: true,
   });
+
+  // The order moved to 'ready' — queue that customer update too (best-effort).
+  await queueWhatsAppUpdate(base44, updated || order, 'ready');
 
   // The order is no longer a delivery: end the rider assignment with it —
   // dispatch cancelled, rider released, mirror emptied.
