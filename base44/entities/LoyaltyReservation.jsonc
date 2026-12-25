@@ -88,6 +88,19 @@
       "format": "date-time",
       "description": "When the hold lapses. A reserved row past this instant is swept to expired and its points freed \u2014 on the next reserve, or by the order path trying to claim it."
     },
+    "pin_confirm_status": {
+      "type": "string",
+      "enum": [
+        "awaiting",
+        "approved"
+      ],
+      "default": "awaiting",
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "description": "Redemption PIN gate. Every hold is created 'awaiting'; the customer approves it with their PIN (redeemLoyaltyPoints pin_verify / pin_set, which reuses the udhaar PIN), flipping it to 'approved'. claimReservation refuses to commit any hold that is not 'approved', so a customer's points can never be spent without their PIN \u2014 at the POS or in the app."
+    },
     "idempotency_key": {
       "type": "string",
       "description": "Client key for the apply attempt. A retry of the same apply returns this same reservation instead of holding the points twice."
