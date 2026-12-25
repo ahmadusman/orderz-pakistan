@@ -22,7 +22,7 @@ import { menuGridClass } from '@/lib/menuGrid';
 import { selectSpecialOffers } from '@/lib/specialOffers';
 import { invokeErrorMessage, orderErrorMessage } from '@/lib/orderErrorMessage';
 import { validateCustomerOrder } from '@/lib/validateOrder';
-import { prefillOrderForm, mergePrefill } from '@/lib/customerCheckoutPrefill';
+import { prefillOrderForm, mergePrefill, loadLocalContact, saveLocalContact } from '@/lib/customerCheckoutPrefill';
 import { getBannerSize } from '@/lib/bannerSize';
 import { taxAmountFor } from '@/lib/taxCalc';
 import { vendorTaxFor } from '@/lib/taxAuthority';
@@ -144,7 +144,21 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [cart, setCart] = useState([]);
+  // Restore the cart saved for this store (read synchronously from the URL's
+  // ?vendor so there is no empty-first-render race). In-memory state alone
+  // resets whenever the page remounts — e.g. opening the cart/checkout view and
+  // pressing Back — which is why the cart looked "emptied".
+  const [cart, setCart] = useState(() => {
+    try {
+      const vid = new URLSearchParams(window.location.search).get('vendor');
+      if (!vid) return [];
+      const raw = localStorage.getItem(`cart:${vid}`);
+      const saved = raw ? JSON.parse(raw) : null;
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
   const [showItemDialog, setShowItemDialog] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [showCheckout, setShowCheckout] = useState(false);
@@ -288,6 +302,25 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
     };
     checkAuth();
   }, []);
+
+  // Carry the customer's contact over from last time on THIS device, so they
+  // never re-type name / phone / address every order. Works for a guest and for
+  // a signed-in user alike, and does not depend on the account being able to
+  // store the phone. mergePrefill only fills fields still blank, so it never
+  // clobbers anything the customer has already typed this visit.
+  useEffect(() => {
+    if (previewMode) return;
+    const local = loadLocalContact(vendorId);
+    if (local) setOrderForm(prev => mergePrefill(prev, local));
+  }, [vendorId]);
+
+  // Persist the cart for this store whenever it changes, so it survives opening
+  // the cart/checkout and pressing Back, or a reload. Cleared to [] on a
+  // completed order, which simply saves an empty cart.
+  useEffect(() => {
+    if (previewMode || !vendorId) return;
+    try { localStorage.setItem(`cart:${vendorId}`, JSON.stringify(cart || [])); } catch { /* ignore */ }
+  }, [cart, vendorId]);
 
   // PWA Install Prompt (app surface only — never on the public web menu)
   useEffect(() => {
@@ -757,6 +790,9 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
   // Save customer phone to their profile if logged in (best-effort, non-blocking).
   const persistCustomerPhone = async (orderData) => {
     if (previewMode) return;
+    // Remember the contact on THIS device (guest or signed-in) so it prefills
+    // next time — the reliable half of the "don't make me re-type it" fix.
+    saveLocalContact(vendorId, orderData);
     if (currentUser && orderData.customer_phone) {
       try {
         await base44.auth.updateMe({
