@@ -19,6 +19,148 @@ function money(value, currency) {
   return `${currency || ''} ${(Number(value) || 0).toFixed(2)}`;
 }
 
+// ── LOYALTY REDEMPTION PIN PAD (Stage C) ──
+// Self-contained so it never touches the udhaar pad. Renders ONLY on the
+// customer's own display and posts the PIN straight to the server, which hashes
+// it; the cashier till only learns an approval exists, never the PIN. It
+// approves a LoyaltyReservation via manageUdhaarAuth (loyalty_verify /
+// loyalty_set_pin), which flips pin_confirm_status to 'approved'.
+const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
+
+function LoyaltyPinPad({ token, la }) {
+  const needEnroll = !!la.needs_enrollment;
+  const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [stage, setStage] = useState(needEnroll ? 'set' : 'enter'); // set | setConfirm | enter
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+
+  const active = stage === 'setConfirm' ? confirmPin : pin;
+  const setActive = (v) => (stage === 'setConfirm' ? setConfirmPin : setPin)(v);
+
+  const press = (k) => {
+    if (busy) return;
+    setError('');
+    if (k === 'back') return setActive(active.slice(0, -1));
+    if (k === 'clear') return setActive('');
+    if (active.length < 6) setActive(active + k);
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    setError('');
+    if (stage === 'set') {
+      if (!/^\d{4,6}$/.test(pin)) return setError('Choose a PIN of 4 to 6 digits.');
+      setStage('setConfirm');
+      setConfirmPin('');
+      return;
+    }
+    if (stage === 'setConfirm') {
+      if (pin !== confirmPin) {
+        setError('The two PINs do not match. Try again.');
+        setPin('');
+        setConfirmPin('');
+        setStage('set');
+        return;
+      }
+    } else if (!/^\d{4,6}$/.test(pin)) {
+      return setError('Enter your PIN.');
+    }
+    setBusy(true);
+    try {
+      const res = await base44.functions.invoke('manageUdhaarAuth', {
+        action: stage === 'enter' ? 'loyalty_verify' : 'loyalty_set_pin',
+        session_token: token,
+        pin,
+      });
+      const d = res.data || {};
+      if (d.ok && d.status === 'approved') {
+        setDone(true);
+        return;
+      }
+      if (d.status === 'needs_enrollment') {
+        setStage('set');
+        setPin('');
+        setConfirmPin('');
+        setError('Create a PIN to approve this redemption.');
+        return;
+      }
+      if (d.status === 'already_set') {
+        setStage('enter');
+        setPin('');
+        setConfirmPin('');
+        setError('A PIN already exists for this account — enter it.');
+        return;
+      }
+      setPin('');
+      setConfirmPin('');
+      setError(d.error || 'That PIN was not accepted.');
+    } catch (e) {
+      setPin('');
+      setConfirmPin('');
+      setError(e?.response?.data?.error || 'That PIN was not accepted.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <div className="bg-white rounded-2xl shadow-sm p-8 text-center">
+        <CheckCircle className="w-12 h-12 text-green-500 mx-auto" />
+        <p className="mt-3 text-base font-bold text-slate-900">Redemption approved</p>
+        <p className="mt-1 text-sm text-slate-500">You can hand the phone back to the cashier.</p>
+      </div>
+    );
+  }
+
+  const label =
+    stage === 'setConfirm' ? 'Re-enter your new PIN' : stage === 'set' ? 'Create a PIN' : 'Enter your PIN';
+  const cta = stage === 'enter' ? 'Approve' : stage === 'set' ? 'Next' : 'Set PIN & approve';
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
+      <div className="text-center">
+        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Approve redemption</p>
+        <p className="mt-1 text-base font-bold text-slate-900">{la.reward_name || 'Reward'}</p>
+        {la.points ? <p className="text-sm text-slate-500">{la.points} points</p> : null}
+      </div>
+      <p className="text-center text-sm font-medium text-slate-700">{label}</p>
+      <div className="flex items-center justify-center gap-2.5 h-8">
+        {Array.from({ length: Math.max(4, active.length) }).map((_, i) => (
+          <span
+            key={i}
+            className={`w-3 h-3 rounded-full ${i < active.length ? 'bg-slate-900' : 'bg-slate-200'}`}
+          />
+        ))}
+      </div>
+      {error ? <p className="text-center text-sm text-red-600">{error}</p> : null}
+      <div className="grid grid-cols-3 gap-2">
+        {PAD_KEYS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => press(k)}
+            disabled={busy}
+            className="h-14 rounded-xl bg-slate-100 text-xl font-semibold text-slate-900 active:bg-slate-200 disabled:opacity-50"
+          >
+            {k === 'back' ? '⌫' : k === 'clear' ? 'C' : k}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={submit}
+        disabled={busy}
+        className="w-full h-12 rounded-xl bg-emerald-600 text-white font-semibold disabled:opacity-60 flex items-center justify-center"
+      >
+        {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : cta}
+      </button>
+    </div>
+  );
+}
+
 export default function CustomerDisplay() {
   const token = new URLSearchParams(window.location.search).get('token') || '';
 
@@ -163,6 +305,45 @@ export default function CustomerDisplay() {
 
   const member = display.member;
   const currency = display.currency;
+
+  // ── LOYALTY REDEMPTION PIN ──
+  // The till is redeeming a reward for this customer; approve it here with the
+  // PIN. Full-screen pad like the udhaar one — the cashier screen never shows it.
+  const loyaltyAuth = display.loyalty;
+  if (
+    loyaltyAuth &&
+    loyaltyAuth.reservation_id &&
+    !['approved', 'consumed', 'expired'].includes(String(loyaltyAuth.status || ''))
+  ) {
+    return (
+      <div className="min-h-screen bg-slate-100">
+        <div className="max-w-md mx-auto px-4 py-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center">
+              <Store className="w-4 h-4 text-white" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900 truncate">
+                {display.store_name || 'Loyalty PIN'}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {loyaltyAuth.customer_name
+                  ? `Redeem for ${loyaltyAuth.customer_name}`
+                  : 'Approve your redemption'}
+              </p>
+            </div>
+          </div>
+
+          <LoyaltyPinPad token={token} la={loyaltyAuth} />
+
+          <p className="text-center text-[11px] text-slate-500 leading-relaxed px-4">
+            This PIN approves spending your loyalty points. It is stored as a
+            one-way hash — staff can reset it, but never see it.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // ── PIN ENROLLMENT ONLY ──
   // The customer record asked this customer to set their Udhaar PIN: there is
