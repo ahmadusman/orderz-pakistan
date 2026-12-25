@@ -63,9 +63,15 @@ export default function CustomerAccount() {
     mutationFn: async (data) => {
       await base44.auth.updateMe(data);
     },
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
+      // Reflect the saved values immediately. Do NOT re-read auth.me() here:
+      // right after updateMe it can return a cached/stale user, which would
+      // clobber the field straight back to the old name — exactly the "it saves
+      // then reverts" bug. invalidateQueries refreshes the rest in the
+      // background; a later natural load picks up the server copy.
+      setUser((u) => ({ ...(u || {}), ...variables }));
+      setProfileForm((f) => ({ ...f, ...variables }));
       queryClient.invalidateQueries();
-      loadUser();
       toast.success('Profile updated successfully!');
     },
     onError: (error) => {
