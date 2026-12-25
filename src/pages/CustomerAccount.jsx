@@ -61,7 +61,10 @@ export default function CustomerAccount() {
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data) => {
-      await base44.auth.updateMe(data);
+      // Update our OWN User record directly. auth.updateMe silently drops
+      // full_name (it "saves" then reverts), but a scoped self-update on the
+      // User entity persists the name.
+      await base44.entities.User.update(user.id, data);
     },
     onSuccess: (_result, variables) => {
       // Reflect the saved values immediately. Do NOT re-read auth.me() here:
