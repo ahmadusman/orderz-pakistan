@@ -38,6 +38,19 @@ export default function CustomerProfile() {
     return () => { alive = false; };
   }, []);
 
+  // Trap the device / browser Back button. Reaching this screen goes through the
+  // platform login redirect, which leaves the login page directly behind us in
+  // history — so a plain Back would bounce into login and loop. Push a sentinel
+  // entry and, when Back pops it, route to the store's menu instead (the "main
+  // app" the customer expects).
+  useEffect(() => {
+    const target = paramVendorId ? `/AppMenu?vendor=${paramVendorId}` : '/';
+    try { window.history.pushState(null, '', window.location.href); } catch { /* ignore */ }
+    const onPop = () => navigate(target, { replace: true });
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [paramVendorId, navigate]);
+
   // Which store's loyalty to show: the one the customer came from, otherwise
   // the store they ordered from last (their own orders only).
   const { data: lastVendorId } = useQuery({
@@ -110,7 +123,12 @@ export default function CustomerProfile() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+              // Always go to the app menu, never browser-back: reaching the
+              // profile often goes through the platform login redirect, so the
+              // previous history entry is the login page — navigate(-1) would
+              // bounce there and loop straight back in. Go to the store's menu
+              // (replace, so Back from the menu then leaves the app cleanly).
+              onClick={() => navigate(vendorId ? `/AppMenu?vendor=${vendorId}` : '/', { replace: true })}
               aria-label="Back"
               className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
               style={{ background: 'color-mix(in srgb, var(--of-color-text) 6%, transparent)' }}
