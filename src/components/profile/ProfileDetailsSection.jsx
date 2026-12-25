@@ -43,10 +43,10 @@ export default function ProfileDetailsSection({ user, onSaved }) {
         customer_phone: form.customer_phone.trim(),
         customer_whatsapp: form.customer_whatsapp.trim(),
       };
-      await base44.auth.updateMe(payload);
-      // Hand the parent the saved values directly. Re-reading auth.me() right
-      // after updateMe can return a cached/stale user, which would snap the
-      // fields back to the old values ("saves then reverts").
+      // Update our OWN User record directly. auth.updateMe silently drops
+      // full_name (it "saves" then reverts); a scoped self-update persists it.
+      await base44.entities.User.update(user.id, payload);
+      // Hand the parent the saved values directly (no stale auth.me() re-read).
       onSaved?.({ ...(user || {}), ...payload });
       toast.success('Details saved');
     } catch (e) {
