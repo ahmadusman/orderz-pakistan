@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { LogOut, Star, ArrowLeft } from 'lucide-react';
+import { LogOut, Star, ArrowLeft, MessageCircle } from 'lucide-react';
 import ProfileDetailsSection from '@/components/profile/ProfileDetailsSection';
 import ProfileAddressesSection from '@/components/profile/ProfileAddressesSection';
 import ProfileLoyaltySection from '@/components/profile/ProfileLoyaltySection';
@@ -162,6 +162,48 @@ export default function CustomerProfile() {
           />
 
           <ProfileOrderHistorySection user={user} />
+
+          {/* WhatsApp order-updates opt-in. Messaging the store first opens the
+              chat so the store's WhatsApp can push status updates back, and
+              keeps the store's number from being flagged for unsolicited
+              messages. "status" falls through to the recent-order lookup in
+              whatsappAutoReply, so the customer gets their latest status at once. */}
+          {vendorProfile?.vendor_whatsapp && (
+            <section
+              className="p-4 sm:p-5"
+              style={{ background: 'var(--of-color-card)', border: '1px solid var(--of-color-card-border)', borderRadius: 18 }}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                  style={{ background: 'rgba(37,211,102,0.12)' }}
+                >
+                  <MessageCircle className="w-5 h-5" style={{ color: '#25D366' }} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-bold" style={{ color: 'var(--of-color-text)' }}>
+                    Order updates on WhatsApp
+                  </h2>
+                  <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--of-color-text-muted)' }}>
+                    Want live updates for your orders? Send us <b>“status”</b> on WhatsApp
+                    {vendorProfile.vendor_store_name ? ` at ${vendorProfile.vendor_store_name}` : ''}.
+                    We’ll reply with your latest order’s status and keep you posted as it’s confirmed,
+                    prepared and delivered.
+                  </p>
+                  <a
+                    href={`https://wa.me/${String(vendorProfile.vendor_whatsapp).replace(/\D/g, '')}?text=status`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 mt-3 w-full sm:w-auto px-4 py-2.5 rounded-xl text-sm font-semibold"
+                    style={{ background: '#25D366', color: '#ffffff' }}
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Send “status” on WhatsApp
+                  </a>
+                </div>
+              </div>
+            </section>
+          )}
 
           <ProfileLoyaltySection
             points={points}
