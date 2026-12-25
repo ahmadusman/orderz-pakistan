@@ -159,6 +159,51 @@
         }
       }
     },
+    "loyalty_auth": {
+      "type": "object",
+      "description": "The loyalty-redemption PIN pad currently on this display: a reward the till is redeeming for this customer, awaiting their PIN. The customer's phone renders the pad from this; the cashier terminal never shows it. Mirrors udhaar_auth but approves a LoyaltyReservation (points), not a credit charge.",
+      "properties": {
+        "reservation_id": {
+          "type": "string",
+          "description": "LoyaltyReservation id the display approves. claimReservation (commit) refuses to spend the held points until this reservation's pin_confirm_status is 'approved'."
+        },
+        "customer_id": {
+          "type": "string",
+          "description": "The Customer whose PIN approves this redemption. Written server-side \u2014 the display may only approve with this customer's PIN."
+        },
+        "customer_name": {
+          "type": "string"
+        },
+        "reward_name": {
+          "type": "string",
+          "description": "Reward being redeemed, for display on the pad."
+        },
+        "points": {
+          "type": "number",
+          "description": "Points this redemption will spend, for display on the pad."
+        },
+        "status": {
+          "type": "string",
+          "description": "awaiting_pin | awaiting_enrollment | approved | failed | expired | consumed"
+        },
+        "needs_enrollment": {
+          "type": "boolean",
+          "description": "True = this customer has no PIN yet, so the display asks them to set one (which approves the redemption)."
+        },
+        "attempts_left": {
+          "type": "number",
+          "description": "Wrong PINs still allowed before lockout."
+        },
+        "locked_until": {
+          "type": "string",
+          "description": "While in the future the customer's PIN is locked and no entry is accepted."
+        },
+        "expires_at": {
+          "type": "string",
+          "description": "After this instant the approval window is closed and the hold must be re-applied."
+        }
+      }
+    },
     "expires_at": {
       "type": "string",
       "format": "date-time",
