@@ -6,6 +6,7 @@ import { computeOrderTotals, discountedBase } from '../../shared/orderPricing.ts
 import { checkRewardEligibility, tierLadderFrom } from '../../shared/loyaltyRewardRules.ts';
 import { loyaltyEntitled, LOYALTY_PLAN_ERROR } from '../../shared/loyaltyPlan.ts';
 import { scopeIdForVendor } from '../../shared/restaurantGroup.ts';
+import { verifyPin, isValidPin, hashPin, newPinSalt } from '../../shared/udhaarPin.ts';
 
 // Customer-facing loyalty reward APPLY. Called from the checkout popup when a
 // logged-in customer picks a reward for their order.
@@ -38,6 +39,31 @@ import { scopeIdForVendor } from '../../shared/restaurantGroup.ts';
 
 function rowsOf(res: any): any[] {
   return Array.isArray(res) ? res : (res?.items || []);
+}
+
+// ── Loyalty-redemption PIN gate (reuses the SAME customer PIN as udhaar) ──────
+const MAX_PIN_FAILS = 5;                 // cumulative wrong PINs before lockout
+const PIN_LOCK_MS = 15 * 60 * 1000;      // lockout duration — matches udhaar
+
+function digitsOf(v: any): string {
+  return String(v || '').replace(/\D/g, '');
+}
+
+// The Customer record that holds the PIN for a wallet's phone, within the REAL
+// vendor (the PIN lives per vendor + phone, like udhaar). Exact phone first,
+// then a last-10-digits match so formatting differences still resolve.
+async function customerForPin(base44: any, vendor_id: string, phone: string): Promise<any> {
+  if (!vendor_id || !phone) return null;
+  const exact = rowsOf(
+    await base44.asServiceRole.entities.Customer.filter({ vendor_id, customer_phone: phone }),
+  )[0];
+  if (exact) return exact;
+  const tail = digitsOf(phone).slice(-10);
+  if (tail.length < 7) return null;
+  const all = rowsOf(
+    await base44.asServiceRole.entities.Customer.filter({ vendor_id }, { limit: 500 }),
+  );
+  return all.find((c: any) => digitsOf(c.customer_phone).endsWith(tail)) || null;
 }
 
 /**
@@ -213,6 +239,112 @@ export default async function(req: Request): Promise<Response> {
         reason: body.reason || 'customer_removed',
       });
       return Response.json({ ok: true, ...released });
+    }
+
+    // ── PIN GATE: approve a held redemption with the customer's PIN ──────────
+    // A hold is created pin_confirm_status:'awaiting' (shared/loyaltyReservation
+    // .ts) and can only be committed once approved here. Same PIN as udhaar,
+    // stored on the Customer record (keyed by vendor + phone), shared lockout.
+    if (action === 'pin_status' || action === 'pin_verify' || action === 'pin_set') {
+      const reservationId = String(body.reservation_id || '').trim();
+      if (!reservationId) return Response.json({ error: 'reservation_id is required' }, { status: 400 });
+
+      const row = rowsOf(
+        await base44.asServiceRole.entities.LoyaltyReservation.filter({ id: reservationId }),
+      )[0];
+      if (!row) {
+        return Response.json({ error: 'No reward hold found. Please re-apply the reward.' }, { status: 404 });
+      }
+      // Only the customer the hold belongs to may approve it (app path).
+      if (scope === 'own' && (!row.customer_user_id || row.customer_user_id !== user.id)) {
+        return Response.json({ error: 'This redemption can only be approved by the customer it belongs to.' }, { status: 403 });
+      }
+
+      const nowIso = new Date().toISOString();
+
+      if (action === 'pin_status') {
+        return Response.json({
+          status: row.pin_confirm_status || 'awaiting',
+          reservation_status: row.status,
+          expired: !!(row.expires_at && String(row.expires_at) <= nowIso),
+        });
+      }
+
+      // verify + set both require an active, unexpired hold.
+      if (row.status !== 'reserved') {
+        return Response.json({ error: 'This reward hold is no longer active. Please re-apply the reward.' }, { status: 409 });
+      }
+      if (row.expires_at && String(row.expires_at) <= nowIso) {
+        return Response.json({ error: 'This reward hold has expired. Please re-apply the reward.' }, { status: 409 });
+      }
+      if (row.pin_confirm_status === 'approved') {
+        return Response.json({ ok: true, status: 'approved' });
+      }
+
+      // ── SET PIN (first-time enrollment) ──
+      if (action === 'pin_set') {
+        const newPin = String(body.pin || '').trim();
+        if (!isValidPin(newPin)) {
+          return Response.json({ ok: false, error: 'Your PIN must be 4 to 6 digits.' }, { status: 400 });
+        }
+        let customer = await customerForPin(base44, vendor_id, String(row.customer_phone || ''));
+        if (!customer) {
+          customer = await base44.asServiceRole.entities.Customer.create({
+            vendor_id,
+            customer_phone: String(row.customer_phone || ''),
+          });
+        }
+        // Never silently overwrite an existing PIN — they must know it to change it.
+        if (customer.udhaar_pin_set && customer.udhaar_pin_hash) {
+          return Response.json({ ok: false, status: 'already_set', error: 'A PIN already exists for this account. Enter it to approve.' }, { status: 409 });
+        }
+        const salt = newPinSalt();
+        const hash = await hashPin(newPin, salt);
+        await base44.asServiceRole.entities.Customer.update(customer.id, {
+          udhaar_pin_hash: hash,
+          udhaar_pin_salt: salt,
+          udhaar_pin_set: true,
+          udhaar_pin_fail_count: 0,
+          udhaar_pin_locked_until: null,
+        });
+        await base44.asServiceRole.entities.LoyaltyReservation.update(row.id, { pin_confirm_status: 'approved' });
+        return Response.json({ ok: true, status: 'approved' });
+      }
+
+      // ── VERIFY existing PIN ──
+      const customer = await customerForPin(base44, vendor_id, String(row.customer_phone || ''));
+      if (!customer) {
+        return Response.json({ ok: false, status: 'needs_enrollment', error: 'No PIN is set for this account yet. Set your PIN, then try again.' });
+      }
+      if (customer.udhaar_pin_locked_until && new Date(customer.udhaar_pin_locked_until).getTime() > Date.now()) {
+        return Response.json({ ok: false, status: 'locked', until: customer.udhaar_pin_locked_until, error: 'Your PIN is locked after too many attempts. Please try again later or ask staff to reset it.' });
+      }
+      if (!customer.udhaar_pin_set || !customer.udhaar_pin_hash || !customer.udhaar_pin_salt) {
+        return Response.json({ ok: false, status: 'needs_enrollment', error: 'Set your PIN first, then approve the redemption.' });
+      }
+      const pin = String(body.pin || '').trim();
+      if (!isValidPin(pin)) {
+        return Response.json({ ok: false, status: 'awaiting_pin', error: 'Enter your PIN.' });
+      }
+      const matches = await verifyPin(pin, customer.udhaar_pin_salt, customer.udhaar_pin_hash);
+      if (matches) {
+        await base44.asServiceRole.entities.LoyaltyReservation.update(row.id, { pin_confirm_status: 'approved' });
+        await base44.asServiceRole.entities.Customer.update(customer.id, {
+          udhaar_pin_fail_count: 0,
+          udhaar_pin_locked_until: null,
+        });
+        return Response.json({ ok: true, status: 'approved' });
+      }
+      const fails = (Number(customer.udhaar_pin_fail_count) || 0) + 1;
+      const lockUntil = fails >= MAX_PIN_FAILS ? new Date(Date.now() + PIN_LOCK_MS).toISOString() : null;
+      await base44.asServiceRole.entities.Customer.update(customer.id, {
+        udhaar_pin_fail_count: fails,
+        udhaar_pin_locked_until: lockUntil,
+      });
+      if (lockUntil) {
+        return Response.json({ ok: false, status: 'locked', until: lockUntil, error: 'Your PIN is now locked after too many attempts.' });
+      }
+      return Response.json({ ok: false, status: 'wrong_pin', fails_left: Math.max(0, MAX_PIN_FAILS - fails), error: 'Incorrect PIN.' });
     }
 
     // ── RESERVE ───────────────────────────────────────────────────────────
