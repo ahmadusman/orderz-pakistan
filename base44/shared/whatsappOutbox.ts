@@ -238,16 +238,28 @@ async function enqueueStatusUpdateInner({ base44, order, status }: {
   }).trim();
   if (!text) return null;
 
-  const row = await db.entities.WhatsAppOutbox.create({
-    vendor_id: order.vendor_id,
-    to,
-    text,
-    order_id: order.id,
-    order_number: order.order_number || '',
-    order_status: target,
-    status: 'pending',
-    attempts: 0,
-  });
+  let row: any;
+  try {
+    row = await db.entities.WhatsAppOutbox.create({
+      vendor_id: order.vendor_id,
+      to,
+      text,
+      order_id: order.id,
+      order_number: order.order_number || '',
+      order_status: target,
+      status: 'pending',
+      attempts: 0,
+    });
+  } catch (ce: any) {
+    console.error(
+      'whatsappOutbox: OUTBOX CREATE failed',
+      '| status:', ce?.response?.status ?? ce?.status,
+      '| detail:', JSON.stringify(ce?.response?.data ?? ce?.data ?? ce?.body ?? ce?.message ?? {}),
+      '| payload:', JSON.stringify({ vendor_id: order.vendor_id, to, order_id: order.id, order_status: target, text_len: (text || '').length }),
+      '| usingServiceRole:', !!(base44?.asServiceRole?.entities),
+    );
+    throw ce;
+  }
 
   // The same trail the manual prompt writes: this status is now covered, so the
   // vendor is not asked to send it by hand as well. Appended atomically.
