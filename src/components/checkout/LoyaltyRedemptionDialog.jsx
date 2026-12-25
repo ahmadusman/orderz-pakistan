@@ -266,7 +266,13 @@ export default function LoyaltyRedemptionDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+      {/* The checkout dialog is pinned at z-index 60 as a full-screen opaque
+          surface, so this popup must sit ABOVE it or it renders hidden behind
+          the checkout. z-[70] on the content (and the backdrop below) lifts it. */}
+      <DialogContent
+        className="max-w-md max-h-[85vh] overflow-y-auto z-[70]"
+        style={{ zIndex: 70 }}
+      >
         {pinStep ? (
           /* ── PIN APPROVAL STEP ───────────────────────────────────────────── */
           <>
