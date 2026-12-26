@@ -135,6 +135,77 @@ Deno.serve(async (req) => {
       return Response.json({ ok: false, status: 'wrong_pin', fails_left: Math.max(0, 5 - fails), error: 'Incorrect PIN.' });
     }
 
+    // Same display-PIN proof as loyalty, but for a GIFT CARD. The PIN lives on
+    // the GiftCard itself (gift_pin_*); the recipient sets it on first use, and
+    // approving flips giftcard_auth.status to 'approved' so the POS redemption
+    // may debit the card. Never returns a PIN.
+    if (action === 'giftcard_verify' || action === 'giftcard_set_pin') {
+      const session = await sessionByToken(base44, body?.session_token);
+      if (!session) {
+        return Response.json({ ok: false, status: 'ended', error: 'This display session has ended. Ask the cashier for a new code.' }, { status: 409 });
+      }
+      const ga = session.giftcard_auth;
+      if (!ga || !ga.card_id) {
+        return Response.json({ ok: false, status: 'none', error: 'No gift card is waiting on this screen.' }, { status: 409 });
+      }
+      if (!rateLimit(`giftcard-pin:${session.id}`, PIN_ATTEMPT_MAX, PIN_ATTEMPT_WINDOW_MS)) {
+        return Response.json({ ok: false, status: 'throttled', error: 'Too many attempts. Wait a minute and try again.' }, { status: 429 });
+      }
+      if (ga.expires_at && new Date(ga.expires_at).getTime() < Date.now()) {
+        return Response.json({ ok: false, status: 'expired', error: 'This has expired. Ask the cashier to re-apply the card.' }, { status: 409 });
+      }
+      if (ga.status === 'approved') return Response.json({ ok: true, status: 'approved' });
+
+      const grows = await base44.asServiceRole.entities.GiftCard.filter({ id: ga.card_id });
+      const card = (Array.isArray(grows) ? grows : grows?.items || [])[0];
+      if (!card) {
+        return Response.json({ ok: false, status: 'expired', error: 'Card not found. Ask the cashier to re-apply.' }, { status: 409 });
+      }
+
+      const approve = async () => {
+        await base44.asServiceRole.entities.CustomerDisplaySession.update(session.id, {
+          giftcard_auth: { ...ga, status: 'approved', needs_enrollment: false },
+        });
+      };
+
+      // Set-PIN (first use) — also approves this redemption.
+      if (action === 'giftcard_set_pin') {
+        const newPin = String(body?.pin || '').trim();
+        if (!isValidPin(newPin)) return Response.json({ ok: false, error: 'Your PIN must be 4 to 6 digits.' }, { status: 400 });
+        if (card.gift_pin_set && card.gift_pin_hash) {
+          return Response.json({ ok: false, status: 'already_set', error: 'A PIN already exists for this card. Enter it to approve.' }, { status: 409 });
+        }
+        const salt = newPinSalt();
+        const hash = await hashPin(newPin, salt);
+        await base44.asServiceRole.entities.GiftCard.update(card.id, {
+          gift_pin_hash: hash, gift_pin_salt: salt, gift_pin_set: true, gift_pin_fail_count: 0, gift_pin_locked_until: null,
+        });
+        await approve();
+        return Response.json({ ok: true, status: 'approved' });
+      }
+
+      // Verify an existing PIN.
+      if (card.gift_pin_locked_until && new Date(card.gift_pin_locked_until).getTime() > Date.now()) {
+        return Response.json({ ok: false, status: 'locked', until: card.gift_pin_locked_until, error: 'PIN locked after too many attempts. Try again later.' });
+      }
+      if (!card.gift_pin_set || !card.gift_pin_hash || !card.gift_pin_salt) {
+        return Response.json({ ok: false, status: 'needs_enrollment', error: 'Set a PIN first to approve.' });
+      }
+      const pin = String(body?.pin || '').trim();
+      if (!isValidPin(pin)) return Response.json({ ok: false, status: 'awaiting_pin', error: 'Enter the PIN.' });
+      const matches = await verifyPin(pin, card.gift_pin_salt, card.gift_pin_hash);
+      if (matches) {
+        await base44.asServiceRole.entities.GiftCard.update(card.id, { gift_pin_fail_count: 0, gift_pin_locked_until: null });
+        await approve();
+        return Response.json({ ok: true, status: 'approved' });
+      }
+      const gfails = (Number(card.gift_pin_fail_count) || 0) + 1;
+      const glock = gfails >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null;
+      await base44.asServiceRole.entities.GiftCard.update(card.id, { gift_pin_fail_count: gfails, gift_pin_locked_until: glock });
+      if (glock) return Response.json({ ok: false, status: 'locked', until: glock, error: 'PIN locked after too many attempts.' });
+      return Response.json({ ok: false, status: 'wrong_pin', fails_left: Math.max(0, 5 - gfails), error: 'Incorrect PIN.' });
+    }
+
     // ── TILL: ask the customer to approve ──
     if (action === 'request') {
       const terminal = await findTerminal(body?.terminal_token);
