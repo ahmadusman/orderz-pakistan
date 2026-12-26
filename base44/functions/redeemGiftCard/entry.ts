@@ -56,9 +56,10 @@ Deno.serve(async (req) => {
     }
 
     if (!code) return Response.json({ error: 'Gift card code is required' }, { status: 400 });
-    // validate_only is the balance check used by checkout flows — no amount, no
-    // mutation, no transaction. Redemption itself still requires a positive amount.
-    if (!validate_only && (!amount || amount <= 0))
+    // Only an actual redemption needs a positive amount. The balance peek
+    // (validate_only), the no-charge PIN check (pin_only) and adding a card to an
+    // account (save_to_account) all move no money, so they carry no amount.
+    if (!validate_only && !body.pin_only && !body.save_to_account && (!amount || amount <= 0))
       return Response.json({ error: 'Redemption amount must be greater than 0' }, { status: 400 });
 
     const normalizedCode = normalizeGiftCardCode(code);
