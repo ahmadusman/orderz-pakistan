@@ -874,6 +874,119 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, status: ga?.status || 'none', attempts_left: ga?.attempts_left ?? null });
     }
 
+    // ── Sell a gift card at the till (cash) ──
+    // Issue a new card, record the cash in the drawer, and optionally email it.
+    if (action === 'sell_gift_card') {
+      const { terminal_token, amount, customer_email, customer_name, gift_message, sender_name, expiry_date, send_email, currency } = body;
+      if (!terminal_token) return Response.json({ error: 'Missing required fields' }, { status: 400 });
+      const amt = Number(amount) || 0;
+      if (amt <= 0) return Response.json({ error: 'Enter an amount greater than 0.' }, { status: 400 });
+
+      const terminal = await findTerminal(terminal_token);
+      if (!terminal || !terminal.is_activated || !terminal.is_active)
+        return Response.json({ error: 'Invalid or inactive terminal' }, { status: 404 });
+      const entitled = await assertPOSEntitled(terminal);
+      if (!entitled.ok) return entitled.response;
+      const vendor = entitled.vendor;
+      const vendorName = vendor?.vendor_store_name || 'Store';
+      const cur = String(currency || vendor?.currency || 'PKR');
+
+      const makeCode = () => {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let c = '';
+        for (let g = 0; g < 3; g++) {
+          for (let i = 0; i < 4; i++) c += chars.charAt(Math.floor(Math.random() * chars.length));
+          if (g < 2) c += '-';
+        }
+        return c;
+      };
+      let code = makeCode();
+      for (let tries = 0; tries < 5; tries++) {
+        const ex = await base44.asServiceRole.entities.GiftCard.filter({ code });
+        if (!(Array.isArray(ex) ? ex : []).length) break;
+        code = makeCode();
+      }
+
+      const card = await base44.asServiceRole.entities.GiftCard.create({
+        vendor_id: terminal.vendor_id,
+        vendor_name: vendorName,
+        code,
+        initial_balance: amt,
+        current_balance: amt,
+        currency: cur,
+        status: 'active',
+        expiry_date: expiry_date || null,
+        is_multi_branch: true,
+        customer_name: customer_name || '',
+        customer_email: customer_email || '',
+        customer_phone: '',
+        design_template: 'classic',
+        notes: 'Sold at POS (cash)',
+        total_redemed: 0,
+      });
+      await base44.asServiceRole.entities.GiftCardTransaction.create({
+        gift_card_id: card.id,
+        gift_card_code: code,
+        vendor_id: terminal.vendor_id,
+        vendor_name: vendorName,
+        order_id: null,
+        order_number: null,
+        transaction_type: 'issuance',
+        amount: amt,
+        balance_after: amt,
+        processed_by: terminal.terminal_name,
+        customer_name: customer_name || '',
+        notes: 'Gift card sold at POS (cash)',
+      });
+
+      // Cash into the drawer so day-end reconciles.
+      try {
+        const sessions = await base44.asServiceRole.entities.CashSession.filter({ vendor_id: terminal.vendor_id, status: 'open' });
+        const s = (Array.isArray(sessions) ? sessions : [])[0];
+        await base44.asServiceRole.entities.CashMovement.create({
+          vendor_id: terminal.vendor_id,
+          session_id: s?.id || null,
+          till_id: s?.till_id || null,
+          till_name: s?.till_name || null,
+          type: 'paid_in',
+          direction: 'in',
+          amount: amt,
+          category: 'gift_card_sale',
+          note: `Gift card ${code} sold`,
+          actor_id: terminal.id,
+          actor_name: terminal.terminal_name || 'POS',
+          business_day_start: new Date().toISOString(),
+        });
+      } catch { /* drawer is best-effort; the card and transaction still stand */ }
+
+      // Optional email to the recipient.
+      let emailed = false;
+      let email_error = '';
+      if (send_email) {
+        const to = String(customer_email || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+          email_error = 'No valid email address, so nothing was sent.';
+        } else {
+          try {
+            const fromLine = sender_name ? `${sender_name} has sent you a gift card for ${vendorName}!` : `You've received a gift card for ${vendorName}!`;
+            const body2 =
+              `Hi ${customer_name || 'there'},\n\n` +
+              `${fromLine}${gift_message ? `\n\n"${gift_message}"` : ''}\n\n` +
+              `Gift card code:\n${code}\n\n` +
+              `Value: ${cur} ${amt}\n\n` +
+              `How to use it:\n• Online: enter the code at checkout.\n• In store: show the code at the counter.\n\n` +
+              `Enjoy!\n${vendorName}`;
+            await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: `Your gift card for ${vendorName} 🎁`, body: body2 });
+            emailed = true;
+          } catch (e: any) {
+            email_error = e?.message || 'The card was created but the email could not be sent.';
+          }
+        }
+      }
+
+      return Response.json({ success: true, code, current_balance: amt, currency: cur, emailed, email_error });
+    }
+
     if (action === 'update_order_status') {
       const { terminal_token, order_id, status } = body;
       if (!terminal_token || !order_id || !status)
