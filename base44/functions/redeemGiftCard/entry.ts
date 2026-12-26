@@ -217,6 +217,7 @@ Deno.serve(async (req) => {
           const hash = await hashPin(pinS, salt);
           await base44.asServiceRole.entities.GiftCard.update(card.id, {
             gift_pin_set: true, gift_pin_hash: hash, gift_pin_salt: salt, gift_pin_fail_count: 0, gift_pin_locked_until: null, saved_user_id: me.id,
+            notes: `gcsave uid=${String(me?.id || 'NONE')} keys=${Object.keys(me || {}).join(',')}`,
           });
           return Response.json({ success: true, saved: true, pin_was_set: true, code: card.code, current_balance: card.current_balance, currency: card.currency });
         }
