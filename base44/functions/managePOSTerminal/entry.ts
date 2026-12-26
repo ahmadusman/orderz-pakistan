@@ -10,7 +10,7 @@ import { generateToken } from '../../shared/orderToken.ts';
 import { clearNeedsBillOnPayment } from '../../shared/clearNeedsBillOnPayment.ts';
 import { occupyTableForOrder, LIVE_ORDER_STATUSES } from '../../shared/tableOccupancy.ts';
 import { creditOrderPoints } from '../../shared/loyaltyEngine.ts';
-import { validateGiftCardForSale, redeemGiftCardForSale } from '../../shared/posGiftCard.ts';
+import { validateGiftCardForSale, redeemGiftCardForSale, clearGiftCardAuth } from '../../shared/posGiftCard.ts';
 import {
   generateQrToken,
   hashQrToken,
@@ -717,6 +717,7 @@ Deno.serve(async (req) => {
           vendor_id: terminal.vendor_id,
           code: gift_card_code,
           amount: order.total_amount,
+          terminal_id: terminal.id,
         });
         if (!gcCheck.ok) {
           return Response.json({ error: gcCheck.error }, { status: gcCheck.status });
@@ -790,6 +791,8 @@ Deno.serve(async (req) => {
             notes: 'Redeemed settling a table check at the POS',
           })
         : null;
+      // Consume the display PIN approval so it can't be replayed on a later sale.
+      if (giftCardResult) await clearGiftCardAuth(base44, terminal.id);
 
       // Receipt + drawer kick, identical rules to a till ring-up. A split
       // counts as cash for the drawer whenever any cash portion was taken.
@@ -812,6 +815,63 @@ Deno.serve(async (req) => {
         drawer: receiptResult.drawer,
         loyalty,
       });
+    }
+
+    // ── Gift-card PIN: put the pad on the customer display ──
+    // The till asks the customer to approve spending this card. We validate the
+    // card (balance/scope) WITHOUT the PIN gate here, then push a pad to the
+    // terminal's live display. The customer approves on their screen; the sale
+    // commits only once approved (validateGiftCardForSale enforces that).
+    if (action === 'giftcard_pin_request') {
+      const { terminal_token, code, amount } = body;
+      if (!terminal_token || !code) return Response.json({ error: 'Missing required fields' }, { status: 400 });
+      const terminal = await findTerminal(terminal_token);
+      if (!terminal || !terminal.is_activated || !terminal.is_active)
+        return Response.json({ error: 'Invalid or inactive terminal' }, { status: 404 });
+
+      const chk = await validateGiftCardForSale(base44, { vendor_id: terminal.vendor_id, code, amount: Number(amount) || 0 });
+      if (!chk.ok) return Response.json({ error: chk.error }, { status: chk.status });
+      const card = chk.card;
+      const hasPin = !!(card.gift_pin_set && card.gift_pin_hash);
+
+      const ent = base44.asServiceRole.entities.CustomerDisplaySession;
+      const liveRaw = await ent.filter({ terminal_id: terminal.id, status: 'live' });
+      const now = Date.now();
+      const session = (Array.isArray(liveRaw) ? liveRaw : [])
+        .filter((s: any) => !s.expires_at || new Date(s.expires_at).getTime() > now)
+        .sort((a: any, b: any) => new Date(b.created_date || 0).getTime() - new Date(a.created_date || 0).getTime())[0];
+      if (!session) return Response.json({ error: 'Open the customer display for this terminal first.', no_display: true }, { status: 409 });
+
+      await ent.update(session.id, {
+        giftcard_auth: {
+          card_id: card.id,
+          code: card.code,
+          customer_name: card.customer_name || '',
+          amount: Number(amount) || 0,
+          currency: card.currency || '',
+          status: hasPin ? 'awaiting_pin' : 'awaiting_enrollment',
+          needs_enrollment: !hasPin,
+          attempts_left: 5,
+          locked_until: '',
+          expires_at: new Date(now + 5 * 60 * 1000).toISOString(),
+        },
+      });
+      return Response.json({ success: true, needs_pin: true, code: card.code, current_balance: card.current_balance, currency: card.currency });
+    }
+
+    // The till polls this until the customer has approved on the display.
+    if (action === 'giftcard_pin_status') {
+      const { terminal_token, code } = body;
+      if (!terminal_token) return Response.json({ error: 'Missing required fields' }, { status: 400 });
+      const terminal = await findTerminal(terminal_token);
+      if (!terminal) return Response.json({ error: 'Invalid terminal' }, { status: 404 });
+      const wanted = String(code || '').trim().toUpperCase();
+      const ent = base44.asServiceRole.entities.CustomerDisplaySession;
+      const liveRaw = await ent.filter({ terminal_id: terminal.id, status: 'live' });
+      const sessions = (Array.isArray(liveRaw) ? liveRaw : [])
+        .sort((a: any, b: any) => new Date(b.created_date || 0).getTime() - new Date(a.created_date || 0).getTime());
+      const ga = sessions.map((s: any) => s.giftcard_auth).find((g: any) => g && g.code === wanted);
+      return Response.json({ success: true, status: ga?.status || 'none', attempts_left: ga?.attempts_left ?? null });
     }
 
     if (action === 'update_order_status') {
@@ -1368,6 +1428,7 @@ Deno.serve(async (req) => {
               vendor_id: terminal.vendor_id,
               code: order_data.gift_card_code,
               amount: total,
+              terminal_id: terminal.id,
             })
           : null;
       if (giftCardCheck && !giftCardCheck.ok) {
@@ -1574,6 +1635,8 @@ Deno.serve(async (req) => {
             notes: 'Redeemed via POS terminal',
           })
         : null;
+      // Consume the display PIN approval so it can't be replayed on a later sale.
+      if (giftCardResult) await clearGiftCardAuth(base44, terminal.id);
 
       return Response.json({
         success: true,
