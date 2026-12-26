@@ -107,6 +107,9 @@ function displayView(session: any) {
     // The loyalty-redemption approval on this screen (null when none). Same
     // customer-only PIN pad, approving a points redemption (Stage C).
     loyalty: session.loyalty_auth || null,
+    // The gift-card redemption approval on this screen (null when none). Same
+    // customer-only PIN pad, approving a gift-card spend.
+    giftcard: session.giftcard_auth || null,
   };
 }
 
