@@ -75,6 +75,29 @@
       "type": "number",
       "default": 0,
       "description": "Cumulative amount redeemed from this card"
+    },
+    "gift_pin_set": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once a PIN has been set on this card (on first redemption). Until then, the first redeemer is asked to set one."
+    },
+    "gift_pin_hash": {
+      "type": "string",
+      "description": "One-way hash of the card's redemption PIN. Never the PIN itself."
+    },
+    "gift_pin_salt": {
+      "type": "string",
+      "description": "Per-card salt for the PIN hash."
+    },
+    "gift_pin_fail_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Consecutive wrong-PIN attempts; resets to 0 on a correct PIN."
+    },
+    "gift_pin_locked_until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "While in the future, PIN entry is locked after too many wrong attempts."
     }
   },
   "required": [
