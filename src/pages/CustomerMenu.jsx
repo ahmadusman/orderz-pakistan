@@ -925,6 +925,7 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
         order_number: order.order_number,
         customer_name: orderData.customer_name,
         notes: `Online order ${order.order_number}`,
+        pin: orderData.gift_card_pin || undefined,
       });
       if (res?.data?.error) throw new Error(res.data.error);
     } catch (e) {
