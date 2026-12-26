@@ -366,7 +366,7 @@ export default function CustomerLoyalty() {
              without this the customer sees a stale name instead of their own. */
           <LoyaltyCard
             vendor={vendor}
-            customer={{ ...customerData, customer_name: currentUser.full_name || customerData.customer_name }}
+            customer={{ ...customerData, customer_name: currentUser.customer_display_name || currentUser.full_name || customerData.customer_name }}
           />
         )}
 
