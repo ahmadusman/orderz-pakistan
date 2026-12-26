@@ -261,7 +261,7 @@ export default function CustomerProfile() {
 
   if (!user) return null;
 
-  const displayName = user.full_name || (user.email || '').split('@')[0] || 'Your profile';
+  const displayName = user.customer_display_name || user.full_name || (user.email || '').split('@')[0] || 'Your profile';
 
   return (
     <div className="min-h-screen" style={{ ...tokens, background: 'var(--of-color-bg)', color: 'var(--of-color-text)' }}>
