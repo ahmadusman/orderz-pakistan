@@ -204,6 +204,50 @@
         }
       }
     },
+    "giftcard_auth": {
+      "type": "object",
+      "description": "The gift-card redemption PIN pad currently on this display: a card the till is spending, awaiting the customer's PIN. The customer's phone renders the pad from this; the cashier terminal never shows it. Mirrors loyalty_auth but approves a GiftCard redemption, not loyalty points.",
+      "properties": {
+        "card_id": {
+          "type": "string",
+          "description": "GiftCard id the display approves. The POS redemption refuses to debit the card until this is approved."
+        },
+        "code": {
+          "type": "string",
+          "description": "Gift card code being redeemed, matched at commit time."
+        },
+        "customer_name": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount being redeemed from the card, for display on the pad."
+        },
+        "currency": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "awaiting_pin | awaiting_enrollment | approved | failed | expired | consumed"
+        },
+        "needs_enrollment": {
+          "type": "boolean",
+          "description": "True = this card has no PIN yet, so the display asks the customer to set one (which approves the redemption)."
+        },
+        "attempts_left": {
+          "type": "number",
+          "description": "Wrong PINs still allowed before lockout."
+        },
+        "locked_until": {
+          "type": "string",
+          "description": "While in the future the card PIN is locked and no entry is accepted."
+        },
+        "expires_at": {
+          "type": "string",
+          "description": "After this instant the approval window is closed and the card must be re-applied."
+        }
+      }
+    },
     "expires_at": {
       "type": "string",
       "format": "date-time",
