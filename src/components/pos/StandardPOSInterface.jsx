@@ -26,6 +26,8 @@ import {
   Star,
   PauseCircle,
   RotateCcw,
+  Gift,
+  Loader2,
 } from 'lucide-react';
 import POSTableSelector from './POSTableSelector';
 import POSEntryScreen from './POSEntryScreen';
@@ -83,6 +85,114 @@ const ORDER_TABS = [
   { id: 'actions', label: 'Actions' },
   { id: 'guest', label: 'Guest' },
 ];
+
+// Sell a gift card at the till (cash). Issues a new card via managePOSTerminal
+// 'sell_gift_card', records the cash in the drawer, and can email it. Inlined
+// here so it needs no separate file.
+function SellGiftCardDialog({ terminalToken, currency, onClose }) {
+  const [amount, setAmount] = useState('');
+  const [sendEmail, setSendEmail] = useState(false);
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [sender, setSender] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [issued, setIssued] = useState(null);
+
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const sell = async () => {
+    const amt = parseFloat(amount);
+    if (!amt || amt <= 0) { setError('Enter an amount greater than 0.'); return; }
+    if (sendEmail && !EMAIL_RE.test(email.trim())) { setError('Enter a valid recipient email, or turn off emailing.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await base44.functions.invoke('managePOSTerminal', {
+        action: 'sell_gift_card',
+        terminal_token: terminalToken,
+        amount: amt,
+        currency,
+        send_email: sendEmail,
+        customer_email: sendEmail ? email.trim() : '',
+        customer_name: name.trim(),
+        sender_name: sender.trim(),
+        gift_message: message.trim(),
+      });
+      const d = res?.data || {};
+      if (!d.success) { setError(d.error || 'Could not sell the gift card.'); return; }
+      setIssued(d);
+      if (sendEmail && !d.emailed) toast.error(d.email_error || 'Card created but the email could not be sent.');
+    } catch (e) {
+      setError(e?.response?.data?.error || 'Could not sell the gift card.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4">
+      <div className="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-5 py-4 border-b">
+          <div className="flex items-center gap-2">
+            <Gift className="w-5 h-5 text-purple-600" />
+            <h3 className="font-bold text-gray-900">Sell Gift Card</h3>
+          </div>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700"><X className="w-5 h-5" /></button>
+        </div>
+
+        {issued ? (
+          <div className="p-6 text-center space-y-3">
+            <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto">
+              <CheckCircle className="w-8 h-8 text-green-600" />
+            </div>
+            <p className="font-bold text-gray-900">Gift card sold</p>
+            <div className="bg-gray-50 rounded-xl py-3">
+              <p className="text-xs text-gray-500">Code</p>
+              <p className="text-xl font-mono font-bold tracking-wider text-gray-900">{issued.code}</p>
+              <p className="text-sm text-gray-600 mt-1">{issued.currency} {Number(issued.current_balance).toFixed(2)}</p>
+            </div>
+            {issued.emailed && <p className="text-xs text-purple-600">Emailed to {email.trim()}.</p>}
+            <p className="text-[11px] text-gray-500">Cash recorded to the drawer. Hand the code to the customer.</p>
+            <button onClick={onClose} className="w-full bg-gray-900 text-white font-bold py-3 rounded-xl">Done</button>
+          </div>
+        ) : (
+          <div className="p-5 space-y-3">
+            {error && <div className="flex items-center gap-2 p-2.5 bg-red-50 rounded-lg text-red-700 text-sm"><X className="w-4 h-4 shrink-0" />{error}</div>}
+            <div>
+              <p className="text-gray-500 text-xs mb-1.5">Amount ({currency})</p>
+              <input
+                type="number" inputMode="decimal" value={amount}
+                onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 1000" min="0"
+                className="w-full text-center text-2xl font-bold bg-gray-50 rounded-xl py-3 border border-gray-200 focus:border-purple-500 outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-between p-3 bg-blue-50 rounded-xl">
+              <span className="text-sm font-medium text-gray-800">Email the card to a recipient</span>
+              <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} className="w-5 h-5" />
+            </div>
+            {sendEmail && (
+              <div className="space-y-2">
+                <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Recipient email" className="w-full bg-gray-50 rounded-xl py-2.5 px-3 border border-gray-200 outline-none text-sm" />
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Recipient name (optional)" className="w-full bg-gray-50 rounded-xl py-2.5 px-3 border border-gray-200 outline-none text-sm" />
+                <input value={sender} onChange={(e) => setSender(e.target.value)} placeholder="From (optional)" className="w-full bg-gray-50 rounded-xl py-2.5 px-3 border border-gray-200 outline-none text-sm" />
+                <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Gift message (optional)" rows={2} className="w-full bg-gray-50 rounded-xl py-2.5 px-3 border border-gray-200 outline-none text-sm" />
+              </div>
+            )}
+            <button
+              onClick={sell} disabled={busy}
+              className="w-full bg-purple-600 text-white font-bold py-3.5 rounded-xl hover:bg-purple-500 disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Take cash &amp; issue card</>}
+            </button>
+            <p className="text-[11px] text-gray-500 text-center">Cash only. The amount is recorded to the drawer.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function StandardPOSInterface({
   terminalToken,
@@ -152,6 +262,7 @@ export default function StandardPOSInterface({
   // and paid in full.
   const [suspendedCount, setSuspendedCount] = useState(0);
   const [showSuspended, setShowSuspended] = useState(false);
+  const [showSellGiftCard, setShowSellGiftCard] = useState(false);
   const [displaySession, setDisplaySession] = useState(null);
   const [suspendLoading, setSuspendLoading] = useState(false);
   // Item whose options dialog is open (size variations, option groups, addons).
@@ -1130,6 +1241,23 @@ export default function StandardPOSInterface({
             </span>
           </button>
         )}
+
+        {/* Sell a gift card without starting an order — a standalone cash sale. */}
+        <button
+          onClick={() => setShowSellGiftCard(true)}
+          className={`fixed ${suspendedCount > 0 ? 'bottom-20' : 'bottom-5'} right-5 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-purple-600 text-white text-xs font-bold shadow-lg hover:bg-purple-500`}
+        >
+          <Gift className="w-4 h-4" />
+          Sell Gift Card
+        </button>
+        {showSellGiftCard && (
+          <SellGiftCardDialog
+            terminalToken={terminalToken}
+            currency={currency}
+            onClose={() => setShowSellGiftCard(false)}
+          />
+        )}
+
         {showSuspended && (
           <SuspendedSalesDialog
             terminalToken={terminalToken}
