@@ -20,6 +20,10 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
   const [giftCardData, setGiftCardData] = useState(null);
   const [giftCardLoading, setGiftCardLoading] = useState(false);
   const [giftCardError, setGiftCardError] = useState(null);
+  // Gift-card PIN handshake: the customer approves on their display before we
+  // charge the card. 'idle' | 'waiting'.
+  const [gcPhase, setGcPhase] = useState('idle');
+  const gcPollRef = useRef(null);
 
   // ── Card terminal (push amount straight to the terminal) ──
   const [termPhase, setTermPhase] = useState('idle'); // idle | sending | awaiting | error
@@ -53,9 +57,65 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
     finally { setGiftCardLoading(false); }
   };
 
-  const handleConfirmGiftCard = () => {
-    pay('gift_card', { code: giftCardCode.trim().toUpperCase() });
+  // Gift card is PIN-protected: ask the customer to approve on their display,
+  // poll until approved, then charge. The server also enforces this, so the
+  // sale can't complete without the approval.
+  const stopGcPoll = () => {
+    if (gcPollRef.current) { clearInterval(gcPollRef.current); gcPollRef.current = null; }
   };
+
+  const handleConfirmGiftCard = async () => {
+    const code = giftCardCode.trim().toUpperCase();
+    setGiftCardError(null);
+    setGiftCardLoading(true);
+    try {
+      const { base44 } = await import('@/api/base44Client');
+      const res = await base44.functions.invoke('managePOSTerminal', {
+        action: 'giftcard_pin_request',
+        terminal_token: terminalToken,
+        code,
+        amount: total,
+      });
+      if (!res?.data?.needs_pin) {
+        setGiftCardError(res?.data?.error || 'Could not start PIN approval.');
+        return;
+      }
+      setGcPhase('waiting');
+      // Poll for approval.
+      gcPollRef.current = setInterval(async () => {
+        try {
+          const { base44: b } = await import('@/api/base44Client');
+          const s = await b.functions.invoke('managePOSTerminal', {
+            action: 'giftcard_pin_status',
+            terminal_token: terminalToken,
+            code,
+          });
+          const st = s?.data?.status;
+          if (st === 'approved') {
+            stopGcPoll();
+            setGcPhase('idle');
+            pay('gift_card', { code });
+          }
+        } catch { /* keep polling */ }
+      }, 2500);
+    } catch (e) {
+      const d = e?.response?.data || {};
+      setGiftCardError(
+        d.no_display
+          ? 'Open the customer display for this terminal first, then try again.'
+          : (d.error || 'Could not start PIN approval.'),
+      );
+    } finally {
+      setGiftCardLoading(false);
+    }
+  };
+
+  const cancelGiftCardPin = () => {
+    stopGcPoll();
+    setGcPhase('idle');
+  };
+
+  useEffect(() => () => stopGcPoll(), []);
 
   const finalizeCard = () => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
@@ -350,13 +410,29 @@ export default function PaymentDialog({ total, currency, loading, onPay, onClose
                     'Check Balance'
                   )}
                 </button>
+              ) : gcPhase === 'waiting' ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3 p-4 bg-amber-50 rounded-xl">
+                    <Loader2 className="w-5 h-5 animate-spin text-amber-600 shrink-0" />
+                    <div>
+                      <p className="text-sm font-bold text-gray-900">Waiting for customer approval</p>
+                      <p className="text-xs text-gray-600 mt-0.5">Ask the customer to enter their PIN on their screen.</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={cancelGiftCardPin}
+                    className="w-full text-sm text-gray-500 hover:text-gray-700 underline py-1"
+                  >
+                    Cancel
+                  </button>
+                </div>
               ) : (
                 <button
                   onClick={handleConfirmGiftCard}
-                  disabled={loading || giftCardData.current_balance < total}
+                  disabled={loading || giftCardLoading || giftCardData.current_balance < total}
                   className="w-full bg-amber-600 text-white font-bold py-3.5 rounded-xl hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
                 >
-                  {loading ? (
+                  {loading || giftCardLoading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
                     <>
