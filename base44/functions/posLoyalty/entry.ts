@@ -37,9 +37,10 @@ import { scopeIdForVendor } from '../../shared/restaurantGroup.ts';
 async function pushLoyaltyAuthToDisplay(
   base44: any,
   args: { terminalId: string; vendorId: string; reservation: any; rewardName: string },
-): Promise<void> {
+): Promise<{ ok: boolean; reason: string }> {
   const { terminalId, vendorId, reservation, rewardName } = args;
-  if (!terminalId || !reservation?.id) return;
+  if (!terminalId) return { ok: false, reason: 'no-terminal' };
+  if (!reservation?.id) return { ok: false, reason: 'no-reservation' };
 
   // The Customer that holds the PIN (same PIN as udhaar), by phone within vendor.
   const phone = String(reservation.customer_phone || '');
@@ -66,7 +67,7 @@ async function pushLoyaltyAuthToDisplay(
   const rows = Array.isArray(live) ? live : live?.items || [];
   const now = Date.now();
   const session = rows.find((s: any) => !s.expires_at || new Date(s.expires_at).getTime() > now);
-  if (!session) return;
+  if (!session) return { ok: false, reason: `no-live-session(${rows.length})` };
 
   await base44.asServiceRole.entities.CustomerDisplaySession.updateMany(
     { id: session.id, status: 'live' },
@@ -87,6 +88,7 @@ async function pushLoyaltyAuthToDisplay(
       },
     },
   );
+  return { ok: true, reason: `pushed:${session.id}` };
 }
 
 Deno.serve(async (req) => {
@@ -240,12 +242,25 @@ Deno.serve(async (req) => {
       // Push the pad to the till's customer display (best-effort). The till then
       // polls `loyalty_status`.
       if (source === 'pos') {
-        await pushLoyaltyAuthToDisplay(base44, {
-          terminalId,
-          vendorId,
-          reservation: applied.reservation,
-          rewardName: applied.reward?.reward_name || '',
-        }).catch(() => {});
+        // Best-effort, but recorded: write the push outcome onto the hold so a
+        // failure can be diagnosed instead of vanishing. (Diagnostic breadcrumb.)
+        let pushNote = '';
+        try {
+          const r = await pushLoyaltyAuthToDisplay(base44, {
+            terminalId,
+            vendorId,
+            reservation: applied.reservation,
+            rewardName: applied.reward?.reward_name || '',
+          });
+          pushNote = `loyaltypush ${r.ok ? 'OK' : 'SKIP'} ${r.reason} term=${terminalId}`;
+        } catch (e: any) {
+          pushNote = `loyaltypush THREW ${e?.message || 'err'} term=${terminalId}`;
+        }
+        try {
+          await base44.asServiceRole.entities.LoyaltyReservation.update(applied.reservation.id, {
+            description: pushNote,
+          });
+        } catch { /* breadcrumb only */ }
       }
 
       return Response.json({
@@ -295,7 +310,7 @@ Deno.serve(async (req) => {
       });
       return Response.json({ success: true, ...released });
     }
- 
+
     return Response.json({ error: 'Unknown action' }, { status: 400 });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
