@@ -23,6 +23,38 @@ Deno.serve(async (req) => {
 
     const validate_only = !!body.validate_only;
 
+    // ── LIST MY SAVED CARDS ─────────────────────────────────────────────────
+    // The cards a signed-in customer added to their account. When a vendor is
+    // given (checkout), only cards redeemable at that store are returned, so the
+    // checkout can show and auto-apply them. No code needed here.
+    if (body.list_mine) {
+      const me = await base44.auth.me().catch(() => null);
+      if (!me) return Response.json({ success: true, cards: [] });
+      const mineRaw = await base44.asServiceRole.entities.GiftCard.filter({ saved_user_id: me.id });
+      const now = Date.now();
+      const spendable = (Array.isArray(mineRaw) ? mineRaw : []).filter(
+        (c: any) =>
+          c.status === 'active' &&
+          Number(c.current_balance) > 0 &&
+          !(c.expiry_date && new Date(c.expiry_date).getTime() < now),
+      );
+      let reqVendor: any = null;
+      if (requesting_vendor_id) {
+        const prof = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: requesting_vendor_id });
+        if (prof[0]) reqVendor = { id: requesting_vendor_id, store_name: prof[0].vendor_store_name, group_id: String(prof[0].group_id || '') };
+      }
+      const out: any[] = [];
+      for (const c of spendable) {
+        if (reqVendor) {
+          const sellers = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: c.vendor_id });
+          const grp = String((Array.isArray(sellers) ? sellers : [])[0]?.group_id || '');
+          if (!resolveBalanceScope(c, reqVendor, grp).in_scope) continue;
+        }
+        out.push({ code: c.code, card_id: c.id, current_balance: c.current_balance, currency: c.currency });
+      }
+      return Response.json({ success: true, cards: out });
+    }
+
     if (!code) return Response.json({ error: 'Gift card code is required' }, { status: 400 });
     // validate_only is the balance check used by checkout flows — no amount, no
     // mutation, no transaction. Redemption itself still requires a positive amount.
@@ -102,8 +134,106 @@ Deno.serve(async (req) => {
         card_id: card.id,
         current_balance: card.current_balance,
         currency: card.currency,
-        status: card.status
+        status: card.status,
+        pin_set: !!card.gift_pin_set
       });
+    }
+
+    // ── PIN CHECK / SET, NO DEBIT ───────────────────────────────────────────
+    // Online checkout confirms (or first-sets) the card PIN here, before the
+    // order is placed, so a wrong PIN is caught up front instead of at the final
+    // step. No money moves. Scoped like the balance peek, so it needs no login.
+    if (body.pin_only) {
+      let pinReqVendor: any = null;
+      if (requesting_vendor_id) {
+        const profiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: requesting_vendor_id });
+        if (profiles[0]) {
+          pinReqVendor = { id: requesting_vendor_id, store_name: profiles[0].vendor_store_name, group_id: String(profiles[0].group_id || '') };
+        }
+      }
+      if (!resolveBalanceScope(card, pinReqVendor, await cardGroupId()).in_scope) {
+        return Response.json({ error: 'Gift card not found. Please check the code.' }, { status: 404 });
+      }
+      if (card.status === 'cancelled') return Response.json({ error: 'This gift card has been cancelled.' }, { status: 400 });
+      if (card.status === 'expired' || (card.expiry_date && new Date(card.expiry_date) < new Date()))
+        return Response.json({ error: 'This gift card has expired.' }, { status: 400 });
+      if (card.status === 'used' || card.current_balance <= 0)
+        return Response.json({ error: 'This gift card has no remaining balance.' }, { status: 400 });
+      if (card.gift_pin_locked_until && new Date(card.gift_pin_locked_until).getTime() > Date.now()) {
+        return Response.json({ error: 'Too many wrong PIN attempts. Please try again later.', pin_locked: true }, { status: 423 });
+      }
+      const pin0 = String(body.pin || '').trim();
+      if (!card.gift_pin_set) {
+        if (!pin0) return Response.json({ needs_pin_setup: true, error: 'Set a PIN for this gift card.' }, { status: 428 });
+        if (!isValidPin(pin0)) return Response.json({ error: 'PIN must be 4 to 6 digits.' }, { status: 400 });
+        const salt = newPinSalt();
+        const hash = await hashPin(pin0, salt);
+        await base44.asServiceRole.entities.GiftCard.update(card.id, {
+          gift_pin_set: true, gift_pin_hash: hash, gift_pin_salt: salt, gift_pin_fail_count: 0, gift_pin_locked_until: null,
+        });
+        return Response.json({ success: true, pin_ok: true, pin_was_set: true, code: card.code, card_id: card.id, current_balance: card.current_balance, currency: card.currency });
+      }
+      if (!pin0) return Response.json({ needs_pin: true, error: 'Enter the gift card PIN.' }, { status: 428 });
+      const pinOk0 = await verifyPin(pin0, card.gift_pin_salt || '', card.gift_pin_hash || '');
+      if (!pinOk0) {
+        const fails = (card.gift_pin_fail_count || 0) + 1;
+        const lock = fails >= GC_PIN_MAX_FAILS;
+        await base44.asServiceRole.entities.GiftCard.update(card.id, {
+          gift_pin_fail_count: lock ? 0 : fails,
+          gift_pin_locked_until: lock ? new Date(Date.now() + GC_PIN_LOCK_MS).toISOString() : (card.gift_pin_locked_until || null),
+        });
+        const left = Math.max(0, GC_PIN_MAX_FAILS - fails);
+        return Response.json({ error: lock ? 'Too many wrong PIN attempts. The card is locked for 15 minutes.' : `Wrong PIN. ${left} attempt(s) left.`, pin_wrong: true, attempts_left: left }, { status: 401 });
+      }
+      if (card.gift_pin_fail_count) {
+        await base44.asServiceRole.entities.GiftCard.update(card.id, { gift_pin_fail_count: 0, gift_pin_locked_until: null });
+      }
+      return Response.json({ success: true, pin_ok: true, code: card.code, card_id: card.id, current_balance: card.current_balance, currency: card.currency });
+    }
+
+    // ── SAVE TO MY ACCOUNT ──────────────────────────────────────────────────
+    // A signed-in customer adds this card to their account: prove the PIN (or
+    // set it on first use), then link the card to them so checkout can apply it
+    // with one tap later. No money moves.
+    if (body.save_to_account) {
+      const me = await base44.auth.me();
+      if (!me) return Response.json({ error: 'Please sign in to save a gift card.' }, { status: 401 });
+      if (card.status === 'cancelled') return Response.json({ error: 'This gift card has been cancelled.' }, { status: 400 });
+      if (card.status === 'expired' || (card.expiry_date && new Date(card.expiry_date) < new Date()))
+        return Response.json({ error: 'This gift card has expired.' }, { status: 400 });
+      if (card.status === 'used' || card.current_balance <= 0)
+        return Response.json({ error: 'This gift card has no remaining balance.' }, { status: 400 });
+      if (card.gift_pin_locked_until && new Date(card.gift_pin_locked_until).getTime() > Date.now())
+        return Response.json({ error: 'Too many wrong PIN attempts. Please try again later.', pin_locked: true }, { status: 423 });
+
+      const pinS = String(body.pin || '').trim();
+      const alreadyMine = card.saved_user_id && card.saved_user_id === me.id;
+      if (!alreadyMine) {
+        if (!card.gift_pin_set) {
+          if (!pinS) return Response.json({ needs_pin_setup: true, error: 'Set a PIN for this gift card to add it.' }, { status: 428 });
+          if (!isValidPin(pinS)) return Response.json({ error: 'PIN must be 4 to 6 digits.' }, { status: 400 });
+          const salt = newPinSalt();
+          const hash = await hashPin(pinS, salt);
+          await base44.asServiceRole.entities.GiftCard.update(card.id, {
+            gift_pin_set: true, gift_pin_hash: hash, gift_pin_salt: salt, gift_pin_fail_count: 0, gift_pin_locked_until: null, saved_user_id: me.id,
+          });
+          return Response.json({ success: true, saved: true, pin_was_set: true, code: card.code, current_balance: card.current_balance, currency: card.currency });
+        }
+        if (!pinS) return Response.json({ needs_pin: true, error: 'Enter the gift card PIN to add it.' }, { status: 428 });
+        const ok = await verifyPin(pinS, card.gift_pin_salt || '', card.gift_pin_hash || '');
+        if (!ok) {
+          const fails = (card.gift_pin_fail_count || 0) + 1;
+          const lock = fails >= GC_PIN_MAX_FAILS;
+          await base44.asServiceRole.entities.GiftCard.update(card.id, {
+            gift_pin_fail_count: lock ? 0 : fails,
+            gift_pin_locked_until: lock ? new Date(Date.now() + GC_PIN_LOCK_MS).toISOString() : (card.gift_pin_locked_until || null),
+          });
+          const left = Math.max(0, GC_PIN_MAX_FAILS - fails);
+          return Response.json({ error: lock ? 'Too many wrong PIN attempts. The card is locked for 15 minutes.' : `Wrong PIN. ${left} attempt(s) left.`, pin_wrong: true, attempts_left: left }, { status: 401 });
+        }
+        await base44.asServiceRole.entities.GiftCard.update(card.id, { saved_user_id: me.id, gift_pin_fail_count: 0, gift_pin_locked_until: null });
+      }
+      return Response.json({ success: true, saved: true, code: card.code, current_balance: card.current_balance, currency: card.currency });
     }
 
     const user = await base44.auth.me();
@@ -170,7 +300,11 @@ Deno.serve(async (req) => {
     // lock), and must enter it on every redemption after. Validate-only balance
     // peeks above never reach here, so showing a balance never needs the PIN —
     // only actually spending does.
+    // The account that saved this card to "My account" skips the PIN — being
+    // signed in to that account is the proof. Everyone else must enter it.
+    const giftOwnerBypass = !!(user && card.saved_user_id && card.saved_user_id === user.id);
     const pin = String(body.pin || '').trim();
+    if (!giftOwnerBypass) {
     if (card.gift_pin_locked_until && new Date(card.gift_pin_locked_until).getTime() > Date.now()) {
       return Response.json(
         { error: 'Too many wrong PIN attempts. Please try again later.', pin_locked: true },
@@ -231,6 +365,7 @@ Deno.serve(async (req) => {
           gift_pin_locked_until: null,
         });
       }
+    }
     }
 
     // Check sufficient balance
