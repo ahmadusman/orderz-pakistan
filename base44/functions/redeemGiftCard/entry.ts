@@ -1,6 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { guardKeyRateLimit } from '../../shared/rateLimit.ts';
 import { normalizeGiftCardCode, resolveRedemptionScope, resolveBalanceScope } from '../../shared/giftCardAccess.ts';
+import { verifyPin, isValidPin, hashPin, newPinSalt } from '../../shared/udhaarPin.ts';
+
+const GC_PIN_MAX_FAILS = 5;
+const GC_PIN_LOCK_MS = 15 * 60 * 1000;
 
 Deno.serve(async (req) => {
   try {
@@ -158,6 +162,75 @@ Deno.serve(async (req) => {
     }
     if (card.status === 'used' || card.current_balance <= 0) {
       return Response.json({ error: 'This gift card has no remaining balance.' }, { status: 400 });
+    }
+
+    // ── PIN GATE ──────────────────────────────────────────────────────────
+    // A gift card can be redeemed only with its PIN. The recipient SETS the PIN
+    // on the first redemption (so a card handed to someone else is theirs to
+    // lock), and must enter it on every redemption after. Validate-only balance
+    // peeks above never reach here, so showing a balance never needs the PIN —
+    // only actually spending does.
+    const pin = String(body.pin || '').trim();
+    if (card.gift_pin_locked_until && new Date(card.gift_pin_locked_until).getTime() > Date.now()) {
+      return Response.json(
+        { error: 'Too many wrong PIN attempts. Please try again later.', pin_locked: true },
+        { status: 423 },
+      );
+    }
+    if (!card.gift_pin_set) {
+      // First use — set the PIN now, then redeem.
+      if (!pin) {
+        return Response.json(
+          { needs_pin_setup: true, error: 'Set a PIN for this gift card to redeem it.' },
+          { status: 428 },
+        );
+      }
+      if (!isValidPin(pin)) {
+        return Response.json({ error: 'PIN must be 4 to 6 digits.' }, { status: 400 });
+      }
+      const salt = newPinSalt();
+      const hash = await hashPin(pin, salt);
+      await base44.asServiceRole.entities.GiftCard.update(card.id, {
+        gift_pin_set: true,
+        gift_pin_hash: hash,
+        gift_pin_salt: salt,
+        gift_pin_fail_count: 0,
+        gift_pin_locked_until: null,
+      });
+    } else {
+      // Returning use — verify the PIN.
+      if (!pin) {
+        return Response.json(
+          { needs_pin: true, error: 'Enter the gift card PIN to redeem.' },
+          { status: 428 },
+        );
+      }
+      const pinOk = await verifyPin(pin, card.gift_pin_salt || '', card.gift_pin_hash || '');
+      if (!pinOk) {
+        const fails = (card.gift_pin_fail_count || 0) + 1;
+        const lock = fails >= GC_PIN_MAX_FAILS;
+        await base44.asServiceRole.entities.GiftCard.update(card.id, {
+          gift_pin_fail_count: lock ? 0 : fails,
+          gift_pin_locked_until: lock ? new Date(Date.now() + GC_PIN_LOCK_MS).toISOString() : (card.gift_pin_locked_until || null),
+        });
+        const left = Math.max(0, GC_PIN_MAX_FAILS - fails);
+        return Response.json(
+          {
+            error: lock
+              ? 'Too many wrong PIN attempts. The card is locked for 15 minutes.'
+              : `Wrong PIN. ${left} attempt(s) left.`,
+            pin_wrong: true,
+            attempts_left: left,
+          },
+          { status: 401 },
+        );
+      }
+      if (card.gift_pin_fail_count) {
+        await base44.asServiceRole.entities.GiftCard.update(card.id, {
+          gift_pin_fail_count: 0,
+          gift_pin_locked_until: null,
+        });
+      }
     }
 
     // Check sufficient balance
