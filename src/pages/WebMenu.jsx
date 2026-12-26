@@ -536,7 +536,8 @@ export default function WebMenu({ previewMode, previewData } = {}) {
           order_id: createdOrder.id,
           order_number: createdOrder.order_number,
           customer_name: data.customer_name,
-          notes: `Online order ${createdOrder.order_number}`
+          notes: `Online order ${createdOrder.order_number}`,
+          pin: appliedGiftCard.pin || undefined
         });
         if (gcRes?.data?.error) {
           throw new Error(
