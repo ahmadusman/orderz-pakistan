@@ -98,6 +98,10 @@
       "type": "string",
       "format": "date-time",
       "description": "While in the future, PIN entry is locked after too many wrong attempts."
+    },
+    "saved_user_id": {
+      "type": "string",
+      "description": "The customer account (User id) that saved this card to 'My account'. That account can apply it at checkout without re-entering the PIN; everyone else still needs the PIN."
     }
   },
   "required": [
