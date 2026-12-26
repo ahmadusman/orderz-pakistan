@@ -54,9 +54,22 @@ export async function redeemGiftCardForSale(
   };
 }
 
+// After a redeem, mark the display's gift-card approval 'consumed' so the same
+// approval can't be replayed on a second sale at the same terminal.
+export async function clearGiftCardAuth(base44: any, terminal_id: string): Promise<void> {
+  if (!terminal_id) return;
+  const ent = base44.asServiceRole.entities.CustomerDisplaySession;
+  const liveRaw = await ent.filter({ terminal_id, status: 'live' });
+  for (const s of (Array.isArray(liveRaw) ? liveRaw : [])) {
+    if (s.giftcard_auth && s.giftcard_auth.status === 'approved') {
+      try { await ent.update(s.id, { giftcard_auth: { ...s.giftcard_auth, status: 'consumed' } }); } catch { /* best-effort */ }
+    }
+  }
+}
+
 export async function validateGiftCardForSale(
   base44: any,
-  opts: { vendor_id: string; code: string; amount: number },
+  opts: { vendor_id: string; code: string; amount: number; terminal_id?: string },
 ): Promise<GiftCardCheck> {
   const normalized = String(opts.code || '').trim().toUpperCase();
   if (!normalized) return { ok: false, status: 400, error: 'Gift card code required' };
@@ -86,5 +99,25 @@ export async function validateGiftCardForSale(
       error: `Insufficient balance. Card has ${gc.currency} ${gc.current_balance.toFixed(2)} remaining.`,
     };
   }
+
+  // PIN gate (POS): when a terminal is given, the card may be spent only after
+  // the customer approved it with their PIN on that terminal's display. The
+  // till requests that approval via managePOSTerminal 'giftcard_pin_request'.
+  if (opts.terminal_id) {
+    const ent = base44.asServiceRole.entities.CustomerDisplaySession;
+    const liveRaw = await ent.filter({ terminal_id: opts.terminal_id, status: 'live' });
+    const now = Date.now();
+    const approved = (Array.isArray(liveRaw) ? liveRaw : []).some(
+      (s: any) =>
+        s.giftcard_auth &&
+        s.giftcard_auth.code === normalized &&
+        s.giftcard_auth.status === 'approved' &&
+        (!s.giftcard_auth.expires_at || new Date(s.giftcard_auth.expires_at).getTime() > now),
+    );
+    if (!approved) {
+      return { ok: false, status: 428, error: 'Waiting for the customer to approve this gift card with their PIN on their screen.' };
+    }
+  }
+
   return { ok: true, card: gc };
 }
