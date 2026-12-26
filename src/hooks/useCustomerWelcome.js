@@ -26,7 +26,7 @@ export function useCustomerWelcome(vendorId, user) {
   });
 
   return {
-    name: user?.full_name || '',
+    name: user?.customer_display_name || user?.full_name || '',
     points: data?.available_points ?? 0,
     // Null = the vendor runs no active loyalty program → name only.
     program: data?.program ?? null,
