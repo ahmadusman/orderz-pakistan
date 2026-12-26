@@ -51,7 +51,7 @@ async function pushLoyaltyAuthToDisplay(
     if (!customer) {
       const tail = phone.replace(/\D/g, '').slice(-10);
       if (tail.length >= 7) {
-        const all = await base44.asServiceRole.entities.Customer.filter({ vendor_id: vendorId }, { limit: 500 });
+        const all = await base44.asServiceRole.entities.Customer.filter({ vendor_id: vendorId });
         const rows = Array.isArray(all) ? all : all?.items || [];
         customer = rows.find((c: any) => String(c.customer_phone || '').replace(/\D/g, '').endsWith(tail)) || null;
       }
@@ -59,35 +59,35 @@ async function pushLoyaltyAuthToDisplay(
   }
   const hasPin = !!(customer && customer.udhaar_pin_set && customer.udhaar_pin_hash);
 
-  // The terminal's newest still-open display link (same rule as udhaar).
-  const live = await base44.asServiceRole.entities.CustomerDisplaySession.filter(
-    { terminal_id: terminalId, status: 'live' },
-    { sort: '-created_date', limit: 10 },
-  );
+  // The terminal's newest still-open display link (same rule as udhaar). Plain
+  // filter + JS sort — the options form of filter is what 400s in this runtime.
+  const live = await base44.asServiceRole.entities.CustomerDisplaySession.filter({
+    terminal_id: terminalId,
+    status: 'live',
+  });
   const rows = Array.isArray(live) ? live : live?.items || [];
   const now = Date.now();
-  const session = rows.find((s: any) => !s.expires_at || new Date(s.expires_at).getTime() > now);
+  const open = rows
+    .filter((s: any) => !s.expires_at || new Date(s.expires_at).getTime() > now)
+    .sort((a: any, b: any) => new Date(b.created_date || 0).getTime() - new Date(a.created_date || 0).getTime());
+  const session = open[0];
   if (!session) return { ok: false, reason: `no-live-session(${rows.length})` };
 
-  await base44.asServiceRole.entities.CustomerDisplaySession.updateMany(
-    { id: session.id, status: 'live' },
-    {
-      $set: {
-        loyalty_auth: {
-          reservation_id: reservation.id,
-          customer_id: customer?.id || '',
-          customer_name: customer?.customer_name || '',
-          reward_name: rewardName || '',
-          points: Number(reservation.points_held) || 0,
-          status: hasPin ? 'awaiting_pin' : 'awaiting_enrollment',
-          needs_enrollment: !hasPin,
-          attempts_left: 5,
-          locked_until: customer?.udhaar_pin_locked_until || '',
-          expires_at: reservation.expires_at || '',
-        },
-      },
+  // update(id, data) — the same write the whole codebase uses; updateMany/$set 400s here.
+  await base44.asServiceRole.entities.CustomerDisplaySession.update(session.id, {
+    loyalty_auth: {
+      reservation_id: reservation.id,
+      customer_id: customer?.id || '',
+      customer_name: customer?.customer_name || '',
+      reward_name: rewardName || '',
+      points: Number(reservation.points_held) || 0,
+      status: hasPin ? 'awaiting_pin' : 'awaiting_enrollment',
+      needs_enrollment: !hasPin,
+      attempts_left: 5,
+      locked_until: customer?.udhaar_pin_locked_until || '',
+      expires_at: reservation.expires_at || '',
     },
-  );
+  });
   return { ok: true, reason: `pushed:${session.id}` };
 }
 
@@ -315,4 +315,4 @@ Deno.serve(async (req) => {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-}); 
+});
