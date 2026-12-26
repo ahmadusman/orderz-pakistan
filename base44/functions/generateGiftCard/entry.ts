@@ -18,7 +18,10 @@ Deno.serve(async (req) => {
       customer_phone,
       design_template,
       notes,
-      quantity
+      quantity,
+      send_email,
+      gift_message,
+      sender_name
     } = body;
 
     if (!initial_balance || initial_balance <= 0) {
@@ -86,7 +89,50 @@ Deno.serve(async (req) => {
       cards.push(card);
     }
 
-    return Response.json({ success: true, cards, count: cards.length });
+    // ── Email the card(s) to the recipient, if asked ──
+    // The buyer names the address (a gift can go to someone else), so we only
+    // send when send_email is set AND the address looks valid. Issuance already
+    // succeeded above — a bad address never fails the cards, it just reports back
+    // so the UI can tell the user it wasn't sent.
+    let emailed = false;
+    let email_error = '';
+    if (send_email) {
+      const to = String(customer_email || '').trim();
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to);
+      if (!emailOk) {
+        email_error = 'No valid email address was given, so nothing was sent.';
+      } else {
+        try {
+          const codeList = cards.map((c: any) => c.code).join('\n');
+          const valueLine = `${vendorCurrency} ${initial_balance}`;
+          const expiryLine = expiry_date ? `\nValid until: ${expiry_date}` : '';
+          const fromLine = sender_name
+            ? `${sender_name} has sent you a gift card for ${vendorName}!`
+            : `You've received a gift card for ${vendorName}!`;
+          const messageLine = gift_message ? `\n\n"${gift_message}"\n` : '';
+          const multi = cards.length > 1;
+          const body2 =
+            `Hi ${customer_name || 'there'},\n\n` +
+            `${fromLine}${messageLine}\n\n` +
+            `${multi ? 'Gift card codes:' : 'Gift card code:'}\n${codeList}\n\n` +
+            `Value ${multi ? 'each' : ''}: ${valueLine}${expiryLine}\n\n` +
+            `How to use it:\n` +
+            `• Online: enter the code at checkout.\n` +
+            `• In store: show the code at the counter.\n\n` +
+            `Enjoy!\n${vendorName}`;
+          await base44.asServiceRole.integrations.Core.SendEmail({
+            to,
+            subject: `Your gift card for ${vendorName} 🎁`,
+            body: body2,
+          });
+          emailed = true;
+        } catch (e: any) {
+          email_error = e?.message || 'The gift card was created but the email could not be sent.';
+        }
+      }
+    }
+
+    return Response.json({ success: true, cards, count: cards.length, emailed, email_error });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
