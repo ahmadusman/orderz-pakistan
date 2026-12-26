@@ -285,6 +285,10 @@
         "type": "object"
       }
     },
+    "customer_display_name": {
+      "type": "string",
+      "description": "The name the customer sets for themselves in My Account. Editable by the customer (unlike full_name, which the auth provider locks). Shown across the customer surfaces."
+    },
     "customer_phone": {
       "type": "string"
     },
