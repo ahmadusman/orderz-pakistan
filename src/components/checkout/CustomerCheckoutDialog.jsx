@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ScheduledOrderPicker from '@/components/checkout/ScheduledOrderPicker';
+import { formatLocalPhone } from '@/lib/customerCheckoutPrefill';
 import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -488,6 +489,7 @@ export default function CustomerCheckoutDialog({
       loyalty_reservation_id: appliedLoyalty?.reservation_id || undefined,
       gift_card_code: appliedGiftCard?.code || null,
       gift_card_amount: giftCardApplied || 0,
+      gift_card_pin: appliedGiftCard?.pin || null,
     };
 
     // Square: create-pending-order-then-charge pattern. The
@@ -658,9 +660,12 @@ export default function CustomerCheckoutDialog({
               <div className="space-y-1">
                 <Label className="text-xs">Phone Number *</Label>
                 <Input
+                  type="tel"
+                  inputMode="tel"
                   value={orderForm.customer_phone}
                   onChange={(e) => setOrderForm({ ...orderForm, customer_phone: e.target.value })}
-                  placeholder="+92 300 1234567"
+                  onBlur={(e) => setOrderForm((f) => ({ ...f, customer_phone: formatLocalPhone(e.target.value) }))}
+                  placeholder="03001234567"
                   className="h-9"
                 />
               </div>
@@ -850,21 +855,30 @@ export default function CustomerCheckoutDialog({
                 </div>
               </div>
             ) : (
-              <Select
-                value={orderForm.payment_method}
-                onValueChange={(value) => setOrderForm({ ...orderForm, payment_method: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {allowedPaymentOptions
-                    .filter((o) => !(['square', 'payfast'].includes(o.value) && appliedGiftCard))
-                    .map((o) => (
-                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+              /* Tappable radio list instead of a dropdown — a Select popover
+                 inside the checkout dialog is unreliable on mobile (taps often
+                 don't register), so customers couldn't pick when several
+                 gateways were enabled. */
+              <div className="space-y-2">
+                {allowedPaymentOptions
+                  .filter((o) => !(['square', 'payfast'].includes(o.value) && appliedGiftCard))
+                  .map((o) => {
+                    const active = orderForm.payment_method === o.value;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        onClick={() => setOrderForm({ ...orderForm, payment_method: o.value })}
+                        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${active ? 'border-2 border-emerald-500 bg-emerald-50' : 'border border-gray-200 hover:border-gray-300'}`}
+                      >
+                        <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${active ? 'border-emerald-500' : 'border-gray-300'}`}>
+                          {active && <span className="h-2 w-2 rounded-full bg-emerald-500" />}
+                        </span>
+                        <span className="font-medium">{o.label}</span>
+                      </button>
+                    );
+                  })}
+              </div>
             )}
             {prepaidOnly && !prepaidAvailable && (
               <p className="text-xs font-semibold" style={{ color: ckWarningText }}>{NO_PREPAY_MESSAGE}</p>
