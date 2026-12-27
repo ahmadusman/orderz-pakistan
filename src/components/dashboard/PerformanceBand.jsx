@@ -14,7 +14,7 @@ import ReviewAnalyticsCard from '@/components/reviews/ReviewAnalyticsCard';
 import ReportDownloads from './ReportDownloads';
 import { comparisonWindows } from '@/lib/metricComparison';
 import { orderFulfilment } from '@/lib/fulfilment';
-import { parseRollover } from '@/lib/businessDay';
+import { parseRollover, parseInstant, businessDayWindow } from '@/lib/businessDay';
 import { orderNetContribution } from '@/lib/revenue';
 
 // Performance band — the former AnalyticsDashboardWidget split into separate
@@ -53,21 +53,33 @@ export default function PerformanceBand({
 
   const analytics = useMemo(() => {
     const now = new Date();
-    let startDate;
-    if (period === 'daily') startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    else if (period === 'weekly') startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
-    else startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-    const periodOrders = orders.filter(o => new Date(o.created_date) >= startDate);
+    const DAY = 86400000;
+    const tz = user?.vendor_timezone || 'UTC';
+    const rollover = parseRollover(user?.day_end_settings?.day_rollover_time || '04:00');
+    // Canonical period window (vendor timezone + business-day rollover) — the
+    // SAME window the KPI strip uses, so this band and the headline agree.
+    // Timestamps go through parseInstant because the platform stores
+    // created_date WITHOUT a trailing 'Z'; a raw new Date() reads it in the
+    // viewer's local zone and shifts a late-UTC order onto the wrong calendar
+    // day (a Toronto viewer saw a 01:54 UTC sale jump to "tomorrow" and vanish
+    // from the revenue trend while still counting in the distribution).
+    const cmpWin = comparisonWindows(period, 'weekday', tz, rollover, now);
+    const inWin = (o, start, end) => {
+      const t = parseInstant(o.created_date).getTime();
+      return t >= start.getTime() && t < end.getTime();
+    };
+    const periodOrders = orders.filter(o => inWin(o, cmpWin.curStart, cmpWin.curEnd));
 
     // Revenue by day (last 7 days) vs the same weekday last week.
     const revenueByDay = [];
+    const fmtDay = new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'short', day: 'numeric' });
     for (let i = 6; i >= 0; i--) {
-      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const priorDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i - 7);
-      const dayOrders = orders.filter(o => new Date(o.created_date).toDateString() === date.toDateString());
-      const priorDayOrders = orders.filter(o => new Date(o.created_date).toDateString() === priorDate.toDateString());
+      const win = businessDayWindow(new Date(now.getTime() - i * DAY), tz, rollover);
+      const prior = businessDayWindow(new Date(now.getTime() - (i + 7) * DAY), tz, rollover);
+      const dayOrders = orders.filter(o => inWin(o, win.start, win.end));
+      const priorDayOrders = orders.filter(o => inWin(o, prior.start, prior.end));
       revenueByDay.push({
-        date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        date: fmtDay.format(win.start),
         revenue: Math.round(dayOrders.reduce((s, o) => s + orderNetContribution(o), 0)),
         priorRevenue: Math.round(priorDayOrders.reduce((s, o) => s + orderNetContribution(o), 0)),
       });
@@ -101,19 +113,13 @@ export default function PerformanceBand({
         itemCounts[itemName] = (itemCounts[itemName] || 0) + (item?.quantity || 1);
       });
     });
-    const cmpWin = user ? comparisonWindows(period, 'weekday', user.vendor_timezone || 'UTC', parseRollover(user.day_end_settings?.day_rollover_time || '04:00'), now) : null;
-    if (cmpWin) {
-      const prevPeriodOrders = orders.filter(o => {
-        const t = new Date(o.created_date).getTime();
-        return t >= cmpWin.priorStart.getTime() && t < cmpWin.priorEnd.getTime();
+    const prevPeriodOrders = orders.filter(o => inWin(o, cmpWin.priorStart, cmpWin.priorEnd));
+    prevPeriodOrders.forEach(order => {
+      (order?.items ?? []).forEach(item => {
+        const itemName = item?.name || 'Unknown';
+        prevCounts[itemName] = (prevCounts[itemName] || 0) + (item?.quantity || 1);
       });
-      prevPeriodOrders.forEach(order => {
-        (order?.items ?? []).forEach(item => {
-          const itemName = item?.name || 'Unknown';
-          prevCounts[itemName] = (prevCounts[itemName] || 0) + (item?.quantity || 1);
-        });
-      });
-    }
+    });
     const prevRanked = Object.entries(prevCounts).sort((a, b) => b[1] - a[1]).map(([name], i) => ({ name, rank: i + 1 }));
     const popularItems = Object.entries(itemCounts)
       .sort((a, b) => b[1] - a[1])
