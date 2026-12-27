@@ -2014,6 +2014,17 @@ Deno.serve(async (req) => {
           { status: 403 }
         );
 
+      // Tableside QR ordering can be switched off per-vendor (or system-wide)
+      // from Feature Control (the 'qr_tableside' module). When it's off, no
+      // guest session opens, so a scan falls back to ordering with a server.
+      // Staff POS/waiter ordering, pickup, delivery and the kitchen are all
+      // unaffected — this gate is only on the public guest path.
+      if (isAdminDisabled(await getPlatformSettings(), table.vendor_id, 'qr_tableside'))
+        return Response.json(
+          { error: 'Ordering from this table is not available — please order with your server.' },
+          { status: 403 }
+        );
+
       // A still-valid presented session keeps its identity (refresh +
       // heartbeat). A STALE token — signature still valid but signed before
       // the table's current session epoch — belongs to a party whose check
@@ -2264,6 +2275,12 @@ Deno.serve(async (req) => {
         table = ctx.table;
         vendorId = ctx.vendorId;
         guestSession = ctx.session;
+        // Tableside QR ordering off (Feature Control) → no guest check opens.
+        if (isAdminDisabled(await getPlatformSettings(), vendorId, 'qr_tableside'))
+          return Response.json(
+            { error: 'Ordering from this table is not available — please order with your server.' },
+            { status: 403 }
+          );
         vendor = await getVendor(vendorId);
         // Defense in depth against a session minted in the settle window: a
         // table whose bill was settled but not yet cleared by staff takes no
@@ -2497,6 +2514,12 @@ Deno.serve(async (req) => {
         guestTable = ctx.table;
         vendorId = ctx.vendorId;
         guestSession = ctx.session;
+        // Tableside QR ordering off (Feature Control) → guests add nothing.
+        if (isAdminDisabled(await getPlatformSettings(), vendorId, 'qr_tableside'))
+          return Response.json(
+            { error: 'Ordering from this table is not available — please order with your server.' },
+            { status: 403 }
+          );
         if (guestSession.check_id && guestSession.check_id !== order_id)
           return Response.json({ error: 'This check is no longer open' }, { status: 409 });
         vendor = await getVendor(vendorId);
