@@ -11,6 +11,7 @@ import {
   fetchOutbox,
   linkOrderChat,
   orderNumberFromNotification,
+  resolveWaSender,
 } from '../../shared/whatsappOutbox.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
@@ -217,6 +218,7 @@ export default async function (req: Request) {
         const orderId = String(body.order_id || '').trim();
         const act = String(body.status_action || body.order_status || '').trim().toLowerCase();
         const reason = String(body.reason || '').trim();
+        const prepMinutes = parseInt(String(body.prep_minutes ?? ''), 10);
         if (!orderId || !act) {
           return Response.json({ error: 'order_id and status_action are required' }, { status: 400 });
         }
@@ -245,6 +247,32 @@ export default async function (req: Request) {
             reason,
             sideEffects: true,
           });
+          // One extra line to the customer the status template can't carry:
+          // the reject/cancel reason, or the accept prep-time estimate. Queued
+          // as its own outbox message — the bridge sends it right after the
+          // status update. Best-effort: the status change already succeeded.
+          const note = toStatus === 'cancelled'
+            ? (reason ? `Reason: ${reason}` : '')
+            : (toStatus === 'confirmed' && Number.isFinite(prepMinutes) && prepMinutes > 0
+                ? `We'll have your order ready in about ${prepMinutes} minutes.`
+                : '');
+          if (note && result.changed) {
+            try {
+              const to = await resolveWaSender(service, vendor, order);
+              if (to) {
+                await service.entities.WhatsAppOutbox.create({
+                  vendor_id: vendor,
+                  to,
+                  text: note,
+                  order_id: order.id,
+                  order_number: order.order_number || '',
+                  order_status: 'note',
+                  status: 'pending',
+                  attempts: 0,
+                });
+              }
+            } catch { /* best-effort */ }
+          }
           return Response.json({
             ok: true,
             order_id: order.id,
