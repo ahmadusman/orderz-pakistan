@@ -41,8 +41,13 @@ export function comparisonWindows(preset, mode = "weekday", tz = "UTC", rollover
 
   if (preset === "daily" || preset === "today") {
     const curStart = bday.start;
-    const curEnd = now;
-    const elapsed = curEnd - curStart;
+    // Upper bound is the END of the business day, not `now`: a just-rung sale
+    // carries a server UTC timestamp that can sit minutes AHEAD of the viewer's
+    // browser clock, and curEnd = now would drop it from today's total. The
+    // prior-window comparison below still uses elapsed-since-start for an
+    // apples-to-apples "so far today vs same time last week".
+    const curEnd = bday.end;
+    const elapsed = now - curStart;
     if (mode === "previous") {
       const priorStart = new Date(curStart.getTime() - DAY);
       const priorEnd = new Date(priorStart.getTime() + DAY);
@@ -56,8 +61,10 @@ export function comparisonWindows(preset, mode = "weekday", tz = "UTC", rollover
 
   if (preset === "weekly" || preset === "week") {
     const curStart = new Date(bday.start.getTime() - 7 * DAY);
-    const curEnd = now;
-    const elapsed = curEnd - curStart;
+    // End of today's business day, not `now` — see the daily branch: keeps a
+    // just-rung sale (server clock ahead of the browser) inside the window.
+    const curEnd = bday.end;
+    const elapsed = now - curStart;
     const priorStart = new Date(curStart.getTime() - 7 * DAY);
     const priorEnd = mode === "previous"
       ? new Date(priorStart.getTime() + 7 * DAY)
@@ -68,8 +75,10 @@ export function comparisonWindows(preset, mode = "weekday", tz = "UTC", rollover
   if (preset === "monthly" || preset === "month") {
     const w = wallParts(tz, now.getTime());
     const curStart = new Date(localWallToInstant(tz, w.year, w.month, 1, r.hour, r.minute));
-    const curEnd = now;
-    const elapsed = curEnd - curStart;
+    // End of today's business day, not `now` — see the daily branch: keeps a
+    // just-rung sale (server clock ahead of the browser) inside the window.
+    const curEnd = bday.end;
+    const elapsed = now - curStart;
     const prevMonthStart = new Date(localWallToInstant(tz, w.year, w.month - 1, 1, r.hour, r.minute));
     if (mode === "previous") {
       return { curStart, curEnd, priorStart: prevMonthStart, priorEnd: curStart, label: "vs last month", priorLabel: "Last month" };
