@@ -756,21 +756,21 @@ export default function CustomerCheckoutDialog({
                       <Button
                         key={address.id}
                         variant={orderForm.customer_address === address.address ? 'default' : 'outline'}
-                        className="justify-start h-auto py-3 px-4"
+                        className="w-full justify-start h-auto py-3 px-4 whitespace-normal"
                         onClick={() => setOrderForm({
                           ...orderForm,
                           customer_address: address.address,
                           delivery_location: address.lat && address.lng ? { lat: address.lat, lng: address.lng } : null
                         })}
                       >
-                        <div className="flex items-start gap-3 text-left">
+                        <div className="flex items-start gap-3 text-left w-full min-w-0">
                           <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-semibold">{address.label}</p>
-                            <p className="text-xs opacity-80">{address.address}</p>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold break-words">{address.label}</p>
+                            <p className="text-xs opacity-80 break-words">{address.address}</p>
                           </div>
                           {address.is_default && (
-                            <Badge className="ml-auto" variant="secondary">Default</Badge>
+                            <Badge className="ml-auto shrink-0" variant="secondary">Default</Badge>
                           )}
                         </div>
                       </Button>
