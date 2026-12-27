@@ -114,8 +114,11 @@ export default function KitchenDisplay() {
         ...kitchenPaymentQueryClause(),
       }, '-created_date', 100);
       // Belt-and-braces: the same shared rule applied to the fetched page, so
-      // this gate cannot silently drift from its definition.
-      return rows.filter(kitchenPaymentVisible);
+      // this gate cannot silently drift from its definition. A guest-QR check
+      // still awaiting staff confirmation is held OUT of the kitchen until it
+      // is confirmed in the POS Open Checks panel (confirm_check clears the
+      // flag and fires the lines) — the kitchen sees nothing before then.
+      return rows.filter((o) => kitchenPaymentVisible(o) && !o.awaiting_confirmation);
     },
     enabled: !!user?.id,
     // Money-critical: full-rate 15s heartbeat even when the tab is hidden, so a
@@ -138,7 +141,10 @@ export default function KitchenDisplay() {
         // card charge still pending (same rule as the query above). A failed
         // or still-in-flight charge drops the order out of the kitchen live;
         // a retry that goes through brings it back.
-        const kitchenVisible = ACTIVE_STATUSES.includes(order.status) && kitchenPaymentVisible(order);
+        // A guest-QR check awaiting staff confirmation is held out of the
+        // kitchen; the confirm (which clears awaiting_confirmation) arrives as
+        // an update and brings the ticket in at that moment.
+        const kitchenVisible = ACTIVE_STATUSES.includes(order.status) && kitchenPaymentVisible(order) && !order.awaiting_confirmation;
         if (event.type === 'create') {
           if (!kitchenVisible || old.some(o => o.id === order.id)) return old;
           return [order, ...old];
