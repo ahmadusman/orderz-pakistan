@@ -185,6 +185,17 @@ export default function OrderManagement() {
     staleTime: 60 * 1000,
   });
 
+  // Rider COD float must see EVERY order ever assigned to a rider — not the
+  // capped board fetch above. Otherwise expected (summed from orders) is
+  // undercounted against full-history settlements and the float shows a false
+  // negative. Scoped to rider-assigned orders so the set stays small.
+  const { data: riderOrdersData = [] } = useQuery({
+    queryKey: ['ops-rider-orders', user?.id],
+    queryFn: () => base44.entities.Order.filter({ vendor_id: user.id, delivery_rider_id: { $ne: null } }, '-created_date', 1000),
+    enabled: !!user?.id,
+    staleTime: 60 * 1000,
+  });
+
   // Vendor's WhatsApp configuration (per-status toggles + template overrides),
   // used only by the detail panel's explicit manual send action. Automatic
   // updates are SILENT: the server queues a WhatsAppOutbox row on every
@@ -202,6 +213,7 @@ export default function OrderManagement() {
     : {};
 
   const allOrders = ordersData?.orders || [];
+  const riderOrders = riderOrdersData || [];
 
   // ── The one filtered set both views consume ─────────────────────────────
   const scopedOrders = useMemo(
@@ -806,7 +818,7 @@ export default function OrderManagement() {
         open={rosterOpen}
         onOpenChange={setRosterOpen}
         riders={riders}
-        orders={allOrders}
+        orders={riderOrders}
         dispatches={dispatches}
         movements={cashMovements}
         currency={currency}
