@@ -433,6 +433,7 @@ export default function WaiterInterface() {
                       selectedTableId={selectedTable?.id}
                       onSelect={setSelectedTable}
                       onOpenActions={setActionsTable}
+                      onFreeTable={(t) => handleTableStatus(t, 'available')}
                     />
                   )}
                 </CardContent>
@@ -452,6 +453,7 @@ export default function WaiterInterface() {
                     selectedTableId={selectedTable?.id}
                     onSelect={setSelectedTable}
                     onOpenActions={setActionsTable}
+                    onFreeTable={(t) => handleTableStatus(t, 'available')}
                   />
                 </CardContent>
               </Card>
