@@ -208,13 +208,20 @@ async function enqueueStatusUpdateInner({ base44, order, status }: {
 }): Promise<any> {
   const target = canonicalStatus(status);
   if (!order?.id || !order?.vendor_id || !target) return null;
+  // Customer opted out of WhatsApp updates (replied STOP to the confirmation
+  // menu). The confirmation itself is queued directly by the owner app before
+  // this runs, so this only suppresses the post-confirmation updates.
+  if (order?.wa_tracking === false) return null;
+  console.log('whatsappOutbox[v2-diag]: enqueue start', order.order_number || order.id, '→', target, '| serviceRole:', !!(base44?.asServiceRole?.entities));
 
   const db = dbOf(base44);
   const config = firstRow(
     await db.entities.WhatsAppReplyConfig.filter({ vendor_id: order.vendor_id }, { limit: 1 }),
   );
+  console.log('whatsappOutbox[v2-diag]: config loaded', !!config, '| enabled:', config?.enabled);
   if (!config || config.enabled === false) return null;
   if (!notifyStatuses(config).includes(target)) return null;
+  console.log('whatsappOutbox[v2-diag]: passed notify check for', target);
 
   // Never twice: the order's own trail is checked first (it also carries the
   // updates the vendor sent by hand), then the outbox itself.
@@ -297,7 +304,12 @@ export async function enqueueStatusUpdate(args: {
   try {
     return await enqueueStatusUpdateInner(args);
   } catch (e: any) {
-    console.error('whatsappOutbox: status update not queued (ignored):', e?.message || e);
+    console.error(
+      'whatsappOutbox[v2-diag]: status update not queued (ignored)',
+      '| msg:', e?.message || String(e),
+      '| http:', e?.response?.status ?? e?.status,
+      '| detail:', JSON.stringify(e?.response?.data ?? e?.data ?? e?.body ?? {}),
+    );
     return null;
   }
 }
