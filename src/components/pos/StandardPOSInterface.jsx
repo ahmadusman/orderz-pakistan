@@ -196,81 +196,93 @@ function SellGiftCardDialog({ terminalToken, currency, onClose }) {
 }
 
 // Camera barcode scanning for devices with no hardware gun (laptop/tablet
-// webcam). Uses the browser's native BarcodeDetector — no extra library. Each
-// detected code is handed to onDetected (which adds the item and returns the
-// matched item or null); scanning continues so several items can be added in a
-// row. A 2s per-code debounce stops one barcode from adding repeatedly.
+// webcam). Desktop Chrome on Windows/Linux has no native BarcodeDetector, so we
+// load the html5-qrcode library from a CDN at runtime (no build dependency — if
+// it can't load, only scanning is affected, never the POS). Each detected code
+// goes to onDetected (which adds the item and returns the matched item or null);
+// scanning continues so several items can be added in a row, with a 2s per-code
+// debounce so one barcode doesn't add repeatedly.
+const H5Q_SRC = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+const SCAN_REGION_ID = 'of-pos-scan-region';
+
+function loadHtml5Qrcode() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('no-window'));
+  if (window.Html5Qrcode) return Promise.resolve();
+  if (!window.__ofH5QLoader) {
+    window.__ofH5QLoader = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = H5Q_SRC;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { window.__ofH5QLoader = null; reject(new Error('cdn')); };
+      document.head.appendChild(s);
+    });
+  }
+  return window.__ofH5QLoader;
+}
+
 function CameraScannerDialog({ onDetected, onClose }) {
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const rafRef = useRef(null);
+  const scannerRef = useRef(null);
   const lastHitRef = useRef({ code: '', t: 0 });
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
   const [feedback, setFeedback] = useState(null); // { ok, text }
-  // Keep the latest callback without restarting the camera on every re-render.
   const onDetectedRef = useRef(onDetected);
   useEffect(() => { onDetectedRef.current = onDetected; }, [onDetected]);
 
   useEffect(() => {
     let cancelled = false;
-    let detector = null;
+
+    const handleValue = (raw) => {
+      const value = String(raw || '').trim();
+      if (!value) return;
+      const now = Date.now();
+      if (value === lastHitRef.current.code && now - lastHitRef.current.t < 2000) return;
+      lastHitRef.current = { code: value, t: now };
+      const matched = onDetectedRef.current?.(value);
+      setFeedback(matched
+        ? { ok: true, text: `Added: ${matched.name || value}` }
+        : { ok: false, text: `No item for ${value}` });
+    };
 
     const start = async () => {
-      if (typeof window === 'undefined' || !('BarcodeDetector' in window)) {
-        setError("This browser can't scan with the camera. Use a USB/Bluetooth scanner, or open the POS in Chrome, Edge, or Android Chrome.");
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setError('This device has no camera access. Use a USB/Bluetooth scanner.');
         return;
       }
       try {
-        const supported = await window.BarcodeDetector.getSupportedFormats();
-        const wanted = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code'].filter((f) => supported.includes(f));
-        detector = new window.BarcodeDetector(wanted.length ? { formats: wanted } : undefined);
+        await loadHtml5Qrcode();
       } catch {
-        setError('Could not start the barcode scanner on this device.');
+        setError("Couldn't load the camera scanner (no internet, or your network blocks it). You can still use a USB/Bluetooth scanner.");
         return;
       }
+      if (cancelled || !window.Html5Qrcode) return;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
+        const scanner = new window.Html5Qrcode(SCAN_REGION_ID, { verbose: false });
+        scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, aspectRatio: 1.0 },
+          (text) => handleValue(text),
+          () => { /* per-frame "not found" — ignored */ },
+        );
+        if (cancelled) { try { await scanner.stop(); scanner.clear(); } catch { /* ignore */ } return; }
         setReady(true);
       } catch (e) {
-        setError(e?.name === 'NotAllowedError'
+        const msg = String(e?.name || e?.message || e || '');
+        setError(/NotAllowed|Permission|denied/i.test(msg)
           ? 'Camera permission was blocked. Allow camera access in the browser and reopen this.'
-          : 'No camera is available on this device.');
-        return;
+          : 'Could not start the camera. Make sure a camera is connected and not in use by another app.');
       }
-
-      const loop = async () => {
-        if (cancelled || !videoRef.current) return;
-        try {
-          const codes = await detector.detect(videoRef.current);
-          if (codes && codes.length) {
-            const value = String(codes[0].rawValue || '').trim();
-            const now = Date.now();
-            if (value && !(value === lastHitRef.current.code && now - lastHitRef.current.t < 2000)) {
-              lastHitRef.current = { code: value, t: now };
-              const matched = onDetectedRef.current?.(value);
-              setFeedback(matched
-                ? { ok: true, text: `Added: ${matched.name || value}` }
-                : { ok: false, text: `No item for ${value}` });
-            }
-          }
-        } catch { /* a frame wasn't ready; keep going */ }
-        rafRef.current = requestAnimationFrame(loop);
-      };
-      rafRef.current = requestAnimationFrame(loop);
     };
 
     start();
     return () => {
       cancelled = true;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
+      const sc = scannerRef.current;
+      if (sc) {
+        try { sc.stop().then(() => { try { sc.clear(); } catch { /* ignore */ } }).catch(() => {}); } catch { /* ignore */ }
+      }
     };
   }, []);
 
@@ -285,10 +297,9 @@ function CameraScannerDialog({ onDetected, onClose }) {
         {error ? (
           <p className="text-white/90 text-center max-w-sm text-sm leading-relaxed">{error}</p>
         ) : (
-          <div className="relative w-full max-w-md aspect-[3/4] bg-black rounded-2xl overflow-hidden">
-            <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
-            <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-red-500/80 shadow-[0_0_12px_rgba(239,68,68,0.8)]" />
-            {!ready && <div className="absolute inset-0 flex items-center justify-center text-white/70 text-sm">Starting camera…</div>}
+          <div className="relative w-full max-w-sm">
+            <div id={SCAN_REGION_ID} className="w-full rounded-2xl overflow-hidden bg-black" />
+            {!ready && <p className="text-center text-white/70 text-sm mt-3">Starting camera…</p>}
           </div>
         )}
       </div>
