@@ -12,6 +12,9 @@ import {
   linkOrderChat,
   orderNumberFromNotification,
   resolveWaSender,
+  statusTemplates,
+  fillPlaceholders,
+  canonicalStatus,
 } from '../../shared/whatsappOutbox.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
@@ -238,6 +241,49 @@ export default async function (req: Request) {
         if (!order || order.vendor_id !== vendor) {
           return Response.json({ error: 'Order not found' }, { status: 404 });
         }
+
+        // ONE combined customer message. When this action carries an extra line
+        // (accept prep-time, or reject/cancel reason) we compose the full
+        // message — status template + that line — and queue it OURSELVES BEFORE
+        // setOrderStatus runs. setOrderStatus's own auto-send then sees a row
+        // already queued for this status and dedupes (skips), so the customer
+        // gets exactly ONE message, never two. Best-effort — never blocks the
+        // status change.
+        const note = toStatus === 'cancelled'
+          ? (reason ? `Reason: ${reason}` : '')
+          : (toStatus === 'confirmed' && Number.isFinite(prepMinutes) && prepMinutes > 0
+              ? `We'll have your order ready in about ${prepMinutes} minutes.`
+              : '');
+        if (note) {
+          try {
+            const target = canonicalStatus(toStatus);
+            const to = await resolveWaSender(service, vendor, order);
+            if (to) {
+              const already = await service.entities.WhatsAppOutbox
+                .filter({ order_id: order.id, order_status: target }, { limit: 1 })
+                .catch(() => []);
+              if (!(Array.isArray(already) && already[0])) {
+                const tpl = statusTemplates(config)[target] || '';
+                const base = fillPlaceholders(tpl, {
+                  order_number: order.order_number || '',
+                  customer_name: order.customer_name || 'there',
+                }).trim();
+                const finalText = base ? `${base}\n\n${note}` : note;
+                await service.entities.WhatsAppOutbox.create({
+                  vendor_id: vendor,
+                  to,
+                  text: finalText,
+                  order_id: order.id,
+                  order_number: order.order_number || '',
+                  order_status: target,
+                  status: 'pending',
+                  attempts: 0,
+                });
+              }
+            }
+          } catch { /* best-effort */ }
+        }
+
         try {
           const result = await setOrderStatus({
             base44: service,
@@ -247,47 +293,6 @@ export default async function (req: Request) {
             reason,
             sideEffects: true,
           });
-          // One extra line to the customer the status template can't carry:
-          // the reject/cancel reason, or the accept prep-time estimate. Queued
-          // as its own outbox message — the bridge sends it right after the
-          // status update. Best-effort: the status change already succeeded.
-          const note = toStatus === 'cancelled'
-            ? (reason ? `Reason: ${reason}` : '')
-            : (toStatus === 'confirmed' && Number.isFinite(prepMinutes) && prepMinutes > 0
-                ? `We'll have your order ready in about ${prepMinutes} minutes.`
-                : '');
-          if (note && result.changed) {
-            try {
-              // Prefer APPENDING to the status message setOrderStatus just
-              // queued, so the customer gets ONE combined message. Only if no
-              // status message was queued (e.g. 'cancelled' is not in the
-              // notify list, or no template) do we send the line on its own.
-              const pending = await service.entities.WhatsAppOutbox
-                .filter({ order_id: order.id, order_status: toStatus, status: 'pending' }, { limit: 1 })
-                .catch(() => []);
-              const row = (Array.isArray(pending) && pending[0]) || null;
-              if (row && row.id) {
-                const base = (row.text || '').trim();
-                await service.entities.WhatsAppOutbox.update(row.id, {
-                  text: base ? `${base}\n\n${note}` : note,
-                });
-              } else {
-                const to = await resolveWaSender(service, vendor, order);
-                if (to) {
-                  await service.entities.WhatsAppOutbox.create({
-                    vendor_id: vendor,
-                    to,
-                    text: note,
-                    order_id: order.id,
-                    order_number: order.order_number || '',
-                    order_status: toStatus,
-                    status: 'pending',
-                    attempts: 0,
-                  });
-                }
-              }
-            } catch { /* best-effort */ }
-          }
           return Response.json({
             ok: true,
             order_id: order.id,
@@ -361,6 +366,24 @@ export default async function (req: Request) {
         last_at: stamp,
       });
     }
+
+    // Echo guard: the store's OWN status-update messages carry the order
+    // number, so if the bridge ever surfaces one back as inbound it would
+    // trigger a status auto-reply — a second message for every status change.
+    // If this incoming text matches one of our recent outbox messages, stay
+    // silent; the customer already received it.
+    try {
+      const norm = (s: any) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const incoming = norm(message);
+      if (incoming) {
+        const recentSent = await service.entities.WhatsAppOutbox
+          .filter({ vendor_id: vendor }, '-created_date', 40)
+          .catch(() => []);
+        if (Array.isArray(recentSent) && recentSent.some((r: any) => norm(r.text) === incoming)) {
+          return Response.json({ reply: '' });
+        }
+      }
+    } catch { /* best-effort — guard never blocks a genuine reply */ }
 
     const lower = message.toLowerCase();
     const symbol = config.currency_symbol || DEFAULTS.currency_symbol;
