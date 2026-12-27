@@ -18,6 +18,7 @@ import {
 } from '../../shared/whatsappOutbox.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 import { businessDayStartFor } from '../../shared/cashCompute.ts';
+import { assignRiderToOrder } from '../../shared/riderAssign.ts';
 
 // Public WhatsApp auto-reply endpoint: POST /functions/whatsappAutoReply
 //
@@ -363,6 +364,94 @@ export default async function (req: Request) {
         } catch (e) {
           return Response.json({ error: (e as Error).message || 'Status change failed' }, { status: 400 });
         }
+      }
+
+      // riders_list → the vendor's active delivery riders, for the assign picker.
+      if (action === 'riders_list') {
+        const riders = await service.entities.DeliveryRider
+          .filter({ vendor_id: vendor }, '-created_date', 100)
+          .catch(() => []);
+        const list = (riders || [])
+          .filter((r: any) => r.is_active !== false)
+          .map((r: any) => ({
+            id: r.id,
+            name: r.name || 'Rider',
+            phone: r.phone || '',
+            vehicle_type: r.vehicle_type || '',
+            current_status: r.current_status || 'available',
+          }));
+        return Response.json({ ok: true, riders: list });
+      }
+
+      // assign_rider → dispatch an in-house rider to a delivery order through the
+      // canonical assignRiderToOrder (validates the rider, writes the dispatch,
+      // moves the order to out_for_delivery, releases any previous rider, and
+      // auto-queues the customer update honouring their tracking choice).
+      if (action === 'assign_rider') {
+        const orderId = String(body.order_id || '').trim();
+        const riderId = String(body.rider_id || '').trim();
+        if (!orderId || !riderId) {
+          return Response.json({ error: 'order_id and rider_id are required' }, { status: 400 });
+        }
+        const order = await service.entities.Order.get(orderId).catch(() => null);
+        if (!order || order.vendor_id !== vendor) {
+          return Response.json({ error: 'Order not found' }, { status: 404 });
+        }
+        const res = await assignRiderToOrder({
+          client: service,
+          vendorId: vendor,
+          order,
+          riderId,
+          actor: { id: vendor, name: config.business_name || 'Owner app' },
+        });
+        if (!res.ok) {
+          return Response.json({ error: res.error }, { status: res.status || 400 });
+        }
+        // Send the rider their delivery brief over WhatsApp (via the bridge):
+        // order, customer, a tappable map link and what to collect. Best-effort —
+        // the assignment already succeeded.
+        try {
+          const riderPhone = String(res.rider?.phone || '').trim();
+          if (riderPhone) {
+            const sym = config.currency_symbol || DEFAULTS.currency_symbol;
+            const itemNames = (order.items || []).map((l: any) => {
+              const n = Number(l?.quantity) || 1;
+              const q = n !== 1 ? `${n}× ` : '';
+              return `${q}${l?.name || 'Item'}${l?.variation ? ` (${l.variation})` : ''}`;
+            });
+            const loc = order.delivery_location;
+            const mapLink = (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lng)))
+              ? `https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lng}`
+              : '';
+            const amount = `${sym} ${(Number(order.total_amount) || 0).toFixed(2)}`;
+            const lines = [
+              `🛵 New delivery — Order ${order.order_number}`,
+              order.customer_name ? `Customer: ${order.customer_name}` : '',
+              order.customer_phone ? `Phone: ${order.customer_phone}` : '',
+              order.customer_address ? `Address: ${order.customer_address}` : '',
+              mapLink ? `Location: ${mapLink}` : '',
+              itemNames.length ? `Items: ${itemNames.join(', ')}` : '',
+              order.payment_status === 'paid' ? `Total: ${amount} (PAID)` : `Collect on delivery: ${amount}`,
+            ].filter(Boolean);
+            await service.entities.WhatsAppOutbox.create({
+              vendor_id: vendor,
+              to: riderPhone,
+              text: lines.join('\n'),
+              order_id: order.id,
+              order_number: order.order_number || '',
+              order_status: 'rider_dispatch',
+              status: 'pending',
+              attempts: 0,
+            });
+          }
+        } catch { /* best-effort */ }
+        return Response.json({
+          ok: true,
+          order_id: order.id,
+          order_number: order.order_number,
+          rider_id: riderId,
+          rider_name: res.rider?.name || '',
+        });
       }
 
       if (config.enabled === false) return Response.json({ messages: [] });
