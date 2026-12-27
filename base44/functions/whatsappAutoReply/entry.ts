@@ -258,18 +258,33 @@ export default async function (req: Request) {
                 : '');
           if (note && result.changed) {
             try {
-              const to = await resolveWaSender(service, vendor, order);
-              if (to) {
-                await service.entities.WhatsAppOutbox.create({
-                  vendor_id: vendor,
-                  to,
-                  text: note,
-                  order_id: order.id,
-                  order_number: order.order_number || '',
-                  order_status: 'note',
-                  status: 'pending',
-                  attempts: 0,
+              // Prefer APPENDING to the status message setOrderStatus just
+              // queued, so the customer gets ONE combined message. Only if no
+              // status message was queued (e.g. 'cancelled' is not in the
+              // notify list, or no template) do we send the line on its own.
+              const pending = await service.entities.WhatsAppOutbox
+                .filter({ order_id: order.id, order_status: toStatus, status: 'pending' }, { limit: 1 })
+                .catch(() => []);
+              const row = (Array.isArray(pending) && pending[0]) || null;
+              if (row && row.id) {
+                const base = (row.text || '').trim();
+                await service.entities.WhatsAppOutbox.update(row.id, {
+                  text: base ? `${base}\n\n${note}` : note,
                 });
+              } else {
+                const to = await resolveWaSender(service, vendor, order);
+                if (to) {
+                  await service.entities.WhatsAppOutbox.create({
+                    vendor_id: vendor,
+                    to,
+                    text: note,
+                    order_id: order.id,
+                    order_number: order.order_number || '',
+                    order_status: toStatus,
+                    status: 'pending',
+                    attempts: 0,
+                  });
+                }
               }
             } catch { /* best-effort */ }
           }
