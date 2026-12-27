@@ -83,7 +83,7 @@ const OPERATOR_SURFACES = ['/StandardPOS'];
 const CUSTOMER_SURFACES = [
   '/WebMenu', '/AppMenu', '/CustomerMenu', '/vendor/', '/KioskView',
   '/TokenQueueDisplay', '/ClaimRestaurant', '/ReviewForm',
-  '/CustomerOrderHistory', '/CustomerAccount', '/CustomerLoyalty',
+  '/CustomerOrderHistory', '/CustomerAccount', '/CustomerProfile', '/CustomerLoyalty',
   '/PaymentSuccess', '/PaymentCancelled',
 ];
 
