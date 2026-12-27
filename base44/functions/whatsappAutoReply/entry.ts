@@ -17,6 +17,7 @@ import {
   canonicalStatus,
 } from '../../shared/whatsappOutbox.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { businessDayStartFor } from '../../shared/cashCompute.ts';
 
 // Public WhatsApp auto-reply endpoint: POST /functions/whatsappAutoReply
 //
@@ -211,6 +212,60 @@ export default async function (req: Request) {
             items: compactItems(o.items),
           }));
         return Response.json({ ok: true, orders });
+      }
+
+      // orders_history → every order for one business day (all statuses, all
+      // channels: POS, kiosk, QR, web, WhatsApp). { date:"YYYY-MM-DD" } picks a
+      // day; omit it for today. Window = the vendor's business day (tz +
+      // rollover), same as the dashboard.
+      if (action === 'orders_history') {
+        const owner = await service.entities.User.get(vendor).catch(() => null);
+        const tz = owner?.vendor_timezone || 'UTC';
+        const dateStr = String(body.date || '').trim();
+        const probe = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+          ? Date.parse(`${dateStr}T12:00:00Z`)
+          : Date.now();
+        const dayStart = businessDayStartFor(probe, tz, owner?.day_end_settings);
+        // created_date is stored as a Z-less UTC string; bound the range with
+        // the same (Z stripped) so a direct DB range query returns the day.
+        const startStr = dayStart.toISOString().replace('Z', '');
+        const endStr = new Date(dayStart.getTime() + 86400000).toISOString().replace('Z', '');
+        const rows = await service.entities.Order
+          .filter(
+            { vendor_id: vendor, created_date: { $gte: startStr, $lt: endStr } },
+            '-created_date',
+            300,
+          )
+          .catch(() => []);
+        const compactItems = (items: any[]) => (items || []).map((l: any) => ({
+          name: l.name,
+          quantity: l.quantity,
+          variation: l.variation || '',
+          customizations: (l.customizations || []).map((c: any) => c?.option).filter(Boolean),
+        }));
+        const orders = (rows || []).map((o: any) => ({
+          id: o.id,
+          order_number: o.order_number,
+          status: o.status,
+          order_type: o.order_type,
+          source: o.source || '',
+          payment_status: o.payment_status,
+          payment_method: o.payment_method,
+          total_amount: o.total_amount,
+          customer_name: o.customer_name || '',
+          customer_phone: o.customer_phone || '',
+          customer_address: o.customer_address || '',
+          table_number: o.table_number || '',
+          notes: o.notes || '',
+          created_date: o.created_date,
+          items: compactItems(o.items),
+        }));
+        return Response.json({
+          ok: true,
+          date: dateStr || null,
+          business_day_start: dayStart.toISOString(),
+          orders,
+        });
       }
 
       // order_action → move one order through its lifecycle. setOrderStatus is
