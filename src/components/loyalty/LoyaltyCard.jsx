@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Star, Award } from 'lucide-react';
 import { loadJsBarcode } from '@/lib/jsBarcode';
 
 // The customer's digital loyalty card: vendor branding, name, points and a
 // scannable Code128 barcode of member_code. member_code — never the phone
 // number — is what the barcode carries, so no PII is on the code.
-export default function LoyaltyCard({ vendor, customer }) {
+// `tier` (optional) shows as a small chip; `achievements` (optional array of
+// { id, name, Icon }) shows as small earned-badge chips — both ON the card, so
+// the page needs no separate achievements/tier sections.
+export default function LoyaltyCard({ vendor, customer, tier = null, achievements = [] }) {
   const svgRef = useRef(null);
   const [barcodeFailed, setBarcodeFailed] = useState(false);
   const memberCode = customer?.member_code ? String(customer.member_code) : '';
@@ -88,6 +91,29 @@ export default function LoyaltyCard({ vendor, customer }) {
           <p className="text-[11px] text-purple-100 mt-1">points</p>
         </div>
       </div>
+
+      {/* Small tier chip + earned achievement badges, right on the card */}
+      {(tier || achievements.length > 0) && (
+        <div className="flex items-center gap-1.5 flex-wrap mb-4">
+          {tier && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-bold">
+              <Award className="w-3 h-3" /> {tier}
+            </span>
+          )}
+          {achievements.map((a) => {
+            const Icon = a.Icon;
+            return (
+              <span
+                key={a.id}
+                title={a.name}
+                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-1 text-[10px] font-medium"
+              >
+                {Icon ? <Icon className="w-3 h-3" /> : null} {a.name}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       <div className="rounded-xl bg-white p-3">
         {barcodeFailed ? (
