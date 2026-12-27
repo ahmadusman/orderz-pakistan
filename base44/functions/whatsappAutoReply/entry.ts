@@ -357,13 +357,24 @@ export default async function (req: Request) {
       const wantsStop = t === 'stop' || t === 'no' || /\bdon'?t\s*track\b/.test(t) || (/\bstop\b/.test(t) && /\bupdate|track\b/.test(t));
       const wantsTrack = !wantsStop && (t === 'track' || t === 'yes' || /\btrack\b/.test(t));
       if (wantsStop || wantsTrack) {
-        const open = await service.entities.Order
-          .filter(
-            { vendor_id: vendor, wa_sender: sender, status: { $in: ['confirmed', 'preparing', 'ready', 'out_for_delivery'] } },
-            { sort: '-created_date', limit: 1 },
-          )
-          .catch(() => []);
-        const ord = (Array.isArray(open) && open[0]) || null;
+        // Find the customer's order via the chat we actually messaged: the most
+        // recent outbox message addressed to this sender carries its order_id.
+        // This works even for web/POS orders whose wa_sender is empty (the
+        // confirmation is delivered through the WhatsAppContact phone mapping).
+        let ord: any = null;
+        try {
+          const sent = await service.entities.WhatsAppOutbox
+            .filter({ vendor_id: vendor, to: sender }, { sort: '-created_date', limit: 10 })
+            .catch(() => []);
+          const withOrder = (Array.isArray(sent) ? sent : []).find((r: any) => r.order_id);
+          if (withOrder?.order_id) ord = await service.entities.Order.get(withOrder.order_id).catch(() => null);
+        } catch { /* ignore */ }
+        if (!ord) {
+          const open = await service.entities.Order
+            .filter({ vendor_id: vendor, wa_sender: sender }, { sort: '-created_date', limit: 1 })
+            .catch(() => []);
+          ord = (Array.isArray(open) && open[0]) || null;
+        }
         if (ord) {
           try { await service.entities.Order.update(ord.id, { wa_tracking: wantsTrack }); } catch { /* best-effort */ }
           const ack = wantsTrack
@@ -371,7 +382,7 @@ export default async function (req: Request) {
             : `Okay, we won't send further updates for ${ord.order_number}. Message us anytime to check on it.`;
           return Response.json({ reply: ack });
         }
-        // No active order to attach to → fall through to normal handling.
+        // No order to attach to → fall through to normal handling.
       }
     }
 
