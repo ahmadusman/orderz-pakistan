@@ -6,7 +6,7 @@ import { Users, UserCheck, Receipt } from 'lucide-react';
 // Table tiles for the waiter tablet. The badge under each table shows the open
 // check's running total so a waiter can see at a glance which tables are
 // mid-meal.
-export default function WaiterTableGrid({ tables, checks, myTableIds, selectedTableId, onSelect, onOpenActions }) {
+export default function WaiterTableGrid({ tables, checks, myTableIds, selectedTableId, onSelect, onOpenActions, onFreeTable }) {
   const checkByTable = useMemo(() => {
     const map = {};
     (checks || []).forEach((c) => { map[c.table_id] = c; });
@@ -83,6 +83,19 @@ export default function WaiterTableGrid({ tables, checks, myTableIds, selectedTa
                 )}
               </div>
             </button>
+            {/* One-tap Free: clears an occupied / needs-bill / cleaning table
+                for the next guest without opening the actions menu. Sibling of
+                the tile button (not nested) so it stays a valid click target. */}
+            {onFreeTable && table.status !== 'available' && table.status !== 'reserved' && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onFreeTable(table); }}
+                className="absolute top-1 right-1 px-1.5 py-0.5 rounded-md bg-white/90 border border-gray-300 text-[10px] font-semibold text-gray-700 shadow-sm hover:bg-green-100 hover:border-green-400 hover:text-green-700"
+                title={`Free table ${table.table_number}`}
+              >
+                Free
+              </button>
+            )}
           </div>
         );
       })}
