@@ -407,44 +407,8 @@ export default async function (req: Request) {
         if (!res.ok) {
           return Response.json({ error: res.error }, { status: res.status || 400 });
         }
-        // Send the rider their delivery brief over WhatsApp (via the bridge):
-        // order, customer, a tappable map link and what to collect. Best-effort —
-        // the assignment already succeeded.
-        try {
-          const riderPhone = String(res.rider?.phone || '').trim();
-          if (riderPhone) {
-            const sym = config.currency_symbol || DEFAULTS.currency_symbol;
-            const itemNames = (order.items || []).map((l: any) => {
-              const n = Number(l?.quantity) || 1;
-              const q = n !== 1 ? `${n}× ` : '';
-              return `${q}${l?.name || 'Item'}${l?.variation ? ` (${l.variation})` : ''}`;
-            });
-            const loc = order.delivery_location;
-            const mapLink = (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lng)))
-              ? `https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lng}`
-              : '';
-            const amount = `${sym} ${(Number(order.total_amount) || 0).toFixed(2)}`;
-            const lines = [
-              `🛵 New delivery — Order ${order.order_number}`,
-              order.customer_name ? `Customer: ${order.customer_name}` : '',
-              order.customer_phone ? `Phone: ${order.customer_phone}` : '',
-              order.customer_address ? `Address: ${order.customer_address}` : '',
-              mapLink ? `Location: ${mapLink}` : '',
-              itemNames.length ? `Items: ${itemNames.join(', ')}` : '',
-              order.payment_status === 'paid' ? `Total: ${amount} (PAID)` : `Collect on delivery: ${amount}`,
-            ].filter(Boolean);
-            await service.entities.WhatsAppOutbox.create({
-              vendor_id: vendor,
-              to: riderPhone,
-              text: lines.join('\n'),
-              order_id: order.id,
-              order_number: order.order_number || '',
-              order_status: 'rider_dispatch',
-              status: 'pending',
-              attempts: 0,
-            });
-          }
-        } catch { /* best-effort */ }
+        // The rider's delivery brief is sent from the app (a pre-filled wa.me chat),
+        // not queued here — the silent bridge can't start a chat with a new number.
         return Response.json({
           ok: true,
           order_id: order.id,
