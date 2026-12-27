@@ -12,6 +12,7 @@ import {
   linkOrderChat,
   orderNumberFromNotification,
 } from '../../shared/whatsappOutbox.ts';
+import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
 
 // Public WhatsApp auto-reply endpoint: POST /functions/whatsappAutoReply
 //
@@ -169,6 +170,94 @@ export default async function (req: Request) {
     // rows to 'sending'; outbox_ack closes one 'sent' or 'failed'. The bridge
     // is the only party that can actually deliver, so nothing is sent here.
     if (action) {
+      // ── OWNER ORDER CONSOLE ───────────────────────────────────────────
+      // The OrderFlow Reply app shows and manages live orders. Both actions
+      // sit BEFORE the reply-bot enabled gate, so an owner can always work
+      // orders even with auto-reply switched off. Same x-api-key auth.
+
+      // orders_fetch → the vendor's active orders, trimmed for the app.
+      if (action === 'orders_fetch') {
+        const ACTIVE = ['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery'];
+        const rows = await service.entities.Order
+          .filter({ vendor_id: vendor, status: { $in: ACTIVE } }, '-created_date', 50)
+          .catch(() => []);
+        const compactItems = (items: any[]) => (items || []).map((l: any) => ({
+          name: l.name,
+          quantity: l.quantity,
+          variation: l.variation || '',
+          customizations: (l.customizations || [])
+            .map((c: any) => c?.option).filter(Boolean),
+        }));
+        const orders = (rows || [])
+          .filter((o: any) => o.payment_status !== 'failed')
+          .map((o: any) => ({
+            id: o.id,
+            order_number: o.order_number,
+            status: o.status,
+            order_type: o.order_type,
+            payment_status: o.payment_status,
+            payment_method: o.payment_method,
+            total_amount: o.total_amount,
+            customer_name: o.customer_name || '',
+            customer_phone: o.customer_phone || '',
+            customer_address: o.customer_address || '',
+            table_number: o.table_number || '',
+            notes: o.notes || '',
+            created_date: o.created_date,
+            items: compactItems(o.items),
+          }));
+        return Response.json({ ok: true, orders });
+      }
+
+      // order_action → move one order through its lifecycle. setOrderStatus is
+      // the canonical writer: it auto-queues the customer WhatsApp update and
+      // runs side-effects (cancel frees the table, deliver releases the rider,
+      // cancel claws back loyalty). sideEffects: true turns those on.
+      if (action === 'order_action') {
+        const orderId = String(body.order_id || '').trim();
+        const act = String(body.status_action || body.order_status || '').trim().toLowerCase();
+        const reason = String(body.reason || '').trim();
+        if (!orderId || !act) {
+          return Response.json({ error: 'order_id and status_action are required' }, { status: 400 });
+        }
+        const MAP: Record<string, string> = {
+          accept: 'confirmed', confirm: 'confirmed',
+          preparing: 'preparing',
+          ready: 'ready',
+          out_for_delivery: 'out_for_delivery', dispatch: 'out_for_delivery',
+          deliver: 'delivered', delivered: 'delivered',
+          reject: 'cancelled', cancel: 'cancelled',
+        };
+        const toStatus = MAP[act];
+        if (!toStatus) {
+          return Response.json({ error: `Unknown action "${act}"` }, { status: 400 });
+        }
+        const order = await service.entities.Order.get(orderId).catch(() => null);
+        if (!order || order.vendor_id !== vendor) {
+          return Response.json({ error: 'Order not found' }, { status: 404 });
+        }
+        try {
+          const result = await setOrderStatus({
+            base44: service,
+            order,
+            toStatus,
+            actor: { type: 'vendor', name: config.business_name || 'Owner app' },
+            reason,
+            sideEffects: true,
+          });
+          return Response.json({
+            ok: true,
+            order_id: order.id,
+            order_number: order.order_number,
+            from: result.from,
+            to: result.to,
+            changed: result.changed,
+          });
+        } catch (e) {
+          return Response.json({ error: (e as Error).message || 'Status change failed' }, { status: 400 });
+        }
+      }
+
       if (config.enabled === false) return Response.json({ messages: [] });
       if (action === 'outbox_fetch') {
         return Response.json({ messages: await fetchOutbox(service, vendor) });
