@@ -500,7 +500,7 @@ Deno.serve(async (req) => {
           vendor_id: terminal.vendor_id,
           order_type: 'dine_in',
           payment_status: 'pending',
-          status: { $in: ['pending', 'confirmed', 'preparing', 'ready'] },
+          status: { $in: ['pending', 'confirmed', 'preparing', 'ready', 'delivered'] },
         },
         '-created_date',
         100
@@ -544,14 +544,49 @@ Deno.serve(async (req) => {
         }
       }
 
+      // Active reservations so the floor plan can flag reserved tables. We take
+      // today + tomorrow in UTC to cover the vendor's local day near midnight;
+      // the POS formats the date/time in its own locale.
+      const resDates = [new Date(), new Date(Date.now() + 86400000)].map((d) => d.toISOString().slice(0, 10));
+      let reservations: any[] = [];
+      try {
+        reservations = await base44.asServiceRole.entities.TableReservation.filter({
+          vendor_id: terminal.vendor_id,
+          date: { $in: resDates },
+          status: { $in: ['pending', 'confirmed'] },
+        });
+      } catch { reservations = []; }
+      const resByTableId = new Map<string, any>();
+      const resByNumber = new Map<string, any>();
+      const keepEarliest = (map: Map<string, any>, key: string, r: any) => {
+        if (!key) return;
+        const ex = map.get(key);
+        const rk = `${r.date} ${r.time}`;
+        const ek = ex ? `${ex.date} ${ex.time}` : '';
+        if (!ex || rk < ek) map.set(key, r);
+      };
+      for (const r of (Array.isArray(reservations) ? reservations : [])) {
+        if (r.table_id) keepEarliest(resByTableId, String(r.table_id), r);
+        if (r.table_number) keepEarliest(resByNumber, String(r.table_number), r);
+      }
+
       return Response.json({
         success: true,
-        tables: resolvedTables.map((t) => ({
+        tables: resolvedTables.map((t) => {
+          const resv = resByTableId.get(String(t.id)) || resByNumber.get(String(t.table_number)) || null;
+          return ({
           id: t.id,
           table_number: t.table_number,
           capacity: t.capacity,
           location: t.location,
           status: t.status,
+          // An active reservation for this table (today/tomorrow). The POS shows
+          // a "Reserved" marker with the time; it does not block seating.
+          reserved: !!resv,
+          reservation_time: resv?.time || null,
+          reservation_date: resv?.date || null,
+          reservation_name: resv?.customer_name || null,
+          reservation_guests: resv?.guests || null,
           // The open-check pointer: tapping a table with this set must open
           // its check, never start a second cart on the same bill.
           current_order_id: t.current_order_id || null,
@@ -563,7 +598,8 @@ Deno.serve(async (req) => {
           // Running total of that open check, so the floor-plan tile shows
           // what the table owes without opening the checks modal.
           check_total: checkById.get(t.current_order_id)?.total_amount ?? null,
-        })),
+          });
+        })
       });
     }
 
@@ -628,7 +664,7 @@ Deno.serve(async (req) => {
           vendor_id: terminal.vendor_id,
           order_type: 'dine_in',
           payment_status: 'pending',
-          status: { $in: ['pending', 'confirmed', 'preparing', 'ready'] },
+          status: { $in: ['pending', 'confirmed', 'preparing', 'ready', 'delivered'] },
         },
         '-created_date',
         100
@@ -2149,7 +2185,7 @@ Deno.serve(async (req) => {
             vendor_id: terminal.vendor_id,
             order_type: 'dine_in',
             payment_status: 'pending',
-            status: { $in: ['pending', 'confirmed', 'preparing', 'ready'] },
+            status: { $in: ['pending', 'confirmed', 'preparing', 'ready', 'delivered'] },
           },
           '-created_date',
           100
@@ -2295,7 +2331,7 @@ Deno.serve(async (req) => {
           table_id,
           order_type: 'dine_in',
           payment_status: 'pending',
-          status: { $in: ['pending', 'confirmed', 'preparing', 'ready'] },
+          status: { $in: ['pending', 'confirmed', 'preparing', 'ready', 'delivered'] },
         },
         '-created_date',
         1
