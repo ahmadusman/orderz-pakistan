@@ -242,19 +242,23 @@ export default async function (req: Request) {
           return Response.json({ error: 'Order not found' }, { status: 404 });
         }
 
-        // ONE combined customer message. When this action carries an extra line
-        // (accept prep-time, or reject/cancel reason) we compose the full
-        // message — status template + that line — and queue it OURSELVES BEFORE
-        // setOrderStatus runs. setOrderStatus's own auto-send then sees a row
-        // already queued for this status and dedupes (skips), so the customer
-        // gets exactly ONE message, never two. Best-effort — never blocks the
-        // status change.
-        const note = toStatus === 'cancelled'
-          ? (reason ? `Reason: ${reason}` : '')
-          : (toStatus === 'confirmed' && Number.isFinite(prepMinutes) && prepMinutes > 0
-              ? `We'll have your order ready in about ${prepMinutes} minutes.`
-              : '');
-        if (note) {
+        // Compose the ONE customer message for statuses that carry extra text,
+        // and queue it OURSELVES BEFORE setOrderStatus runs so its own auto-send
+        // dedupes (skips) and the customer never gets two. A 'confirmed' message
+        // ALWAYS carries the TRACK/STOP menu (plus the prep estimate if given);
+        // a 'cancelled' message carries the reason. Other statuses are left to
+        // setOrderStatus, which honours the customer's tracking opt-out.
+        let extra = '';
+        if (toStatus === 'confirmed') {
+          const prep = (Number.isFinite(prepMinutes) && prepMinutes > 0)
+            ? `We'll have your order ready in about ${prepMinutes} minutes.`
+            : '';
+          const menu = 'Want updates here on WhatsApp?\nReply TRACK for order updates, or STOP to turn them off.';
+          extra = [prep, menu].filter(Boolean).join('\n\n');
+        } else if (toStatus === 'cancelled' && reason) {
+          extra = `Reason: ${reason}`;
+        }
+        if (extra) {
           try {
             const target = canonicalStatus(toStatus);
             const to = await resolveWaSender(service, vendor, order);
@@ -268,7 +272,7 @@ export default async function (req: Request) {
                   order_number: order.order_number || '',
                   customer_name: order.customer_name || 'there',
                 }).trim();
-                const finalText = base ? `${base}\n\n${note}` : note;
+                const finalText = base ? `${base}\n\n${extra}` : extra;
                 await service.entities.WhatsAppOutbox.create({
                   vendor_id: vendor,
                   to,
@@ -343,6 +347,33 @@ export default async function (req: Request) {
     }
 
     if (config.enabled === false) return Response.json({ reply: '' });
+
+    // ── TRACK / STOP — the customer's choice from the confirmation menu ──
+    // Sets a per-order flag that post-confirmation status updates honour.
+    // Handled BEFORE the rate-limiter so a TRACK/STOP sent right after the
+    // confirmation is never swallowed by the throttle.
+    {
+      const t = message.trim().toLowerCase();
+      const wantsStop = t === 'stop' || t === 'no' || /\bdon'?t\s*track\b/.test(t) || (/\bstop\b/.test(t) && /\bupdate|track\b/.test(t));
+      const wantsTrack = !wantsStop && (t === 'track' || t === 'yes' || /\btrack\b/.test(t));
+      if (wantsStop || wantsTrack) {
+        const open = await service.entities.Order
+          .filter(
+            { vendor_id: vendor, wa_sender: sender, status: { $in: ['confirmed', 'preparing', 'ready', 'out_for_delivery'] } },
+            { sort: '-created_date', limit: 1 },
+          )
+          .catch(() => []);
+        const ord = (Array.isArray(open) && open[0]) || null;
+        if (ord) {
+          try { await service.entities.Order.update(ord.id, { wa_tracking: wantsTrack }); } catch { /* best-effort */ }
+          const ack = wantsTrack
+            ? `Great — you'll get order updates here for ${ord.order_number}. ✅`
+            : `Okay, we won't send further updates for ${ord.order_number}. Message us anytime to check on it.`;
+          return Response.json({ reply: ack });
+        }
+        // No active order to attach to → fall through to normal handling.
+      }
+    }
 
     // One request per 3 seconds per (vendor + sender). The timestamp lives in a
     // row rather than in memory because each request may run on a fresh worker,
