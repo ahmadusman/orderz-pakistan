@@ -1,4 +1,4 @@
-import { releaseTableWhenOrderDone, isOrderDoneStatus } from './tableOccupancy.ts';
+import { releaseTableWhenOrderDone } from './tableOccupancy.ts';
 import { clawbackOrderPoints } from './loyaltyClawback.ts';
 import { isDeliveryFulfilment } from './fulfilment.ts';
 import { enqueueStatusUpdate } from './whatsappOutbox.ts';
@@ -125,9 +125,14 @@ export async function setOrderStatus({
   }
 
   if (sideEffects) {
-    // A completed dine-in order frees its table (done → available), unless
-    // another party is still seated on it. Best-effort: never blocks the status.
-    if (isOrderDoneStatus(to) && order.table_id) {
+    // A CANCELLED dine-in order frees its table — the sale was voided, so
+    // nobody is seated for it. A 'delivered' order must NOT free the table:
+    // the party is still seated once the kitchen serves them (prepaid OR
+    // pay-at-end), so the table stays 'occupied' until the pointer is cleared
+    // and staff clear the table — exactly what the settle_check path does,
+    // which keeps the table 'occupied' after payment. Best-effort: never
+    // blocks the status change.
+    if (to === 'cancelled' && order.table_id) {
       await releaseTableWhenOrderDone(base44, order.vendor_id, order.table_id, order.id);
     }
 
