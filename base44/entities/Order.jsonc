@@ -17,6 +17,10 @@
       "type": "string",
       "description": "The customer's WhatsApp chat identity \u2014 exactly the `sender` string the restaurant's bridge sent \u2014 for an order placed through the WhatsApp chat ordering flow. This is the chat an automatic order-status update is delivered to. Orders from any other channel leave it empty and are resolved through WhatsAppContact by normalized phone."
     },
+    "wa_tracking": {
+      "type": "boolean",
+      "description": "Customer's WhatsApp order-update preference, set from the TRACK/STOP menu on the confirmation message. Unset or true = send status updates; false = the customer replied STOP, so post-confirmation status updates are suppressed (the confirmation and any cancellation still send)."
+    },
     "order_number": {
       "type": "string"
     },
