@@ -28,6 +28,7 @@ import {
   RotateCcw,
   Gift,
   Loader2,
+  Camera,
 } from 'lucide-react';
 import POSTableSelector from './POSTableSelector';
 import POSEntryScreen from './POSEntryScreen';
@@ -194,6 +195,115 @@ function SellGiftCardDialog({ terminalToken, currency, onClose }) {
   );
 }
 
+// Camera barcode scanning for devices with no hardware gun (laptop/tablet
+// webcam). Uses the browser's native BarcodeDetector — no extra library. Each
+// detected code is handed to onDetected (which adds the item and returns the
+// matched item or null); scanning continues so several items can be added in a
+// row. A 2s per-code debounce stops one barcode from adding repeatedly.
+function CameraScannerDialog({ onDetected, onClose }) {
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const rafRef = useRef(null);
+  const lastHitRef = useRef({ code: '', t: 0 });
+  const [error, setError] = useState('');
+  const [ready, setReady] = useState(false);
+  const [feedback, setFeedback] = useState(null); // { ok, text }
+  // Keep the latest callback without restarting the camera on every re-render.
+  const onDetectedRef = useRef(onDetected);
+  useEffect(() => { onDetectedRef.current = onDetected; }, [onDetected]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let detector = null;
+
+    const start = async () => {
+      if (typeof window === 'undefined' || !('BarcodeDetector' in window)) {
+        setError("This browser can't scan with the camera. Use a USB/Bluetooth scanner, or open the POS in Chrome, Edge, or Android Chrome.");
+        return;
+      }
+      try {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        const wanted = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code'].filter((f) => supported.includes(f));
+        detector = new window.BarcodeDetector(wanted.length ? { formats: wanted } : undefined);
+      } catch {
+        setError('Could not start the barcode scanner on this device.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        setReady(true);
+      } catch (e) {
+        setError(e?.name === 'NotAllowedError'
+          ? 'Camera permission was blocked. Allow camera access in the browser and reopen this.'
+          : 'No camera is available on this device.');
+        return;
+      }
+
+      const loop = async () => {
+        if (cancelled || !videoRef.current) return;
+        try {
+          const codes = await detector.detect(videoRef.current);
+          if (codes && codes.length) {
+            const value = String(codes[0].rawValue || '').trim();
+            const now = Date.now();
+            if (value && !(value === lastHitRef.current.code && now - lastHitRef.current.t < 2000)) {
+              lastHitRef.current = { code: value, t: now };
+              const matched = onDetectedRef.current?.(value);
+              setFeedback(matched
+                ? { ok: true, text: `Added: ${matched.name || value}` }
+                : { ok: false, text: `No item for ${value}` });
+            }
+          }
+        } catch { /* a frame wasn't ready; keep going */ }
+        rafRef.current = requestAnimationFrame(loop);
+      };
+      rafRef.current = requestAnimationFrame(loop);
+    };
+
+    start();
+    return () => {
+      cancelled = true;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/90 flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3 text-white">
+        <span className="font-bold flex items-center gap-2"><Camera className="w-5 h-5" /> Scan barcode</span>
+        <button onClick={onClose} aria-label="Close" className="p-1 text-white/80 hover:text-white"><X className="w-6 h-6" /></button>
+      </div>
+
+      <div className="flex-1 flex items-center justify-center p-4">
+        {error ? (
+          <p className="text-white/90 text-center max-w-sm text-sm leading-relaxed">{error}</p>
+        ) : (
+          <div className="relative w-full max-w-md aspect-[3/4] bg-black rounded-2xl overflow-hidden">
+            <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
+            <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-red-500/80 shadow-[0_0_12px_rgba(239,68,68,0.8)]" />
+            {!ready && <div className="absolute inset-0 flex items-center justify-center text-white/70 text-sm">Starting camera…</div>}
+          </div>
+        )}
+      </div>
+
+      <div className="px-4 py-4 text-center space-y-2">
+        {feedback && (
+          <p className={`text-sm font-semibold ${feedback.ok ? 'text-green-400' : 'text-red-400'}`}>{feedback.text}</p>
+        )}
+        {!error && <p className="text-white/70 text-xs">Point the camera at a barcode — items add to the cart automatically.</p>}
+        <button onClick={onClose} className="mt-1 bg-white text-black font-bold px-8 py-2.5 rounded-full">Done</button>
+      </div>
+    </div>
+  );
+}
+
 export default function StandardPOSInterface({
   terminalToken,
   terminalData,
@@ -263,6 +373,7 @@ export default function StandardPOSInterface({
   const [suspendedCount, setSuspendedCount] = useState(0);
   const [showSuspended, setShowSuspended] = useState(false);
   const [showSellGiftCard, setShowSellGiftCard] = useState(false);
+  const [showCamScan, setShowCamScan] = useState(false);
   const [displaySession, setDisplaySession] = useState(null);
   const [suspendLoading, setSuspendLoading] = useState(false);
   // Item whose options dialog is open (size variations, option groups, addons).
@@ -521,6 +632,7 @@ export default function StandardPOSInterface({
       setScanError(`No item found for barcode: ${barcode}`);
       setTimeout(() => setScanError(null), 3000);
     }
+    return matched || null;
   };
 
   const { isListening: scannerActive, toggle: toggleScanner } = useBarcodeScanner(
@@ -1132,6 +1244,7 @@ export default function StandardPOSInterface({
     { icon: MapPin, label: 'Floor plan', onClick: () => { loadTables(); setShowTableSelector(true); } },
     { icon: LayoutGrid, label: 'Menu', onClick: () => setActiveCategory('all') },
     { icon: ScanLine, label: 'Scanner', onClick: toggleScanner, active: scannerActive },
+    { icon: Camera, label: 'Camera Scan', onClick: () => setShowCamScan(true) },
     // Printer settings opens setup links in new tabs — a navigation-away
     // action with no place in the wrapped WebView, so it is dashboard-only.
     ...(isStandalone
@@ -2130,6 +2243,12 @@ export default function StandardPOSInterface({
           transactionId={clientOrderIdRef.current}
           isStandalone={isStandalone}
           offlineMode={offline.isOffline}
+        />
+      )}
+      {showCamScan && (
+        <CameraScannerDialog
+          onDetected={handleBarcodeScan}
+          onClose={() => setShowCamScan(false)}
         />
       )}
       {showDiscountDialog && (
