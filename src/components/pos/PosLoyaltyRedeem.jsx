@@ -1,6 +1,101 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScanLine, Loader2, X, Gift, Check } from 'lucide-react';
+import { ScanLine, Loader2, X, Gift, Check, Camera } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+
+// Shared html5-qrcode loader (same window globals as the POS cart scanner, so
+// the CDN script loads once and is reused). Loaded at runtime — if it can't
+// load, only camera scanning is affected.
+const LOYALTY_SCAN_SRC = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+const LOYALTY_SCAN_REGION = 'of-loyalty-scan-region';
+
+function ensureHtml5Qrcode() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('no-window'));
+  if (window.Html5Qrcode) return Promise.resolve();
+  if (!window.__ofH5QLoader) {
+    window.__ofH5QLoader = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = LOYALTY_SCAN_SRC;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { window.__ofH5QLoader = null; reject(new Error('cdn')); };
+      document.head.appendChild(s);
+    });
+  }
+  return window.__ofH5QLoader;
+}
+
+// Full-screen camera scanner for the loyalty card barcode. On the first read it
+// hands the code back and closes (we just need the card number, then look up).
+function LoyaltyCamScanner({ onCode, onClose }) {
+  const scannerRef = useRef(null);
+  const doneRef = useRef(false);
+  const [error, setError] = useState('');
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const start = async () => {
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setError('This device has no camera access. Use a USB/Bluetooth scanner or type the code.');
+        return;
+      }
+      try { await ensureHtml5Qrcode(); } catch {
+        setError("Couldn't load the camera scanner (no internet, or your network blocks it). Type the code or use a USB/Bluetooth scanner.");
+        return;
+      }
+      if (cancelled || !window.Html5Qrcode) return;
+      try {
+        const scanner = new window.Html5Qrcode(LOYALTY_SCAN_REGION, { verbose: false });
+        scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, aspectRatio: 1.0 },
+          (text) => {
+            if (doneRef.current) return;
+            doneRef.current = true;
+            onCode(String(text || '').trim());
+          },
+          () => {},
+        );
+        if (cancelled) { try { await scanner.stop(); scanner.clear(); } catch { /* ignore */ } return; }
+        setReady(true);
+      } catch (e) {
+        const msg = String(e?.name || e?.message || e || '');
+        setError(/NotAllowed|Permission|denied/i.test(msg)
+          ? 'Camera permission was blocked. Allow camera access and reopen this.'
+          : 'Could not start the camera. Make sure it is connected and not in use by another app.');
+      }
+    };
+    start();
+    return () => {
+      cancelled = true;
+      const sc = scannerRef.current;
+      if (sc) { try { sc.stop().then(() => { try { sc.clear(); } catch { /* ignore */ } }).catch(() => {}); } catch { /* ignore */ } }
+    };
+  }, [onCode]);
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/90 flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3 text-white">
+        <span className="font-bold flex items-center gap-2"><Camera className="w-5 h-5" /> Scan loyalty card</span>
+        <button onClick={onClose} aria-label="Close" className="p-1 text-white/80 hover:text-white"><X className="w-6 h-6" /></button>
+      </div>
+      <div className="flex-1 flex items-center justify-center p-4">
+        {error ? (
+          <p className="text-white/90 text-center max-w-sm text-sm leading-relaxed">{error}</p>
+        ) : (
+          <div className="w-full max-w-sm">
+            <div id={LOYALTY_SCAN_REGION} className="w-full rounded-2xl overflow-hidden bg-black" />
+            {!ready && <p className="text-center text-white/70 text-sm mt-3">Starting camera…</p>}
+          </div>
+        )}
+      </div>
+      <div className="px-4 py-4 text-center">
+        <button onClick={onClose} className="bg-white text-black font-bold px-8 py-2.5 rounded-full">Cancel</button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Loyalty redemption at the till / kiosk — by MEMBER CARD BARCODE only.
@@ -28,6 +123,7 @@ export default function PosLoyaltyRedeem({
   // Stage C: after a reward is held, the customer must approve it with their PIN
   // on their display before the sale can commit. While that's pending we poll.
   const [pendingPin, setPendingPin] = useState(null);
+  const [showCam, setShowCam] = useState(false);
   const scanRef = useRef(null);
 
   // A barcode scanner types the code and presses Enter.
@@ -46,8 +142,8 @@ export default function PosLoyaltyRedeem({
     return data;
   };
 
-  const handleScan = async () => {
-    const raw = code.trim();
+  const handleScan = async (override) => {
+    const raw = (typeof override === 'string' ? override : code).trim();
     if (!raw) return;
     setResolving(true);
     setError(null);
@@ -242,13 +338,28 @@ export default function PosLoyaltyRedeem({
             />
           </div>
           <button
-            onClick={handleScan}
+            onClick={() => setShowCam(true)}
+            disabled={resolving}
+            title="Scan with camera"
+            className="px-3 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:opacity-40 flex items-center justify-center"
+          >
+            <Camera className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => handleScan()}
             disabled={!code.trim() || resolving}
             className="px-4 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {resolving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Look up'}
           </button>
         </div>
+
+        {showCam && (
+          <LoyaltyCamScanner
+            onClose={() => setShowCam(false)}
+            onCode={(v) => { setShowCam(false); setCode(v); handleScan(v); }}
+          />
+        )}
         <p className="text-[10px] text-gray-500 mt-1">
           The card must be present — a phone number alone cannot redeem at the till.
         </p>
