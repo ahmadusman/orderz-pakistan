@@ -9,12 +9,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import {
-  Star, Trophy, Gift, TrendingUp, Award,
-  ShoppingBag, Calendar, Target, ArrowRight,
-  Copy, Share2, CheckCircle
+  Star, Trophy, Gift, TrendingUp, Zap,
+  ShoppingBag, Copy, Share2
 } from 'lucide-react';
 import { toast } from 'sonner';
-import GamifiedLoyalty from '../components/loyalty/GamifiedLoyalty';
 import LoyaltyCard from '@/components/loyalty/LoyaltyCard';
 import BirthdayBonusCard from '@/components/loyalty/BirthdayBonusCard';
 import ReferralCodeEntry, { ReferralLinkedCard } from '@/components/loyalty/ReferralCodeEntry';
@@ -237,8 +235,15 @@ export default function CustomerLoyalty() {
     }
   }
 
-  const availableRewards = rewards.filter(r => r.points_required <= points);
-  const upcomingRewards = rewards.filter(r => r.points_required > points).slice(0, 3);
+  // Earned achievements, shown as small badges ON the card (not a section).
+  const earnedAchievements = [
+    { id: 'first_order', name: 'First Order', Icon: Star, unlocked: (customerData?.total_orders || 0) >= 1 },
+    { id: 'regular', name: 'Regular', Icon: TrendingUp, unlocked: (customerData?.total_orders || 0) >= 5 },
+    { id: 'vip', name: 'VIP', Icon: Trophy, unlocked: (customerData?.total_orders || 0) >= 20 },
+    { id: 'big_spender', name: 'Big Spender', Icon: Zap, unlocked: (customerData?.total_spent || 0) >= 10000 },
+  ].filter((a) => a.unlocked);
+
+  const sortedRewards = [...rewards].sort((a, b) => (a.points_required || 0) - (b.points_required || 0));
 
   const copyReferralCode = () => {
     if (customerData?.referral_code) {
@@ -256,350 +261,170 @@ export default function CustomerLoyalty() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-6">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              {vendor?.vendor_logo_url && (
-                <img src={vendor.vendor_logo_url} alt={vendor.vendor_store_name} className="w-12 h-12 rounded-full bg-white p-1" />
-              )}
-              <div>
-                <h1 className="text-2xl font-bold">{loyaltyProgram.program_name}</h1>
-                <p className="text-purple-100 text-sm">{vendor?.vendor_store_name}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => navigate(createPageUrl('CustomerOrderHistory') + `?vendor=${vendorId}`)}
-              >
-                <ShoppingBag className="w-4 h-4 mr-1" />
-                My Orders
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => navigate(createPageUrl('CustomerMenu') + `?vendor=${vendorId}`)}
-              >
-                View Menu
-              </Button>
+    <div className="min-h-screen bg-slate-50">
+      {/* Slim top bar — the card is the focus, so the header is minimal. */}
+      <div className="bg-white border-b border-slate-100 sticky top-0 z-10">
+        <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {vendor?.vendor_logo_url && (
+              <img src={vendor.vendor_logo_url} alt={vendor.vendor_store_name} className="w-8 h-8 rounded-full object-contain bg-white border border-slate-100 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="font-bold text-sm text-slate-900 truncate leading-tight">{loyaltyProgram.program_name}</p>
+              <p className="text-[11px] text-slate-500 truncate">{vendor?.vendor_store_name}</p>
             </div>
           </div>
-
-          {customerData && (
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <p className="text-sm text-purple-100">Your Points</p>
-                  <p className="text-5xl font-bold">{points.toLocaleString()}</p>
-                </div>
-                {loyaltyProgram.tier_system_enabled && (
-                  <Badge className={`text-lg px-4 py-2 ${
-                    currentTier === 'Gold' ? 'bg-yellow-500' :
-                    currentTier === 'Silver' ? 'bg-gray-300 text-gray-800' :
-                    'bg-orange-500'
-                  }`}>
-                    <Award className="w-5 h-5 mr-2" />
-                    {currentTier}
-                  </Badge>
-                )}
-              </div>
-
-              {nextTier && pointsToNextTier > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span>Progress to {nextTier.name}</span>
-                    <span>{pointsToNextTier} points to go</span>
-                  </div>
-                  <Progress 
-                    value={((customerData?.lifetime_points || 0) / nextTier.min_points) * 100} 
-                    className="h-2 bg-white/20"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {!customerData && (
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-6 text-center">
-              <Star className="w-16 h-16 mx-auto mb-4 opacity-80" />
-              <h2 className="text-2xl font-bold mb-2">Welcome to Our Loyalty Program!</h2>
-              <p className="text-purple-100 mb-4">
-                Start earning points with your first order. Earn {loyaltyProgram.points_per_currency} point per {currency} spent!
-              </p>
-              {loyaltyProgram.welcome_bonus_points > 0 && (
-                <Badge className="bg-green-500 text-white text-lg px-4 py-2">
-                  <Gift className="w-5 h-5 mr-2" />
-                  Get {loyaltyProgram.welcome_bonus_points} Welcome Bonus Points!
-                </Badge>
-              )}
-              <p className="text-purple-100 text-sm mt-4">
-                {loyaltyView?.wallet_claimed_by_other
-                  ? 'The phone saved on your account is already linked to a different loyalty account. Update it in '
-                  : 'Add the phone number you order with in '}
-                <button
-                  type="button"
-                  className="underline font-semibold"
-                  onClick={() => navigate(createPageUrl('CustomerAccount'))}
-                >
-                  My Account
-                </button>{' '}
-                {loyaltyView?.wallet_claimed_by_other
-                  ? 'to use a card of your own.'
-                  : 'to join the program.'}
-              </p>
-            </div>
-          )}
+          <div className="flex gap-1.5 shrink-0">
+            <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs"
+              onClick={() => navigate(createPageUrl('CustomerOrderHistory') + `?vendor=${vendorId}`)}>
+              <ShoppingBag className="w-3.5 h-3.5 mr-1" /> Orders
+            </Button>
+            <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs"
+              onClick={() => navigate(createPageUrl('CustomerMenu') + `?vendor=${vendorId}`)}>
+              Menu
+            </Button>
+          </div>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto p-6 space-y-6">
-        {/* Digital loyalty card — logged-in customers only. Anonymous visitors
-            never reach the card (and never get a barcode). */}
+      <div className="max-w-xl mx-auto px-4 py-5 space-y-5">
+        {/* THE CARD — hero. Small tier chip + earned badges render on it.
+            Show the signed-in account's own name (the wallet keeps whatever name
+            first ordered on the number, often stale). */}
         {currentUser && customerData && (
-          /* Show the signed-in ACCOUNT's name on the customer's own card. The
-             loyalty record is matched by phone and keeps the name from whoever
-             first ordered on that number (often a different/older name), so
-             without this the customer sees a stale name instead of their own. */
-          <LoyaltyCard
-            vendor={vendor}
-            customer={{ ...customerData, customer_name: currentUser.customer_display_name || currentUser.full_name || customerData.customer_name }}
-          />
+          <>
+            <LoyaltyCard
+              vendor={vendor}
+              tier={loyaltyProgram.tier_system_enabled ? currentTier : null}
+              achievements={earnedAchievements}
+              customer={{ ...customerData, customer_name: currentUser.customer_display_name || currentUser.full_name || customerData.customer_name }}
+            />
+
+            {/* A single thin progress line to the next tier — no big section. */}
+            {nextTier && pointsToNextTier > 0 && (
+              <div className="bg-white rounded-xl border border-slate-100 p-3">
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="font-semibold text-slate-700">Progress to {nextTier.name}</span>
+                  <span className="text-slate-500">{pointsToNextTier} pts to go</span>
+                </div>
+                <Progress value={((customerData?.lifetime_points || 0) / nextTier.min_points) * 100} className="h-2" />
+              </div>
+            )}
+          </>
         )}
 
-        {/* Gamified Loyalty Progress */}
-        {customerData && (
-          <GamifiedLoyalty
-            customerData={customerData}
-            loyaltyProgram={loyaltyProgram}
-            currency={currency}
-          />
-        )}
-
-        {/* Stats Cards */}
-        {customerData && (
-          <div className="grid md:grid-cols-4 gap-4">
-            <Card className="border-2 border-purple-200">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <Trophy className="w-8 h-8 text-yellow-500" />
-                </div>
-                <p className="text-2xl font-bold">{customerData.lifetime_points?.toLocaleString() || 0}</p>
-                <p className="text-sm text-gray-600">Lifetime Points</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-2 border-green-200">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <ShoppingBag className="w-8 h-8 text-green-500" />
-                </div>
-                <p className="text-2xl font-bold">{customerData.total_orders || 0}</p>
-                <p className="text-sm text-gray-600">Total Orders</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-2 border-blue-200">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <Target className="w-8 h-8 text-blue-500" />
-                </div>
-                <p className="text-2xl font-bold">{currency} {customerData.total_spent?.toFixed(0) || 0}</p>
-                <p className="text-sm text-gray-600">Total Spent</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-2 border-pink-200">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <Gift className="w-8 h-8 text-pink-500" />
-                </div>
-                <p className="text-2xl font-bold">{customerData.points_redeemed || 0}</p>
-                <p className="text-sm text-gray-600">Points Redeemed</p>
-              </CardContent>
-            </Card>
+        {/* No wallet yet — a short prompt, not a full-screen welcome. */}
+        {!customerData && (
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 text-center">
+            <Star className="w-12 h-12 mx-auto mb-3 text-purple-500" />
+            <h2 className="text-lg font-bold text-slate-900 mb-1">Join the rewards program</h2>
+            <p className="text-sm text-slate-500 mb-3">
+              Earn {loyaltyProgram.points_per_currency} point per {currency} spent.
+              {loyaltyProgram.welcome_bonus_points > 0 ? ` New members get ${loyaltyProgram.welcome_bonus_points} bonus points.` : ''}
+            </p>
+            <p className="text-xs text-slate-500">
+              {loyaltyView?.wallet_claimed_by_other
+                ? 'The phone on your account is linked to another loyalty account. Update it in '
+                : 'Add the phone you order with in '}
+              <button type="button" className="underline font-semibold text-purple-600" onClick={() => navigate(createPageUrl('CustomerProfile'))}>
+                My Account
+              </button>{' '}
+              {loyaltyView?.wallet_claimed_by_other ? 'to use your own card.' : 'to join.'}
+            </p>
           </div>
         )}
 
-        {/* Available Rewards */}
-        <Card className="border-2 border-purple-300 bg-gradient-to-br from-purple-50 to-pink-50">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Gift className="w-6 h-6 text-purple-600" />
-              Available Rewards
-            </CardTitle>
-            <CardDescription>Rewards you can redeem now</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {availableRewards.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <Gift className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                <p>No rewards available yet</p>
-                <p className="text-sm">Keep earning points to unlock rewards!</p>
+        {/* Rewards — one clean list: redeemable first, then locked with progress. */}
+        {customerData && (
+          <div className="space-y-2">
+            <h2 className="text-sm font-bold text-slate-900 px-1 flex items-center gap-1.5">
+              <Gift className="w-4 h-4 text-purple-600" /> Rewards
+            </h2>
+            {sortedRewards.length === 0 ? (
+              <div className="bg-white rounded-xl border border-slate-100 p-6 text-center text-sm text-slate-500">
+                No rewards yet — keep earning points.
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 gap-4">
-                {availableRewards.map((reward) => (
-                  <Card key={reward.id} className="border-2 border-purple-200 bg-white">
-                    <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <CardTitle className="text-lg">{reward.reward_name}</CardTitle>
-                          <CardDescription>{reward.reward_description}</CardDescription>
-                        </div>
-                        <CheckCircle className="w-6 h-6 text-green-500" />
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold">Points Required:</span>
-                          <Badge className="bg-purple-600">{reward.points_required}</Badge>
-                        </div>
-                        {reward.minimum_order_amount > 0 && (
-                          <p className="text-xs text-gray-600">Min order: {currency} {reward.minimum_order_amount}</p>
-                        )}
-                        <Button 
-                          className="w-full bg-purple-600 hover:bg-purple-700"
-                          onClick={() => {
-                            toast.success('Reward will be applied at checkout!');
-                            navigate(createPageUrl('CustomerMenu') + `?vendor=${vendorId}&reward=${reward.id}`);
-                          }}
-                        >
-                          Redeem Now
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+              sortedRewards.map((reward) => {
+                const canRedeem = (reward.points_required || 0) <= points;
+                return (
+                  <div key={reward.id} className="bg-white rounded-xl border border-slate-100 p-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-slate-900 truncate">{reward.reward_name}</p>
+                      {reward.reward_description && (
+                        <p className="text-xs text-slate-500 truncate">{reward.reward_description}</p>
+                      )}
+                      {!canRedeem && (
+                        <p className="text-[11px] text-slate-400 mt-0.5">{reward.points_required - points} more pts</p>
+                      )}
+                    </div>
+                    {canRedeem ? (
+                      <Button
+                        size="sm"
+                        className="bg-purple-600 hover:bg-purple-700 shrink-0"
+                        onClick={() => {
+                          toast.success('Reward will be applied at checkout!');
+                          navigate(createPageUrl('CustomerMenu') + `?vendor=${vendorId}&reward=${reward.id}`);
+                        }}
+                      >
+                        Redeem
+                      </Button>
+                    ) : (
+                      <Badge variant="outline" className="shrink-0">{reward.points_required} pts</Badge>
+                    )}
+                  </div>
+                );
+              })
             )}
-          </CardContent>
-        </Card>
-
-        {/* Upcoming Rewards */}
-        {upcomingRewards.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Target className="w-6 h-6 text-blue-600" />
-                Upcoming Rewards
-              </CardTitle>
-              <CardDescription>Keep earning to unlock these rewards</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {upcomingRewards.map((reward) => (
-                  <Card key={reward.id} className="border">
-                    <CardContent className="p-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <p className="font-semibold">{reward.reward_name}</p>
-                          <p className="text-sm text-gray-600">{reward.reward_description}</p>
-                        </div>
-                        <div className="text-right">
-                          <Badge variant="outline">{reward.points_required} pts</Badge>
-                          <p className="text-xs text-gray-500 mt-1">
-                            {reward.points_required - points} more needed
-                          </p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+          </div>
         )}
 
-        {/* Referral Section */}
+        {/* Refer a friend — compact. */}
         {loyaltyProgram.referral_bonus_points > 0 && customerData?.referral_code && (
-          <Card className="border-2 border-blue-300 bg-gradient-to-br from-blue-50 to-cyan-50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Share2 className="w-6 h-6 text-blue-600" />
-                Refer Friends & Earn
-              </CardTitle>
-              <CardDescription>
-                Share your code and both get {loyaltyProgram.referral_bonus_points} bonus points!
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-2">
-                <Input
-                  value={customerData.referral_code}
-                  readOnly
-                  className="font-mono text-lg text-center"
-                />
-                <Button onClick={copyReferralCode} variant="outline">
-                  <Copy className="w-4 h-4" />
-                </Button>
-                <Button onClick={shareReferralCode} className="bg-green-600 hover:bg-green-700">
-                  <Share2 className="w-4 h-4 mr-2" />
-                  Share
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="bg-white rounded-xl border border-slate-100 p-3">
+            <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+              <Share2 className="w-4 h-4 text-blue-600" /> Refer friends & earn
+            </p>
+            <p className="text-xs text-slate-500 mb-2">Share your code — you both get {loyaltyProgram.referral_bonus_points} points.</p>
+            <div className="flex gap-2">
+              <Input value={customerData.referral_code} readOnly className="font-mono text-center" />
+              <Button onClick={copyReferralCode} variant="outline" size="icon" className="shrink-0"><Copy className="w-4 h-4" /></Button>
+              <Button onClick={shareReferralCode} className="bg-green-600 hover:bg-green-700 shrink-0"><Share2 className="w-4 h-4" /></Button>
+            </div>
+          </div>
         )}
 
-        {/* Referral acceptance — a friend's code, paid on the first order */}
+        {/* A friend's code, paid on the first order. */}
         {!customerData?.referred_by && !customerData?.pending_referral_code && (
-          <ReferralCodeEntry
-            vendorId={vendorId}
-            bonusPoints={loyaltyProgram.referral_bonus_points}
-          />
+          <ReferralCodeEntry vendorId={vendorId} bonusPoints={loyaltyProgram.referral_bonus_points} />
         )}
         {customerData?.pending_referral_code && !customerData?.referred_by && (
           <ReferralLinkedCard bonusPoints={loyaltyProgram.referral_bonus_points} />
         )}
 
-        {/* Birthday bonus — the date the yearly run reads */}
+        {/* Birthday bonus. */}
         {customerData && loyaltyProgram.birthday_bonus_points > 0 && (
-          <BirthdayBonusCard
-            vendorId={vendorId}
-            birthday={customerData.birthday}
-            bonusPoints={loyaltyProgram.birthday_bonus_points}
-          />
+          <BirthdayBonusCard vendorId={vendorId} birthday={customerData.birthday} bonusPoints={loyaltyProgram.birthday_bonus_points} />
         )}
 
-        {/* Recent Activity */}
+        {/* Recent activity — compact, last 5. */}
         {transactions.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
-              <CardDescription>Your points history</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {transactions.slice(0, 10).map((txn) => (
-                  <div key={txn.id} className="flex items-center justify-between p-3 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                        txn.transaction_type === 'earned' ? 'bg-green-100' :
-                        txn.transaction_type === 'redeemed' ? 'bg-red-100' :
-                        'bg-blue-100'
-                      }`}>
-                        {txn.transaction_type === 'earned' ? <TrendingUp className="w-5 h-5 text-green-600" /> :
-                         txn.transaction_type === 'redeemed' ? <Gift className="w-5 h-5 text-red-600" /> :
-                         <Star className="w-5 h-5 text-blue-600" />}
-                      </div>
-                      <div>
-                        <p className="font-medium text-sm">{txn.description}</p>
-                        <p className="text-xs text-gray-500">{new Date(txn.created_date).toLocaleDateString()}</p>
-                      </div>
-                    </div>
-                    <p className={`font-bold ${txn.points_change > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {txn.points_change > 0 ? '+' : ''}{txn.points_change}
-                    </p>
+          <div className="space-y-2">
+            <h2 className="text-sm font-bold text-slate-900 px-1">Recent activity</h2>
+            <div className="bg-white rounded-xl border border-slate-100 divide-y divide-slate-100">
+              {transactions.slice(0, 5).map((txn) => (
+                <div key={txn.id} className="flex items-center justify-between gap-3 p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm text-slate-900 truncate">{txn.description}</p>
+                    <p className="text-[11px] text-slate-400">{new Date(txn.created_date).toLocaleDateString()}</p>
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+                  <p className={`text-sm font-bold shrink-0 ${txn.points_change > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {txn.points_change > 0 ? '+' : ''}{txn.points_change}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </div>
