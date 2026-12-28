@@ -1,7 +1,14 @@
-// Frontend mirror of base44/shared/designSettingsRegistry.ts (server-only — 403
-// from the browser). Keep in sync with the source of truth. The Drill-In block
-// ids come from the local drillinHomeBlocks mirror, not the server .ts file.
-import { DRILLIN_BLOCK_IDS, DEFAULT_DRILLIN_HOME_BLOCKS } from './drillinHomeBlocks';
+// Canonical registry of EVERY design setting the Design Studio exposes.
+//
+// Single source of truth: the Design Studio sections AND the admin template
+// editor both render from this registry, so a setting added here is available
+// everywhere with no mirrored list to forget. Mirrors the `design_config`
+// object stored on PublicVendorProfile. The parity test guarantees the
+// Design Studio's SECTION_FIELDS and this registry never drift.
+//
+// Pure data + functions — safe in both the Deno backend and Vite. (The single
+// import below is also pure data, from the same shared directory.)
+import { DRILLIN_BLOCK_IDS, DEFAULT_DRILLIN_HOME_BLOCKS } from './drillinHomeBlocks.ts';
 
 export const FONTS = [
   'Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins',
@@ -9,7 +16,7 @@ export const FONTS = [
   'Source Sans 3', 'Work Sans', 'DM Sans',
 ];
 
-export const SURFACES = ['shared', 'web', 'mobile'];
+export const SURFACES = ['shared', 'web', 'mobile'] as const;
 
 export const OPTION_SETS = {
   theme: ['light', 'dark'],
@@ -34,6 +41,8 @@ export const OPTION_SETS = {
   web_search_placement: ['in-header', 'above-menu', 'sticky'],
   hero_text_position: ['center', 'left', 'right'],
   hero_text_align: ['left', 'center', 'right'],
+  // layout-variant tokens (structural layout choices, shared across surfaces
+  // unless a surface-specific override is warranted).
   layout_hero_style: ['classic', 'photo', 'solid_band', 'gradient', 'split', 'minimal'],
   layout_logo_style: ['classic', 'square_tile', 'circle_overlap', 'inline_small', 'none'],
   layout_action_bar_style: ['classic', 'segmented', 'pills'],
@@ -42,32 +51,48 @@ export const OPTION_SETS = {
   layout_item_card_style: ['classic', 'image_top', 'image_left', 'image_right', 'text_compact', 'large_photo'],
   layout_cart_style: ['classic', 'right_rail', 'floating_fab', 'bottom_bar'],
   layout_mobile_nav_style: ['classic', 'floating_pill', 'bottom_bar', 'none'],
+  // section header treatment — a layout token presets use (Bold/Desi set
+  // 'banner_band'). Not surface-specific.
   section_header: ['plain', 'banner_band'],
+  // Drill-In home hero card (mobile-only layout) media type.
   drillin_hero_media: ['default', 'image', 'video'],
+  // Drill-In home Banners block display mode.
   drillin_banner_display: ['carousel', 'stacked'],
-  // 'showcase' is a WEB-only full-width storefront layout (see
-  // components/webmenu/variants/ShowcaseMenu.jsx). It is deliberately absent
-  // from mobile_layout_variant: the mobile/customer-app surface has no
-  // showcase renderer, so a shared layout_variant='showcase' falls back to the
-  // classic phone menu there instead of dispatching into a missing layout.
+  // Top-level layout template. 'classic' = the standard customisable menu;
+  // 'foodgo' = the fixed app-style Foodgo dashboard (only colour, font and
+  // columns apply — see FoodgoScopeNotice in the Design Studio);
+  // 'drillin' = the quick-serve three-screen flow (Home → Categories → Items)
+  // on mobile, with a promotional landing above the classic web menu
+  // (see DrillInScopeNotice in the Design Studio).
+  // 'showcase' = the full-width storefront web layout
+  // (src/components/webmenu/variants/ShowcaseMenu.jsx). Web only: it is absent
+  // from mobile_layout_variant because the mobile surface has no showcase
+  // renderer, so the phone menu falls back to classic.
   layout_variant: ['classic', 'foodgo', 'drillin', 'showcase', 'storefront'],
+  // Surface-specific overrides of layout_variant (same web_* pattern as
+  // web_columns etc.). Unset = inherit layout_variant, so existing vendors are
+  // unaffected. An explicit 'classic' is a real choice: it opts that surface
+  // out of a shared drill_in/foodgo (e.g. Drill-In on mobile, Classic on web).
   web_layout_variant: ['classic', 'foodgo', 'drillin', 'showcase', 'storefront'],
   mobile_layout_variant: ['classic', 'foodgo', 'drillin'],
-  // Design of the Classic template on the mobile/customer-app surface.
-  // 'original' = today's classic menu; 'design1' = the app-style home.
-  // The picker renders src/lib/classicDesigns.js — add a design there and
-  // register its id here (the resolver validates against this list).
+  // Design of the Classic template on the MOBILE / customer-app surface only.
+  // 'original' = today's classic menu (default, so existing vendors are
+  // unchanged); 'design1' = the app-style home rendered by
+  // src/components/classic/ClassicDesign1Menu.jsx. The selectable list lives
+  // in src/lib/classicDesigns.js — a new design means a new component plus one
+  // id here and one entry there (resolveClassicDesign validates against this).
   classic_design: ['original', 'design1', 'design2', 'spotlight', 'compact', 'gallery', 'rail', 'magazine', 'stories', 'menucard', 'carousel'],
-  // Shape of the Classic Design 1 banner band (banners are Banner records; this
-  // only picks how the band lays them out).
+  // Shape of the Classic Design 1 banner band (banners come from the Banner
+  // entity; this only picks how that band lays them out).
   banner_orientation: ['horizontal', 'vertical'],
   // Curated welcome-strip type + size (Classic Design 1's brand-header strip).
   // Ids map to real font stacks / px in src/lib/welcomeStrip.js.
   welcome_strip_font: ['System', 'Rounded', 'Serif', 'Script', 'Condensed'],
   welcome_strip_size: ['Small', 'Medium', 'Large'],
-};
+} as const;
 
-export const SECTION_FIELDS = {
+// Field groups mirror the Design Studio editing tabs. Order = render order.
+export const SECTION_FIELDS: Record<string, string[]> = {
   brand: ['primary_color', 'secondary_color', 'accent_color', 'background_color', 'theme', 'page_padding', 'font_family', 'font_size', 'font_weight', 'custom_background_enabled', 'custom_background_url', 'custom_background_pattern', 'show_logo', 'show_store_name', 'web_seo_title', 'web_seo_description', 'web_seo_og_image', 'web_favicon_url', 'color_star', 'color_success', 'color_danger', 'color_warning', 'color_info'],
   header: ['header_bg', 'header_text_color', 'header_text_size', 'header_bg_opacity', 'hero_enabled', 'hero_headline', 'hero_subheadline', 'hero_text_color', 'hero_text_position', 'hero_text_align', 'hero_height', 'hero_overlay_opacity', 'hero_cta_enabled', 'hero_cta_text', 'hero_cta_url', 'header_video_enabled', 'header_video_url', 'header_video_poster', 'header_video_height', 'header_video_overlay', 'header_video_muted', 'header_video_cuisine', 'header_video_region', 'header_video_style', 'drillin_hero_media', 'drillin_hero_image', 'drillin_hero_video', 'drillin_hero_overlay', 'drillin_hero_headline', 'drillin_show_location_row', 'logo_shape', 'logo_position', 'logo_size', 'sticky_header', 'show_store_description', 'show_rating_in_header', 'show_operating_hours', 'web_sticky_header', 'web_hero_height', 'web_nav_style', 'web_header_bg_image', 'showcase_promo_text', 'showcase_tagline', 'showcase_hero_image', 'showcase_bg_image', 'showcase_banners', 'showcase_show_payment_badges'],
   menu: ['menu_layout', 'menu_columns', 'image_shape', 'image_overlay_opacity', 'show_most_liked_badge', 'show_halal_badge', 'show_vege_badge', 'show_discount_badge', 'show_item_description', 'show_prep_time', 'show_calories', 'show_allergens', 'show_featured', 'featured_title', 'featured_style', 'featured_max', 'show_special_offers', 'special_offers_title', 'card_bg_color', 'card_border_radius', 'card_shadow', 'card_border_style', 'shadow_intensity', 'density', 'card_gap', 'section_gap', 'card_padding', 'sticky_categories', 'show_categories', 'category_style', 'category_card_size', 'show_banner_carousel', 'carousel_interval', 'web_columns', 'web_max_width', 'web_hover_effects', 'web_search_placement', 'shape_border_width'],
@@ -75,7 +100,8 @@ export const SECTION_FIELDS = {
   layout: ['layout_variant', 'web_layout_variant', 'mobile_layout_variant', 'classic_design', 'banner_orientation', 'welcome_strip_enabled', 'welcome_strip_text', 'welcome_strip_image', 'welcome_strip_color', 'welcome_strip_font', 'welcome_strip_size', 'layout_hero_style', 'layout_logo_style', 'layout_action_bar_style', 'layout_card_style', 'layout_category_style', 'layout_item_card_style', 'layout_cart_style', 'layout_mobile_nav_style', 'section_header', 'branch_label', 'branch_links', 'branch_selector_enabled'],
 };
 
-const LABELS = {
+// Human labels for fields without an obvious name.
+const LABELS: Record<string, string> = {
   primary_color: 'Primary Colour', secondary_color: 'Secondary Colour', accent_color: 'Accent Colour',
   background_color: 'Background Colour', theme: 'Theme',
   page_padding: 'Page Padding', font_family: 'Font Family', font_size: 'Font Size', font_weight: 'Font Weight',
@@ -131,7 +157,6 @@ const LABELS = {
   layout_variant: 'Layout Template', web_layout_variant: 'Web Layout', mobile_layout_variant: 'Mobile Layout', layout_hero_style: 'Hero Style', layout_logo_style: 'Logo Layout', layout_action_bar_style: 'Action Bar Style',
   layout_card_style: 'Card Style', layout_category_style: 'Category Layout', layout_item_card_style: 'Item Card Layout',
   classic_design: 'Classic Design',
-  banner_orientation: 'Banner Layout',
   welcome_strip_enabled: 'Welcome Strip', welcome_strip_text: 'Welcome Strip Message',
   welcome_strip_image: 'Welcome Strip Image', welcome_strip_color: 'Welcome Strip Text Colour',
   welcome_strip_font: 'Welcome Strip Font', welcome_strip_size: 'Welcome Strip Size',
@@ -144,7 +169,9 @@ const LABELS = {
   showcase_banners: 'Showcase Banners', showcase_show_payment_badges: 'Showcase Payment Badges',
 };
 
-const SPEC = {
+// Explicit specs for non-inferred fields. Toggles/colours/objects are inferred.
+const SPEC: Record<string, any> = {
+  // selects
   theme: { type: 'select', options: OPTION_SETS.theme },
   font_family: { type: 'select', options: OPTION_SETS.font_family },
   logo_shape: { type: 'select', options: OPTION_SETS.logo_shape },
@@ -166,6 +193,7 @@ const SPEC = {
   web_search_placement: { type: 'select', options: OPTION_SETS.web_search_placement },
   hero_text_position: { type: 'select', options: OPTION_SETS.hero_text_position },
   hero_text_align: { type: 'select', options: OPTION_SETS.hero_text_align },
+  // layout-variant tokens
   layout_hero_style: { type: 'select', options: OPTION_SETS.layout_hero_style },
   layout_logo_style: { type: 'select', options: OPTION_SETS.layout_logo_style },
   layout_action_bar_style: { type: 'select', options: OPTION_SETS.layout_action_bar_style },
@@ -176,9 +204,16 @@ const SPEC = {
   layout_mobile_nav_style: { type: 'select', options: OPTION_SETS.layout_mobile_nav_style },
   section_header: { type: 'select', options: OPTION_SETS.section_header },
   layout_variant: { type: 'select', options: OPTION_SETS.layout_variant },
+  // Surface-specific layout overrides. Resolution per surface is
+  // override → layout_variant → 'classic' (resolveLayoutVariant in
+  // src/lib/layoutResolver.js). No default: unset = inherit the shared key.
   web_layout_variant: { type: 'select', options: OPTION_SETS.web_layout_variant },
   mobile_layout_variant: { type: 'select', options: OPTION_SETS.mobile_layout_variant },
+  // Design of the Classic template — mobile surface only. Same ids as the
+  // selectable list in src/lib/classicDesigns.js.
   classic_design: { type: 'select', options: OPTION_SETS.classic_design },
+  // Classic Design 1 banner band shape. Banners are records (Banner entity);
+  // this is layout only.
   banner_orientation: { type: 'select', options: OPTION_SETS.banner_orientation, default: 'horizontal' },
   welcome_strip_enabled: { type: 'toggle', default: false },
   welcome_strip_text: { type: 'text', default: '' },
@@ -186,12 +221,34 @@ const SPEC = {
   welcome_strip_color: { type: 'colour', default: '' },
   welcome_strip_font: { type: 'select', options: OPTION_SETS.welcome_strip_font, default: 'System' },
   welcome_strip_size: { type: 'select', options: OPTION_SETS.welcome_strip_size, default: 'Medium' },
+  // Showcase (web-only full-width layout) — every field optional; the renderer
+  // hides each block when its value is empty, so an untouched Showcase vendor
+  // still gets a complete page from their existing profile + design tokens.
+  showcase_promo_text: { type: 'text', default: '' },
+  showcase_tagline: { type: 'text', default: '' },
+  showcase_hero_image: { type: 'image', default: '' },
+  showcase_bg_image: { type: 'image', default: '' },
+  // Array of { image_url, link } rendered between product sections. 'array' is
+  // intentionally not in the validator's type switch: the list is a collector
+  // control, so there is nothing per-entry to hard-error on (same as 'blocks'
+  // minus the fixed id set).
+  showcase_banners: { type: 'array', default: [] },
+  showcase_show_payment_badges: { type: 'toggle', default: false },
+  // Linked branches — presentation-only links between independent stores. Each
+  // entry is { label, url }; the picker is ON unless the vendor turns it off.
+  branch_label: { type: 'text', default: '' },
+  branch_links: { type: 'array', default: [] },
+  branch_selector_enabled: { type: 'toggle', default: true },
+  // shape
   shape_border_width: { type: 'number', min: 0, max: 8, step: 1, default: 1 },
+  // semantic colours
   color_star: { type: 'colour', default: '#FFB400' },
   color_success: { type: 'colour', default: '#16A34A' },
   color_danger: { type: 'colour', default: '#DC2626' },
   color_warning: { type: 'colour', default: '#EA580C' },
   color_info: { type: 'colour', default: '#4F46E5' },
+  // Content-visibility toggles — default true (the content is shown today; the
+  // toggle lets a vendor hide it). The render mirrors this with `!== false`.
   show_store_description: { type: 'toggle', default: true },
   show_rating_in_header: { type: 'toggle', default: true },
   show_operating_hours: { type: 'toggle', default: true },
@@ -201,9 +258,12 @@ const SPEC = {
   show_item_description: { type: 'toggle', default: true },
   show_allergens: { type: 'toggle', default: true },
   sticky_categories: { type: 'toggle', default: true },
+  // Opt-in content — default false (off until a vendor turns it on). The render
+  // mirrors this with `=== true`.
   show_prep_time: { type: 'toggle', default: false },
   show_calories: { type: 'toggle', default: false },
   show_most_liked_badge: { type: 'toggle', default: false },
+  // numbers
   page_padding: { type: 'number', min: 0, max: 48, step: 2, default: 16 },
   font_size: { type: 'number', min: 10, max: 28, step: 1, default: 16 },
   font_weight: { type: 'number', min: 100, max: 900, step: 100, default: 400 },
@@ -229,8 +289,13 @@ const SPEC = {
   welcome_message_size: { type: 'number', min: 8, max: 40, step: 1, default: 20 },
   welcome_message_weight: { type: 'number', min: 100, max: 900, step: 100, default: 600 },
   carousel_interval: { type: 'number', min: 0, max: 30, step: 1, default: 0 },
+  // text
   featured_title: { type: 'text', default: 'Featured Items' },
   special_offers_title: { type: 'text', default: 'Special Offers' },
+  // Featured section treatment. 'strip' = the horizontal carousel (unchanged
+  // default for every existing vendor); 'story' = large full-width hero cards,
+  // one per dish, stacked at the top of the menu — capped by featured_max so
+  // the band never pushes the rest of the menu six screens down.
   featured_style: { type: 'select', options: OPTION_SETS.featured_style, default: 'strip' },
   featured_max: { type: 'number', min: 3, max: 4, step: 1, default: 4 },
   welcome_message: { type: 'text', default: '' },
@@ -243,18 +308,28 @@ const SPEC = {
   splash_tagline: { type: 'text', default: '' },
   web_seo_title: { type: 'text', default: '' },
   web_seo_description: { type: 'text', default: '' },
+  // AI video-header generator metadata. The video itself is header_video_url;
+  // these three remember the cuisine/region/style the owner chose so the
+  // studio can show an "already generated" state instead of re-analysing.
   header_video_cuisine: { type: 'text', default: '' },
   header_video_region: { type: 'text', default: '' },
   header_video_style: { type: 'text', default: 'warm-rustic' },
+  // Drill-In home hero card (mobile) — own background image or video.
   drillin_hero_media: { type: 'select', options: OPTION_SETS.drillin_hero_media, default: 'default' },
   drillin_hero_image: { type: 'image', default: '' },
   drillin_hero_video: { type: 'image', default: '' },
   drillin_hero_overlay: { type: 'number', min: 0, max: 80, step: 5, default: 20 },
+  // Greeting rendered as real type over the Drill-In hero card media. AI
+  // occasion headers never contain lettering — the greeting lives here.
   drillin_hero_headline: { type: 'text', default: '' },
   drillin_show_location_row: { type: 'toggle', default: true },
+  // Drill-In home page blocks — ONE ordered { block, enabled } array (see
+  // base44/shared/drillinHomeBlocks.ts), never a key per block. The Hero
+  // card is always first and is NOT part of this list.
   drillin_home_blocks: { type: 'blocks', options: DRILLIN_BLOCK_IDS, default: DEFAULT_DRILLIN_HOME_BLOCKS },
   drillin_about_text: { type: 'text', default: '' },
   drillin_banner_display: { type: 'select', options: OPTION_SETS.drillin_banner_display, default: 'carousel' },
+  // images
   custom_background_url: { type: 'image', default: '' },
   custom_background_pattern: { type: 'text', default: '' },
   web_seo_og_image: { type: 'image', default: '' },
@@ -263,21 +338,9 @@ const SPEC = {
   header_video_url: { type: 'image', default: '' },
   header_video_poster: { type: 'image', default: '' },
   splash_bg_image: { type: 'image', default: '' },
+  // objects (edited through dedicated editors, not simple controls)
   footer_menu_items: { type: 'object', default: {} },
   footer_show_labels: { type: 'toggle', default: true },
-  // Showcase (web-only full-width layout) — every field optional; empty values
-  // simply hide their block on the page.
-  showcase_promo_text: { type: 'text', default: '' },
-  showcase_tagline: { type: 'text', default: '' },
-  showcase_hero_image: { type: 'image', default: '' },
-  showcase_bg_image: { type: 'image', default: '' },
-  showcase_banners: { type: 'array', default: [] },
-  showcase_show_payment_badges: { type: 'toggle', default: false },
-  // Linked branches — presentation-only links between independent single-vendor
-  // stores (no shared menu, cart or loyalty). Defaults ON once a link exists.
-  branch_label: { type: 'text', default: '' },
-  branch_links: { type: 'array', default: [] },
-  branch_selector_enabled: { type: 'toggle', default: true },
 };
 
 const TOGGLE_IDS = new Set([
@@ -297,24 +360,26 @@ const COLOR_IDS = new Set([
   'footer_active_color', 'footer_bg_color',
 ]);
 
-function inferSurface(id) {
+function inferSurface(id: string): 'shared' | 'web' | 'mobile' {
   if (id.startsWith('web_')) return 'web';
   // Showcase is a web-only layout variant.
   if (id.startsWith('showcase_')) return 'web';
   if (id.startsWith('splash_') || id.startsWith('footer_menu') || id.startsWith('footer_nav')) return 'mobile';
+  // Mobile-only layout token (bottom navigation on the customer app).
   if (id.startsWith('layout_mobile_')) return 'mobile';
+  // Drill-In is a mobile-only layout variant.
   if (id.startsWith('drillin_')) return 'mobile';
   return 'shared';
 }
 
-function humanize(id) {
+function humanize(id: string): string {
   return id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function buildEntry(section, id) {
+function buildEntry(section: string, id: string) {
   const spec = SPEC[id];
-  let type;
-  let extra = {};
+  let type: string;
+  let extra: any = {};
   if (spec) {
     type = spec.type;
     extra = spec;
@@ -339,7 +404,9 @@ function buildEntry(section, id) {
   };
 }
 
-export const DESIGN_SETTINGS = [
+export type DesignSetting = ReturnType<typeof buildEntry>;
+
+export const DESIGN_SETTINGS: { section: string; label: string; fields: DesignSetting[] }[] = [
   { section: 'brand', label: 'Brand & Background', fields: SECTION_FIELDS.brand.map((id) => buildEntry('brand', id)) },
   { section: 'header', label: 'Header & Hero', fields: SECTION_FIELDS.header.map((id) => buildEntry('header', id)) },
   { section: 'menu', label: 'Menu, Cards & Layout', fields: SECTION_FIELDS.menu.map((id) => buildEntry('menu', id)) },
@@ -347,23 +414,23 @@ export const DESIGN_SETTINGS = [
   { section: 'layout', label: 'Layout Variants', fields: SECTION_FIELDS.layout.map((id) => buildEntry('layout', id)) },
 ];
 
-export const DESIGN_SETTINGS_BY_ID = DESIGN_SETTINGS.reduce((acc, g) => {
+export const DESIGN_SETTINGS_BY_ID: Record<string, DesignSetting> = DESIGN_SETTINGS.reduce((acc, g) => {
   g.fields.forEach((f) => { acc[f.id] = f; });
   return acc;
-}, {});
+}, {} as Record<string, DesignSetting>);
 
-export function getRegistryField(id) {
+export function getRegistryField(id: string): DesignSetting | undefined {
   return DESIGN_SETTINGS_BY_ID[id];
 }
 
-export function registryFieldIds() {
+export function registryFieldIds(): string[] {
   return Object.keys(DESIGN_SETTINGS_BY_ID);
 }
 
-export function isValidValue(id, value) {
+export function isValidValue(id: string, value: any): boolean {
   const f = DESIGN_SETTINGS_BY_ID[id];
   if (!f) return false;
-  if (value == null) return true;
+  if (value == null) return true; // partial templates may omit
   switch (f.type) {
     case 'toggle': return typeof value === 'boolean';
     case 'colour': return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
@@ -373,7 +440,7 @@ export function isValidValue(id, value) {
       if (f.max != null && value > f.max) return false;
       return true;
     }
-    case 'select': return Array.isArray(f.options) && f.options.includes(String(value));
+    case 'select': return Array.isArray(f.options) && (f.options as readonly string[]).includes(String(value));
     case 'text':
     case 'image': return typeof value === 'string';
     case 'object': return typeof value === 'object';
