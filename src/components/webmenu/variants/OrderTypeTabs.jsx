@@ -17,6 +17,7 @@ export default function OrderTypeTabs({
   bookATable,     // bool
   onBookATable,   // () => void
   scheduleEnabled, // bool — offer the third "Schedule" choice
+  size = 'default', // 'default' | 'md' — 'md' is a smaller, fully-rounded pill
 }) {
   if (!style || style === 'hidden') return null;
 
@@ -30,11 +31,13 @@ export default function OrderTypeTabs({
   if (scheduleEnabled) tabs.push({ id: 'schedule', label: 'Schedule' });
   if (tabs.length === 0) return null;
 
+  const md = size === 'md';
   const basePill = {
-    borderRadius: 'var(--of-radius-pill)',
-    padding: '8px 16px',
+    borderRadius: md ? '999px' : 'var(--of-radius-pill)',
+    padding: md ? '6px 14px' : '8px 16px',
     fontWeight: 600,
-    fontSize: 'var(--of-fs-body)',
+    fontSize: md ? '13px' : 'var(--of-fs-body)',
+    lineHeight: 1.2,
     cursor: 'pointer',
   };
 
