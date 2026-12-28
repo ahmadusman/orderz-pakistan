@@ -47,6 +47,8 @@ import WebMenuHeader from '../components/webmenu/WebMenuHeader';
 import FoodgoMenuLayout from '@/components/foodgo/FoodgoMenuLayout';
 import DrillInMenuLayout from '@/components/drillin/DrillInMenuLayout';
 import ShowcaseMenu from '@/components/webmenu/variants/ShowcaseMenu';
+import ShowcaseDeliveryMap from '@/components/showcase/ShowcaseDeliveryMap';
+import OrderTypeSelector from '@/components/menu/OrderTypeSelector';
 
 import {
   StarRating, LocationMap, FeaturedItemsRow, CategorySidebar,
@@ -67,6 +69,276 @@ import {
   BRANCH_BYPASS_PARAM, branchLinksOf, branchPickerActive,
   isBranchPicked, markBranchPicked, clearBranchPicked,
 } from '@/lib/branchLinks';
+
+// ---------------------------------------------------------------------------
+// Storefront web layout — a full-width DESKTOP layout (hero media, overlapping
+// store-head card, two-column body: menu grid + sticky sidebar with the live
+// OSM delivery map, a "distance from you" widget, and the running cart). Cart,
+// item detail and checkout stay the parent's own (onOpenItem / onOpenCheckout /
+// the cart prop), so pricing and ordering are unchanged — purely presentation.
+// Kept inline here (Base44 can't add new source files).
+// ---------------------------------------------------------------------------
+function StorefrontMenu({
+  profile,
+  categories = [],
+  menuItems = [],
+  design = {},
+  currency = '',
+  isStoreOpen = true,
+  hoursText = '',
+  cart = [],
+  deliveryZones = [],
+  onOpenItem,
+  onOpenCheckout,
+  previewMode = false,
+  user,
+}) {
+  const brand = design.primary_color || '#C2410C';
+  const [sfDistance, setSfDistance] = useState(null);
+  const [sfLocating, setSfLocating] = useState(false);
+
+  const headerVideo = design.header_video_enabled && design.header_video_url ? design.header_video_url : '';
+  const headerImage = design.header_video_poster || profile?.vendor_header_bg_image || '';
+  const logo = profile?.vendor_logo_url || '';
+  const storeName = profile?.vendor_store_name || 'Our Menu';
+
+  const sfFmt = (n) => `${currency ? currency + ' ' : ''}${(Math.round(Number(n) || 0)).toLocaleString()}`;
+  const sfUnitPrice = (item) => {
+    let b = Number(item.base_price) || 0;
+    if (item.has_discount && Number(item.discount_value) > 0) {
+      b = item.discount_type === 'percentage' ? b - (b * item.discount_value) / 100 : b - item.discount_value;
+      b = Math.max(0, b);
+    }
+    return b;
+  };
+  const sfHasSizes = (item) => Array.isArray(item.size_variations) && item.size_variations.some((s) => s && s.name);
+
+  const sfSections = useMemo(() => {
+    const visible = (menuItems || []).filter((i) => i && i.is_available !== false);
+    const list = (categories || [])
+      .map((c) => ({ id: c.id, name: c.name, items: visible.filter((i) => i.category_id === c.id) }))
+      .filter((s) => s.items.length);
+    const loose = visible.filter((i) => !categories.some((c) => c.id === i.category_id));
+    if (loose.length) list.push({ id: 'more', name: 'More', items: loose });
+    return list;
+  }, [categories, menuItems]);
+
+  const sfCartCount = cart.reduce((s, l) => s + (l.quantity || 0), 0);
+  const sfCartTotal = cart.reduce((s, l) => s + (l.total || 0), 0);
+
+  const sfJump = (id) => {
+    const el = document.getElementById(`sf-cat-${id}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const sfLocate = () => {
+    const loc = profile?.vendor_location || {};
+    if (typeof loc.lat !== 'number' || typeof loc.lng !== 'number' || !navigator.geolocation) return;
+    setSfLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const km = calculateDistance(loc.lat, loc.lng, pos.coords.latitude, pos.coords.longitude);
+        setSfDistance(km);
+        setSfLocating(false);
+      },
+      () => setSfLocating(false),
+      { timeout: 8000 },
+    );
+  };
+
+  return (
+    <div
+      className={previewMode ? 'min-h-full' : 'min-h-screen'}
+      style={{ background: design.background_color || '#F6F1EA', fontFamily: design.font_family || undefined }}
+    >
+      {/* HERO */}
+      <div className="relative w-full overflow-hidden" style={{ height: 340 }}>
+        {headerVideo ? (
+          <video src={headerVideo} autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover" poster={headerImage || undefined} />
+        ) : headerImage ? (
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${headerImage})` }} />
+        ) : (
+          <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${brand}, #7c2d12)` }} />
+        )}
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,.1), rgba(0,0,0,.02) 45%, rgba(0,0,0,.5))' }} />
+      </div>
+
+      <div className="mx-auto w-full" style={{ maxWidth: 1140, paddingLeft: 24, paddingRight: 24 }}>
+        {/* STORE HEAD CARD */}
+        <div
+          className="relative z-10 flex items-center gap-5 rounded-3xl border bg-white p-5 shadow-xl"
+          style={{ marginTop: -66, borderColor: '#E7DDCF' }}
+        >
+          <div className="flex-none rounded-3xl overflow-hidden bg-white border-4 border-white shadow-lg" style={{ width: 96, height: 96 }}>
+            {logo ? (
+              <img src={logo} alt={storeName} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full grid place-items-center text-3xl font-bold" style={{ color: brand }}>
+                {storeName.slice(0, 2).toUpperCase()}
+              </div>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: '#201A15' }}>{storeName}</h1>
+            {profile?.vendor_description ? (
+              <p className="text-sm mt-1" style={{ color: '#766A5E' }}>{profile.vendor_description}</p>
+            ) : null}
+            <div className="flex flex-wrap gap-2 mt-3 text-sm">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-bold"
+                style={{ background: isStoreOpen ? 'rgba(46,125,83,.14)' : 'rgba(180,35,24,.12)', color: isStoreOpen ? '#2E7D53' : '#B42318' }}
+              >
+                {isStoreOpen ? '🟢 Open now' : '🔴 Closed'}
+              </span>
+              {hoursText ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5" style={{ background: '#F3ECE2', color: '#201A15' }}>
+                  <Clock className="w-3.5 h-3.5" /> {hoursText}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {/* BODY GRID */}
+        <div className="grid gap-7 items-start pb-12" style={{ gridTemplateColumns: 'minmax(0,1fr) 350px', marginTop: 26 }} data-sf-grid>
+          {/* MAIN */}
+          <main className="min-w-0">
+            <div className="mb-4">
+              <OrderTypeSelector
+                orderTypes={profile?.vendor_order_types}
+                scheduleEnabled={profile?.scheduled_orders_enabled !== false}
+                size="md"
+              />
+            </div>
+
+            {/* Category nav */}
+            <div className="sticky z-10 flex gap-5 overflow-x-auto py-2 mb-2 border-b no-scrollbar" style={{ top: 0, borderColor: '#E7DDCF', background: 'rgba(246,241,234,.9)', backdropFilter: 'blur(8px)' }}>
+              {sfSections.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => sfJump(s.id)}
+                  className="flex-none font-semibold text-[14.5px] pb-1.5 border-b-2"
+                  style={{ color: i === 0 ? brand : '#766A5E', borderColor: i === 0 ? brand : 'transparent' }}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+
+            {sfSections.map((section) => (
+              <section key={section.id} id={`sf-cat-${section.id}`} className="pt-5" style={{ scrollMarginTop: 72 }}>
+                <div className="flex items-center gap-2 mb-3.5">
+                  <h3 className="text-xl font-bold" style={{ color: '#201A15' }}>{section.name}</h3>
+                  <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: '#F3ECE2', color: '#766A5E' }}>{section.items.length}</span>
+                </div>
+                <div className="grid gap-3.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+                  {section.items.map((item) => {
+                    const price = sfUnitPrice(item);
+                    const discounted = item.has_discount && price < (Number(item.base_price) || 0);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex gap-3.5 rounded-2xl border bg-white p-3.5 cursor-pointer transition hover:-translate-y-0.5"
+                        style={{ borderColor: '#E7DDCF' }}
+                        onClick={() => onOpenItem && onOpenItem(item)}
+                      >
+                        <div className="flex-none rounded-xl overflow-hidden grid place-items-center text-3xl" style={{ width: 84, height: 84, background: '#F3ECE2' }}>
+                          {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" /> : '🍽️'}
+                        </div>
+                        <div className="flex-1 min-w-0 flex flex-col">
+                          <h4 className="font-bold text-[15px] leading-tight" style={{ color: '#201A15' }}>{item.name}</h4>
+                          {item.description ? (
+                            <p className="text-[12.5px] mt-1 line-clamp-2" style={{ color: '#766A5E' }}>{item.description}</p>
+                          ) : null}
+                          <div className="flex items-center justify-between mt-auto pt-2.5">
+                            <div className="font-bold text-[15px]" style={{ color: '#201A15' }}>
+                              {sfHasSizes(item) ? 'from ' : ''}{sfFmt(price)}
+                              {discounted ? <span className="text-[11px] font-semibold line-through ml-1.5" style={{ color: '#766A5E' }}>{sfFmt(item.base_price)}</span> : null}
+                            </div>
+                            <button
+                              type="button"
+                              className="h-9 px-3.5 rounded-xl font-bold text-[13.5px] inline-flex items-center gap-1.5"
+                              style={{ background: 'rgba(194,65,12,.12)', color: brand }}
+                              onClick={(e) => { e.stopPropagation(); onOpenItem && onOpenItem(item); }}
+                            >
+                              <Plus className="w-4 h-4" /> Add
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+
+            {sfSections.length === 0 ? (
+              <p className="text-center py-16" style={{ color: '#766A5E' }}>The menu is being updated — please check back soon.</p>
+            ) : null}
+          </main>
+
+          {/* SIDEBAR */}
+          <aside className="sticky flex flex-col gap-4" style={{ top: 20 }} data-sf-aside>
+            <div className="rounded-3xl border bg-white overflow-hidden shadow-xl" style={{ borderColor: '#E7DDCF' }}>
+              <ShowcaseDeliveryMap profile={profile} zones={deliveryZones} />
+              <div className="flex items-center gap-2.5 p-3.5 border-t" style={{ borderColor: '#E7DDCF' }}>
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-[15px]" style={{ color: '#201A15' }}>
+                    {sfDistance != null ? `${sfDistance.toFixed(1)} km away` : 'See your distance'}
+                  </div>
+                  <div className="text-[11.5px]" style={{ color: '#766A5E' }}>From your location</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={sfLocate}
+                  className="flex-none rounded-full px-3.5 py-2 text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
+                  style={{ background: brand }}
+                >
+                  <MapPin className="w-3.5 h-3.5" /> {sfLocating ? 'Locating…' : 'Locate me'}
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-3xl border bg-white shadow-xl" style={{ borderColor: '#E7DDCF', padding: 18 }}>
+              <h3 className="text-[17px] font-bold mb-3" style={{ color: '#201A15' }}>Your order</h3>
+              {sfCartCount === 0 ? (
+                <p className="text-center text-[13px] py-4" style={{ color: '#766A5E' }}>Your cart is empty — add something tasty.</p>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-2 mb-3">
+                    {cart.map((line, idx) => (
+                      <div key={idx} className="flex justify-between text-[13.5px]" style={{ color: '#201A15' }}>
+                        <span><span style={{ color: '#766A5E' }}>{line.quantity}× </span>{line.name}</span>
+                        <span>{sfFmt(line.total)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex justify-between items-center border-t border-dashed pt-3 mb-3" style={{ borderColor: '#E7DDCF' }}>
+                    <span style={{ color: '#766A5E' }}>Subtotal</span>
+                    <span className="text-[19px] font-bold" style={{ color: '#201A15' }}>{sfFmt(sfCartTotal)}</span>
+                  </div>
+                </>
+              )}
+              <button
+                type="button"
+                disabled={sfCartCount === 0}
+                onClick={() => onOpenCheckout && onOpenCheckout()}
+                className="w-full rounded-xl py-3 font-semibold text-white text-[14.5px] transition"
+                style={{ background: brand, opacity: sfCartCount === 0 ? 0.5 : 1, cursor: sfCartCount === 0 ? 'default' : 'pointer' }}
+              >
+                Go to checkout{sfCartCount > 0 ? ` · ${sfCartCount}` : ''}
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      {/* Single-column on narrow screens */}
+      <style>{`@media (max-width: 920px){ [data-sf-grid]{grid-template-columns:1fr !important} [data-sf-aside]{position:static !important} }`}</style>
+    </div>
+  );
+}
 
 export default function WebMenu({ previewMode, previewData } = {}) {
   const [searchParams] = useSearchParams();
@@ -778,6 +1050,70 @@ export default function WebMenu({ previewMode, previewData } = {}) {
   // photo tiles, sticky search + pills and a 4-up product grid. Web only: the
   // mobile surface has no showcase renderer (it is absent from
   // mobile_layout_variant), so a phone keeps its own layout.
+  if (webLayoutVariant === 'storefront') {
+    return (
+      <WebMenuThemeProvider theme={theme}>
+        <StorefrontMenu
+          profile={profile}
+          categories={categories}
+          menuItems={displayMenuItems}
+          design={dconf}
+          currency={currency}
+          isStoreOpen={isStoreOpen}
+          hoursText={operatingHoursText}
+          cart={cart}
+          deliveryZones={deliveryZones}
+          onOpenItem={(item) => {
+            if (!isStoreOpen) { toast.error('⏰ Store is currently closed.'); return; }
+            setSelectedItem(item);
+          }}
+          onOpenCheckout={() => orderingDisabled ? toast.info('🔒 Ordering is disabled for this menu.') : setShowCheckout(true)}
+          previewMode={previewMode}
+          user={customerUser}
+        />
+        {selectedItem && (
+          <ItemDetailDialog
+            item={selectedItem}
+            currency={currency}
+            designConfig={dconf}
+            onAddToCart={addToCart}
+            onClose={() => setSelectedItem(null)}
+            showDialog={!!selectedItem}
+            isStoreClosed={!isStoreOpen}
+            orderingDisabled={orderingDisabled}
+          />
+        )}
+        <WebMenuCheckoutDialog
+          open={showCheckout}
+          onOpenChange={setShowCheckout}
+          cart={cart}
+          updateQuantity={updateQuantity}
+          currency={currency}
+          calculateSubtotal={calculateSubtotal}
+          calculateDeliveryFee={calculateDeliveryFee}
+          calculateTax={calculateTax}
+          calculateTotal={calculateTotal}
+          calculateGiftCardDiscount={calculateGiftCardDiscount}
+          calculateFinalTotal={calculateFinalTotal}
+          appliedGiftCard={appliedGiftCard}
+          setAppliedGiftCard={setAppliedGiftCard}
+          orderForm={orderForm}
+          setOrderForm={setOrderForm}
+          orderType={orderType}
+          advanceMode={advanceMode}
+          profile={profile}
+          vendorId={vendorId}
+          placeOrderMutation={placeOrderMutation}
+          orderingDisabled={orderingDisabled}
+          customerUser={customerUser}
+          outsideDeliveryArea={outsideDeliveryArea}
+          isStoreOpen={isStoreOpen}
+        />
+        {manualPayNode}
+      </WebMenuThemeProvider>
+    );
+  }
+
   if (webLayoutVariant === 'showcase') {
     return (
       <WebMenuThemeProvider theme={theme}>
