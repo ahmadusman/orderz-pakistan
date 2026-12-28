@@ -114,6 +114,7 @@ async function saveSession(service: any, session: any, patch: any) {
     pending_item_id: next.pending_item_id || '',
     pending_item_name: next.pending_item_name || '',
     pending_price: Number(next.pending_price) || 0,
+    pending_variation: next.pending_variation || '',
   };
   if (session?.id) {
     await service.entities.WhatsAppOrderSession.update(session.id, payload);
@@ -201,6 +202,10 @@ function listCategories(cats: any[], menuUrl: string): string {
   );
 }
 
+function hasSizes(item: any): boolean {
+  return Array.isArray(item?.size_variations) && item.size_variations.some((s: any) => s?.name);
+}
+
 function listItems(cat: any, items: any[], fmt: (n: number) => string, menuUrl: string): string {
   if (!items.length) {
     return cap(
@@ -209,14 +214,26 @@ function listItems(cat: any, items: any[], fmt: (n: number) => string, menuUrl: 
       }`,
     );
   }
-  const lines = items.map((it, i) =>
-    it.has_discount
-      ? `${i + 1}. ${it.name} — ${fmt(unitPrice(it))} (was ${fmt(it.base_price)})`
-      : `${i + 1}. ${it.name} — ${fmt(it.base_price)}`,
-  );
+  const lines = items.map((it, i) => {
+    const from = hasSizes(it) ? 'from ' : '';
+    return it.has_discount
+      ? `${i + 1}. ${it.name} — ${from}${fmt(unitPrice(it))} (was ${fmt(it.base_price)})`
+      : `${i + 1}. ${it.name} — ${from}${fmt(it.base_price)}`;
+  });
   return cap(
     `${cat.name} — reply a number to add:\n${lines.join('\n')}\n\n0. ◀ Back to categories`,
   );
+}
+
+// Numbered size list for an item that has size variations, each with its own
+// price (base + the size's adjustment).
+function listSizes(item: any, fmt: (n: number) => string): string {
+  const base = unitPrice(item);
+  const sizes = (item.size_variations || []).filter((s: any) => s?.name);
+  const lines = sizes.map(
+    (s: any, i: number) => `${i + 1}. ${s.name} — ${fmt(base + (Number(s.price_adjustment) || 0))}`,
+  );
+  return cap(`${item.name} — choose a size (reply a number):\n${lines.join('\n')}\n\n0. ◀ Back`);
 }
 
 // Which available menu items the message names. Full item names win; otherwise
@@ -258,7 +275,7 @@ function cartSubtotal(cart: any[]): number {
 
 function cartLines(cart: any[], fmt: (n: number) => string): string[] {
   return cart.map(
-    (line) => `${line.quantity}x ${line.name} — ${fmt((Number(line.price) || 0) * (Number(line.quantity) || 0))}`,
+    (line) => `${line.quantity}x ${line.name}${line.variation ? ` (${line.variation})` : ''} — ${fmt((Number(line.price) || 0) * (Number(line.quantity) || 0))}`,
   );
 }
 
@@ -331,7 +348,7 @@ async function placeOrder(ctx: any) {
       items: (session.cart || []).map((line: any) => ({
         menu_item_id: line.menu_item_id,
         quantity: line.quantity,
-        variation: '',
+        variation: line.variation || '',
         addons: [],
         customizations: [],
       })),
@@ -400,15 +417,21 @@ export async function runOrdering(ctx: {
 
   const cats = sortedCategories(categoryRows);
 
-  // Pick a single product the message names → ask quantity for it.
+  // Pick a single product the message names. If it has sizes, ask the size
+  // first (each with its price); otherwise go straight to the quantity prompt.
   const pickProduct = async (item: any) => {
-    await saveSession(service, session, {
-      stage: 'await_qty',
+    const common = {
       browse_category_id: String(item.category_id || session.browse_category_id || ''),
       pending_item_id: item.id,
       pending_item_name: item.name,
       pending_price: unitPrice(item),
-    });
+      pending_variation: '',
+    };
+    if (hasSizes(item)) {
+      await saveSession(service, session, { ...common, stage: 'await_size' });
+      return listSizes(item, fmt);
+    }
+    await saveSession(service, session, { ...common, stage: 'await_qty' });
     return `How many ${item.name}? Reply a number (e.g. 2). Reply 0 to go back.`;
   };
 
@@ -474,8 +497,8 @@ export async function runOrdering(ctx: {
     return listCategories(cats, menuUrl);
   }
 
-  // ── HOW MANY (quantity for the picked item) ────────────────────────────
-  if (session.stage === 'await_qty') {
+  // ── CHOOSE A SIZE (items that have size variations) ────────────────────
+  if (session.stage === 'await_size') {
     if (BACK.test(text)) {
       const backCat = cats.find((c) => String(c.id) === String(session.browse_category_id));
       await saveSession(service, session, {
@@ -483,6 +506,44 @@ export async function runOrdering(ctx: {
         pending_item_id: '',
         pending_item_name: '',
         pending_price: 0,
+        pending_variation: '',
+      });
+      return backCat
+        ? listItems(backCat, itemsInCategory(itemRows, backCat.id), fmt, menuUrl)
+        : listCategories(cats, menuUrl);
+    }
+    const item = itemRows.find((it) => String(it.id) === String(session.pending_item_id)) || null;
+    const sizes = item && Array.isArray(item.size_variations)
+      ? item.size_variations.filter((s: any) => s?.name)
+      : [];
+    const idx = parseIndex(message);
+    let chosen: any = null;
+    if (idx && idx >= 1 && idx <= sizes.length) chosen = sizes[idx - 1];
+    else chosen = sizes.find((s: any) => {
+      const n = norm(s.name);
+      return n !== '' && (n === text || text.includes(n));
+    });
+    if (!item || !chosen) return item ? listSizes(item, fmt) : 'Please choose a size by number.';
+    await saveSession(service, session, {
+      stage: 'await_qty',
+      pending_price: unitPrice(item) + (Number(chosen.price_adjustment) || 0),
+      pending_variation: String(chosen.name),
+    });
+    return `How many ${session.pending_item_name} (${chosen.name})? Reply a number (e.g. 2). Reply 0 to go back.`;
+  }
+
+  // ── HOW MANY (quantity for the picked item) ────────────────────────────
+  if (session.stage === 'await_qty') {
+    const variation = session.pending_variation || '';
+    const label = variation ? `${session.pending_item_name} (${variation})` : session.pending_item_name;
+    if (BACK.test(text)) {
+      const backCat = cats.find((c) => String(c.id) === String(session.browse_category_id));
+      await saveSession(service, session, {
+        stage: backCat ? 'browse_items' : 'browse_categories',
+        pending_item_id: '',
+        pending_item_name: '',
+        pending_price: 0,
+        pending_variation: '',
       });
       return backCat
         ? listItems(backCat, itemsInCategory(itemRows, backCat.id), fmt, menuUrl)
@@ -490,21 +551,23 @@ export async function runOrdering(ctx: {
     }
     const qty = parseIndex(message);
     if (!qty || qty < 1) {
-      return `How many ${session.pending_item_name}? Reply a number (e.g. 2). Reply 0 to go back.`;
+      return `How many ${label}? Reply a number (e.g. 2). Reply 0 to go back.`;
     }
     const q = Math.min(qty, MAX_QTY);
     const cart = [...(session.cart || [])];
-    const existing = cart.find((line) => line.menu_item_id === session.pending_item_id);
+    const existing = cart.find(
+      (line) => line.menu_item_id === session.pending_item_id && (line.variation || '') === variation,
+    );
     if (existing) existing.quantity = Math.min(existing.quantity + q, MAX_QTY);
     else {
       cart.push({
         menu_item_id: session.pending_item_id,
         name: session.pending_item_name,
+        variation,
         price: Number(session.pending_price) || 0,
         quantity: q,
       });
     }
-    const name = session.pending_item_name;
     const backCat = cats.find((c) => String(c.id) === String(session.browse_category_id));
     await saveSession(service, session, {
       stage: backCat ? 'browse_items' : 'browse_categories',
@@ -512,8 +575,9 @@ export async function runOrdering(ctx: {
       pending_item_id: '',
       pending_item_name: '',
       pending_price: 0,
+      pending_variation: '',
     });
-    return addedReply(name, q, cart, fmt);
+    return addedReply(label, q, cart, fmt);
   }
 
   // ── BUILDING THE CART (legacy free-text add; kept for older sessions) ───
