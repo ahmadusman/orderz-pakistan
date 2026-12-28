@@ -14,6 +14,7 @@ export default function OrderTypeSelector({
   orderTypes = [],
   scheduleEnabled = true,
   style = 'pills',
+  size = 'default',
   className = '',
   bookATable = false,
   onBookATable,
@@ -35,6 +36,7 @@ export default function OrderTypeSelector({
     <div className={className}>
       <OrderTypeTabs
         style={style}
+        size={size}
         orderTypes={offered}
         activeType={value}
         onSelect={handleSelect}
