@@ -282,6 +282,29 @@ export default async function (req: Request) {
         if (!orderId || !act) {
           return Response.json({ error: 'order_id and status_action are required' }, { status: 400 });
         }
+        // Payment action: mark the order paid in full (cash collected, or a
+        // manual transfer confirmed). Not a status transition — just settles the
+        // amount, so payment_status derives to 'paid'.
+        if (act === 'mark_paid' || act === 'paid') {
+          const paidOrder = await service.entities.Order.get(orderId).catch(() => null);
+          if (!paidOrder || paidOrder.vendor_id !== vendor) {
+            return Response.json({ error: 'Order not found' }, { status: 404 });
+          }
+          try {
+            await service.entities.Order.update(paidOrder.id, {
+              amount_paid: Number(paidOrder.total_amount) || 0,
+              payment_status: 'paid',
+            });
+          } catch (e) {
+            return Response.json({ error: (e as Error).message || 'Could not mark paid' }, { status: 400 });
+          }
+          return Response.json({
+            ok: true,
+            order_id: paidOrder.id,
+            order_number: paidOrder.order_number,
+            payment_status: 'paid',
+          });
+        }
         const MAP: Record<string, string> = {
           accept: 'confirmed', confirm: 'confirmed',
           preparing: 'preparing',
