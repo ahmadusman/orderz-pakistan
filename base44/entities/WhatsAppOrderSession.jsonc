@@ -15,6 +15,7 @@
       "enum": [
         "browse_categories",
         "browse_items",
+        "await_size",
         "await_qty",
         "building",
         "await_type",
@@ -24,6 +25,7 @@
         "await_confirm"
       ],
       "enumColors": [
+        "blue",
         "blue",
         "blue",
         "blue",
@@ -52,10 +54,14 @@
           },
           "price": {
             "type": "number",
-            "description": "Unit price shown to the customer (discounted when the item carries a discount). The real order is priced again from stored menu data by createOrder."
+            "description": "Unit price shown to the customer (discounted, and including the chosen size's price adjustment). The real order is priced again from stored menu data by createOrder."
           },
           "quantity": {
             "type": "number"
+          },
+          "variation": {
+            "type": "string",
+            "description": "Chosen size variation name (e.g. '500ML'), empty when the item has no sizes. Passed to createOrder as the line's variation so it is priced and shown correctly."
           }
         }
       }
@@ -88,7 +94,11 @@
     },
     "pending_price": {
       "type": "number",
-      "description": "Unit (discounted) price of the pending item captured when it was picked, used as the cart line price when the quantity is given."
+      "description": "Unit (discounted) price of the pending item, including the chosen size adjustment once a size is picked, used as the cart line price when the quantity is given."
+    },
+    "pending_variation": {
+      "type": "string",
+      "description": "While in await_qty after a size was chosen: the size variation name to attach to the cart line (empty for items without sizes)."
     }
   },
   "required": [
