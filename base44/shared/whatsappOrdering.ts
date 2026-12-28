@@ -1,11 +1,16 @@
 // WHATSAPP ORDERING — the chat ordering state machine behind whatsappAutoReply.
 //
-// A customer builds a cart over plain WhatsApp messages: items, then
-// pickup/delivery/dine-in, name, phone, (delivery address), confirmation. On
-// "yes" the order is placed through the SAME createOrder function the online
-// checkout uses, so order numbering, loyalty earning, dashboard alerts, kitchen
-// routing and the WhatsApp status updates all behave exactly like any other
-// order. Only then is the session cleared.
+// A customer builds a cart over plain WhatsApp messages. The menu is browsed by
+// NUMBER: "menu" lists numbered categories, a number (or name) opens that
+// category's numbered items, a number (or name) picks an item and the bot asks
+// HOW MANY, then adds it to the cart. "0"/back steps up a level. A specific
+// product named directly (e.g. "chicken chow mein") is matched to that product
+// BEFORE any category, so naming a dish adds the dish instead of jumping to a
+// category. Then pickup/delivery/dine-in, name, phone, (delivery address),
+// confirmation. On "yes" the order is placed through the SAME createOrder
+// function the online checkout uses, so order numbering, loyalty earning,
+// dashboard alerts, kitchen routing and the WhatsApp status updates all behave
+// exactly like any other order. Only then is the session cleared.
 //
 // State lives in WhatsAppOrderSession (one row per vendor + sender, ignored and
 // deleted after 2 hours of silence) because each request may run on a fresh
@@ -36,13 +41,16 @@ const TYPE_LABELS: Record<string, string> = {
   dine_in: 'Dine-in',
 };
 
-// "cancel" anywhere ends the order.
+// "cancel" anywhere ends the order. ("stop" also cancels mid-order; outside an
+// order session "stop" is the status-tracking opt-out, handled before this.)
 const CANCEL = /\b(cancel|stop|exit|quit)\b/;
 // Finishing the cart.
 const DONE =
-  /^(done|checkout|check out|finish|finished|that'?s it|thats it|that is it|no more|nothing else|no|bas|bas itna)\b/;
+  /^(done|checkout|check out|finish|finished|that'?s it|thats it|that is it|no more|nothing else|bas|bas itna)\b/;
 // Placing the confirmed order.
 const YES = /^(yes|y|yeah|yep|yup|confirm|confirmed|place|place it|place order|ok|okay|sure|haan|han|ji|theek)\b/;
+// Stepping one level up (out of a category, or out of the quantity prompt).
+const BACK = /^(0|back|menu|categories|category|up)\b/;
 
 // Filler words removed before an item name is looked for ("i want 2 zinger").
 const FILLER =
@@ -102,6 +110,10 @@ async function saveSession(service: any, session: any, patch: any) {
     customer_name: next.customer_name || '',
     customer_phone: next.customer_phone || '',
     customer_address: next.customer_address || '',
+    browse_category_id: next.browse_category_id || '',
+    pending_item_id: next.pending_item_id || '',
+    pending_item_name: next.pending_item_name || '',
+    pending_price: Number(next.pending_price) || 0,
   };
   if (session?.id) {
     await service.entities.WhatsAppOrderSession.update(session.id, payload);
@@ -118,11 +130,93 @@ async function clearSession(service: any, session: any) {
   } catch { /* already gone */ }
 }
 
-function parseQuantity(message: string): number {
-  const lead = message.match(/(\d{1,2})\s*(?:x|×)?\s+/);
-  const tail = message.match(/(?:x|×)\s*(\d{1,2})\b/);
-  const value = Number(lead?.[1] || tail?.[1] || 1);
-  return Math.min(Math.max(1, Math.floor(value)), MAX_QTY);
+// A bare number the customer typed, e.g. "2" → 2. Null when not a plain number.
+function parseIndex(message: string): number | null {
+  const m = norm(message).match(/^(\d{1,3})$/);
+  if (!m) return null;
+  const n = parseInt(m[1], 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Stable category ordering so a number always maps to the same category.
+function sortedCategories(categoryRows: any[]): any[] {
+  return [...(categoryRows || [])]
+    .filter((c) => c?.name)
+    .sort(
+      (a, b) =>
+        (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) ||
+        norm(a.name).localeCompare(norm(b.name)),
+    );
+}
+
+// A category's available items in stable order (number → item mapping).
+function itemsInCategory(itemRows: any[], categoryId: string): any[] {
+  return [...(itemRows || [])]
+    .filter((it) => it?.name && String(it.category_id) === String(categoryId))
+    .sort(
+      (a, b) =>
+        (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) ||
+        norm(a.name).localeCompare(norm(b.name)),
+    );
+}
+
+// Does the message name this category? "Burgers", "burgers", "i want a burger".
+function categoryNameMatches(cat: any, message: string): boolean {
+  const spoken = norm(message);
+  const name = norm(cat?.name);
+  if (!name) return false;
+  if (spoken === name || (name.length >= 3 && spoken.includes(name))) return true;
+  const spokenWords = new Set(spoken.split(/[^a-z0-9]+/).filter(Boolean));
+  return name
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .some((word) => {
+      const stem = word.endsWith('s') ? word.slice(0, -1) : word;
+      return stem.length >= 4 && (spokenWords.has(word) || spokenWords.has(stem));
+    });
+}
+
+// Would this message start a menu browse or an order (names an item or a
+// category)? Checked by entry.ts so a dish/category name opens the state machine
+// instead of a stateless keyword reply.
+export function isBrowseOrOrder(message: string, itemRows: any[], categoryRows: any[]): boolean {
+  if (!norm(message)) return false;
+  if (matchItems(message, itemRows).length) return true;
+  return (categoryRows || []).some((c) => categoryNameMatches(c, message));
+}
+
+function unitPrice(item: any): number {
+  return Math.round(discountedBase(item) * 100) / 100;
+}
+
+function listCategories(cats: any[], menuUrl: string): string {
+  if (!cats.length) {
+    return menuUrl
+      ? `Our full menu: ${menuUrl}`
+      : 'Our menu is being updated — please check back soon.';
+  }
+  const lines = cats.map((c, i) => `${i + 1}. ${c.name}`);
+  return cap(
+    `🍽️ Our menu — reply a number:\n${lines.join('\n')}\n\nReply a number (or a category name) to see its items.`,
+  );
+}
+
+function listItems(cat: any, items: any[], fmt: (n: number) => string, menuUrl: string): string {
+  if (!items.length) {
+    return cap(
+      `${cat.name}: nothing available right now.\n\n0. ◀ Back to categories${
+        menuUrl ? `\nFull menu: ${menuUrl}` : ''
+      }`,
+    );
+  }
+  const lines = items.map((it, i) =>
+    it.has_discount
+      ? `${i + 1}. ${it.name} — ${fmt(unitPrice(it))} (was ${fmt(it.base_price)})`
+      : `${i + 1}. ${it.name} — ${fmt(it.base_price)}`,
+  );
+  return cap(
+    `${cat.name} — reply a number to add:\n${lines.join('\n')}\n\n0. ◀ Back to categories`,
+  );
 }
 
 // Which available menu items the message names. Full item names win; otherwise
@@ -168,10 +262,11 @@ function cartLines(cart: any[], fmt: (n: number) => string): string[] {
   );
 }
 
-function cartReply(cart: any[], fmt: (n: number) => string): string {
+// Added-to-cart confirmation shown after a quantity is given.
+function addedReply(name: string, qty: number, cart: any[], fmt: (n: number) => string): string {
   return cap(
-    `🛒 Your order:\n${cartLines(cart, fmt).join('\n')}\nSubtotal: ${fmt(cartSubtotal(cart))}\n\n` +
-      'Add more items, or reply DONE to checkout. (reply CANCEL to stop)',
+    `✅ Added ${qty}× ${name}. Subtotal: ${fmt(cartSubtotal(cart))}.\n\n` +
+      'Reply a number to add more, 0 for categories, or DONE to checkout. (CANCEL to stop)',
   );
 }
 
@@ -299,11 +394,129 @@ export async function runOrdering(ctx: {
     session = await saveSession(
       service,
       { vendor_id: vendor, customer_key: sender },
-      { stage: 'building', cart: [] },
+      { stage: 'browse_categories', cart: [] },
     );
   }
 
-  // ── BUILDING THE CART ──────────────────────────────────────────────────
+  const cats = sortedCategories(categoryRows);
+
+  // Pick a single product the message names → ask quantity for it.
+  const pickProduct = async (item: any) => {
+    await saveSession(service, session, {
+      stage: 'await_qty',
+      browse_category_id: String(item.category_id || session.browse_category_id || ''),
+      pending_item_id: item.id,
+      pending_item_name: item.name,
+      pending_price: unitPrice(item),
+    });
+    return `How many ${item.name}? Reply a number (e.g. 2). Reply 0 to go back.`;
+  };
+
+  // ── BROWSING CATEGORIES ────────────────────────────────────────────────
+  if (session.stage === 'browse_categories') {
+    if (DONE.test(text) && (session.cart || []).length) {
+      await saveSession(service, session, { stage: 'await_type' });
+      return 'How would you like it? Reply 1 Pickup, 2 Delivery, 3 Dine-in';
+    }
+    // A specific dish named directly wins over any category ("chicken chow mein"
+    // adds the dish instead of opening the Chicken category).
+    const matched = matchItems(message, itemRows);
+    if (matched.length === 1) return pickProduct(matched[0]);
+    // A number picks the Nth category.
+    const idx = parseIndex(message);
+    if (idx && idx >= 1 && idx <= cats.length) {
+      const cat = cats[idx - 1];
+      await saveSession(service, session, { stage: 'browse_items', browse_category_id: String(cat.id) });
+      return listItems(cat, itemsInCategory(itemRows, cat.id), fmt, menuUrl);
+    }
+    // A category named by text.
+    const cat = cats.find((c) => categoryNameMatches(c, message));
+    if (cat) {
+      await saveSession(service, session, { stage: 'browse_items', browse_category_id: String(cat.id) });
+      return listItems(cat, itemsInCategory(itemRows, cat.id), fmt, menuUrl);
+    }
+    // Several dishes matched loosely — let the customer pick one by name.
+    if (matched.length > 1) {
+      return cap(
+        `Did you mean one of these?\n${matched.map((m) => `• ${m.name}`).join('\n')}\n\n` +
+          'Type the exact name, or a category number.',
+      );
+    }
+    return listCategories(cats, menuUrl);
+  }
+
+  // ── BROWSING A CATEGORY'S ITEMS ────────────────────────────────────────
+  if (session.stage === 'browse_items') {
+    if (BACK.test(text)) {
+      await saveSession(service, session, { stage: 'browse_categories', browse_category_id: '' });
+      return listCategories(cats, menuUrl);
+    }
+    if (DONE.test(text) && (session.cart || []).length) {
+      await saveSession(service, session, { stage: 'await_type' });
+      return 'How would you like it? Reply 1 Pickup, 2 Delivery, 3 Dine-in';
+    }
+    const cat = cats.find((c) => String(c.id) === String(session.browse_category_id)) || null;
+    const items = cat ? itemsInCategory(itemRows, cat.id) : [];
+    // A specific dish named directly (anywhere on the menu) still wins.
+    const matched = matchItems(message, itemRows);
+    if (matched.length === 1) return pickProduct(matched[0]);
+    // A number picks the Nth item in THIS category.
+    const idx = parseIndex(message);
+    if (idx && idx >= 1 && idx <= items.length) return pickProduct(items[idx - 1]);
+    // Another category named → switch to it.
+    const otherCat = cats.find((c) => categoryNameMatches(c, message));
+    if (otherCat) {
+      await saveSession(service, session, { stage: 'browse_items', browse_category_id: String(otherCat.id) });
+      return listItems(otherCat, itemsInCategory(itemRows, otherCat.id), fmt, menuUrl);
+    }
+    if (cat) return listItems(cat, items, fmt, menuUrl);
+    await saveSession(service, session, { stage: 'browse_categories', browse_category_id: '' });
+    return listCategories(cats, menuUrl);
+  }
+
+  // ── HOW MANY (quantity for the picked item) ────────────────────────────
+  if (session.stage === 'await_qty') {
+    if (BACK.test(text)) {
+      const backCat = cats.find((c) => String(c.id) === String(session.browse_category_id));
+      await saveSession(service, session, {
+        stage: backCat ? 'browse_items' : 'browse_categories',
+        pending_item_id: '',
+        pending_item_name: '',
+        pending_price: 0,
+      });
+      return backCat
+        ? listItems(backCat, itemsInCategory(itemRows, backCat.id), fmt, menuUrl)
+        : listCategories(cats, menuUrl);
+    }
+    const qty = parseIndex(message);
+    if (!qty || qty < 1) {
+      return `How many ${session.pending_item_name}? Reply a number (e.g. 2). Reply 0 to go back.`;
+    }
+    const q = Math.min(qty, MAX_QTY);
+    const cart = [...(session.cart || [])];
+    const existing = cart.find((line) => line.menu_item_id === session.pending_item_id);
+    if (existing) existing.quantity = Math.min(existing.quantity + q, MAX_QTY);
+    else {
+      cart.push({
+        menu_item_id: session.pending_item_id,
+        name: session.pending_item_name,
+        price: Number(session.pending_price) || 0,
+        quantity: q,
+      });
+    }
+    const name = session.pending_item_name;
+    const backCat = cats.find((c) => String(c.id) === String(session.browse_category_id));
+    await saveSession(service, session, {
+      stage: backCat ? 'browse_items' : 'browse_categories',
+      cart,
+      pending_item_id: '',
+      pending_item_name: '',
+      pending_price: 0,
+    });
+    return addedReply(name, q, cart, fmt);
+  }
+
+  // ── BUILDING THE CART (legacy free-text add; kept for older sessions) ───
   if (session.stage === 'building') {
     const cart = session.cart || [];
 
@@ -317,31 +530,12 @@ export async function runOrdering(ctx: {
 
     const matched = matchItems(message, itemRows);
     if (!matched.length) {
-      const names = categoryRows.slice(0, 12).map((row) => row.name).join('\n');
-      return cap(
-        `I could not find that on the menu.${
-          names ? `\n\nCategories:\n${names}` : ''
-        }${menuUrl ? `\n\nFull menu: ${menuUrl}` : ''}\n\nName an item to add it, or reply CANCEL.`,
-      );
+      return listCategories(cats, menuUrl);
     }
-
-    const quantity = parseQuantity(message);
-    const next = [...cart];
-    for (const item of matched) {
-      const existing = next.find((line) => line.menu_item_id === item.id);
-      if (existing) {
-        existing.quantity = Math.min(existing.quantity + quantity, MAX_QTY);
-      } else {
-        next.push({
-          menu_item_id: item.id,
-          name: item.name,
-          price: Math.round(discountedBase(item) * 100) / 100,
-          quantity,
-        });
-      }
-    }
-    await saveSession(service, session, { cart: next });
-    return cartReply(next, fmt);
+    if (matched.length === 1) return pickProduct(matched[0]);
+    return cap(
+      `Did you mean one of these?\n${matched.map((m) => `• ${m.name}`).join('\n')}\n\nType the exact name.`,
+    );
   }
 
   // ── HOW THEY WANT IT ───────────────────────────────────────────────────
@@ -399,6 +593,6 @@ export async function runOrdering(ctx: {
   }
 
   // Unknown stage — start over rather than leaving the customer stuck.
-  await clearSession(service, session);
-  return 'Let us start again — what would you like to order? (reply CANCEL to stop)';
+  await saveSession(service, session, { stage: 'browse_categories', browse_category_id: '' });
+  return listCategories(cats, menuUrl);
 }
