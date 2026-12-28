@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   looksLikeOrderStart,
+  isBrowseOrOrder,
   loadActiveSession,
   loadAvailableItems,
   loadVendorProfile,
@@ -599,63 +600,12 @@ export default async function (req: Request) {
       return Response.json({ reply: config.handoff_message || DEFAULTS.handoff_message });
     }
 
-    // MENU: naming a category lists that category's available items with live
-    // prices; asking for the menu generally lists the categories instead.
+    // Menu browsing, naming a category and naming a dish all run through the
+    // chat ordering state machine (below) so numbered category/item replies,
+    // back navigation and the quantity prompt work with per-chat state. A dish
+    // named directly is matched to the product before any category.
     const categoryRows = await loadCategories();
-    const spoken = normalise(message);
-    const words = (value) => value.split(/[^a-z0-9]+/).filter(Boolean);
-    const spokenWords = new Set(words(spoken));
-    // "Burgers", "burgers" or "i want a burger" all reach the Burgers category.
-    const categoryMatch = categoryRows.find((row) => {
-      const name = normalise(row.name);
-      if (!name) return false;
-      if (spoken === name || (name.length >= 3 && spoken.includes(name))) return true;
-      return words(name).some((word) => {
-        const stem = word.endsWith('s') ? word.slice(0, -1) : word;
-        return stem.length >= 4 && (spokenWords.has(word) || spokenWords.has(stem));
-      });
-    });
-
-    if (categoryMatch) {
-      const items = await service.entities.MenuItem.filter(
-        { vendor_id: vendor, category_id: categoryMatch.id, is_available: true },
-        { sort: 'sort_order', limit: 25 },
-      );
-      const itemRows = allRows(items).filter((row) => row?.name);
-      if (!itemRows.length) {
-        return Response.json({
-          reply: cap(
-            `${categoryMatch.name}: nothing available right now.${
-              menuUrl ? ` Full menu: ${menuUrl}` : ''
-            }`,
-          ),
-        });
-      }
-      const lines = itemRows.map((item) =>
-        item.has_discount
-          ? `${item.name} — ${fmt(discountedPrice(item))} (was ${fmt(item.base_price)})`
-          : `${item.name} — ${fmt(item.base_price)}`,
-      );
-      const more = itemRows.length >= 25 && menuUrl ? `\n…and more. Full menu: ${menuUrl}` : '';
-      return Response.json({
-        reply: cap(`${categoryMatch.name}:\n${lines.join('\n')}${more}`),
-      });
-    }
-
-    if (['menu', 'items', 'food'].some((word) => lower.includes(word))) {
-      if (!categoryRows.length) {
-        return Response.json({
-          reply: menuUrl
-            ? `Our full menu: ${menuUrl}`
-            : 'Our menu is being updated — please check back soon.',
-        });
-      }
-      const names = categoryRows.map((row) => row.name).join('\n');
-      const tail = menuUrl
-        ? `\n\nReply with a category name to see its items, or visit: ${menuUrl}`
-        : '\n\nReply with a category name to see its items.';
-      return Response.json({ reply: cap(`🍽️ Our menu categories:\n${names}${tail}`) });
-    }
+    const browseItemRows = await loadAvailableItems(service, vendor);
 
     // DEALS: everything currently discounted and available.
     if (
@@ -691,15 +641,21 @@ export default async function (req: Request) {
       if (order) return Response.json({ reply: buildStatusReply(order, config) });
     }
 
-    // START AN ORDER: an explicit request to order, or a quantity of an item,
-    // opens a session instead of falling through to the status/greeting reply.
-    // Placed before the recent-order fallback so "i want 2 zingers" from a
-    // returning customer starts an order rather than repeating their last one.
-    if (looksLikeOrderStart(message)) {
+    // MENU / ORDER: browsing the menu, naming a category, naming a dish, or any
+    // explicit order start all open the chat ordering state machine, so numbered
+    // category/item replies, back navigation and the quantity prompt work with
+    // per-chat state. A dish named directly is matched to the product before any
+    // category. Placed after the order-number lookup (so "O123" still checks
+    // status) and before the recent-order fallback.
+    if (
+      looksLikeOrderStart(message) ||
+      ['menu', 'items', 'food'].some((word) => lower.includes(word)) ||
+      isBrowseOrOrder(message, browseItemRows, categoryRows)
+    ) {
       const reply = await runOrdering({
         base44, service, vendor, sender, config, message,
         session: null,
-        itemRows: await loadAvailableItems(service, vendor),
+        itemRows: browseItemRows,
         categoryRows,
         profile: await loadVendorProfile(service, vendor),
         fmt,
