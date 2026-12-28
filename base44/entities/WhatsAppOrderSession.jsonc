@@ -13,6 +13,9 @@
     "stage": {
       "type": "string",
       "enum": [
+        "browse_categories",
+        "browse_items",
+        "await_qty",
         "building",
         "await_type",
         "await_name",
@@ -22,14 +25,17 @@
       ],
       "enumColors": [
         "blue",
+        "blue",
+        "blue",
+        "blue",
         "yellow",
         "yellow",
         "yellow",
         "yellow",
         "green"
       ],
-      "default": "building",
-      "description": "Where the customer is in the chat order: adding items, choosing pickup/delivery/dine-in, giving name, phone, delivery address, or confirming. Sessions older than 2 hours are ignored and deleted."
+      "default": "browse_categories",
+      "description": "Where the customer is in the chat order: browsing numbered categories, browsing a category's numbered items, giving a quantity for a picked item, adding items, choosing pickup/delivery/dine-in, giving name, phone, delivery address, or confirming. Sessions older than 2 hours are ignored and deleted."
     },
     "cart": {
       "type": "array",
@@ -67,6 +73,22 @@
     "customer_address": {
       "type": "string",
       "description": "Delivery address (delivery orders only)."
+    },
+    "browse_category_id": {
+      "type": "string",
+      "description": "While browsing: the Category.id whose numbered items the customer is currently looking at. Lets a numeric reply map to the right item, and '0'/back return to the category list. Empty at the top (category) level."
+    },
+    "pending_item_id": {
+      "type": "string",
+      "description": "While in await_qty: the MenuItem.id the customer picked and is being asked a quantity for. Cleared once added to the cart or cancelled."
+    },
+    "pending_item_name": {
+      "type": "string",
+      "description": "Display name of the pending item, shown in the 'How many?' prompt and the added-to-cart confirmation."
+    },
+    "pending_price": {
+      "type": "number",
+      "description": "Unit (discounted) price of the pending item captured when it was picked, used as the cart line price when the quantity is given."
     }
   },
   "required": [
