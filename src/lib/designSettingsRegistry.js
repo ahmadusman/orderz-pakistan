@@ -50,8 +50,8 @@ export const OPTION_SETS = {
   // from mobile_layout_variant: the mobile/customer-app surface has no
   // showcase renderer, so a shared layout_variant='showcase' falls back to the
   // classic phone menu there instead of dispatching into a missing layout.
-  layout_variant: ['classic', 'foodgo', 'drillin', 'showcase'],
-  web_layout_variant: ['classic', 'foodgo', 'drillin', 'showcase'],
+  layout_variant: ['classic', 'foodgo', 'drillin', 'showcase', 'storefront'],
+  web_layout_variant: ['classic', 'foodgo', 'drillin', 'showcase', 'storefront'],
   mobile_layout_variant: ['classic', 'foodgo', 'drillin'],
   // Design of the Classic template on the mobile/customer-app surface.
   // 'original' = today's classic menu; 'design1' = the app-style home.
