@@ -221,6 +221,7 @@ export default function ClassicDesign2Menu({
             <OrderTypeSelector
               orderTypes={profile?.vendor_order_types}
               scheduleEnabled={profile?.scheduled_orders_enabled !== false}
+              size="md"
             />
           </div>
         )}
