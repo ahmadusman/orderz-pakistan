@@ -67,6 +67,24 @@ const CATEGORY_COLORS = [
   '#e53e8e',
 ];
 
+// POS v2 light-theme canvas background presets (the vendor can also pick a
+// custom color). Default is an elegant warm white.
+const POS_BG_DEFAULT = '#F7F6F3';
+const POS_BG_PRESETS = [
+  ['Warm White', '#F7F6F3'],
+  ['Pure White', '#FFFFFF'],
+  ['Cream', '#FBF6EB'],
+  ['Sage', '#EDF2EC'],
+  ['Mist', '#EAF0F4'],
+  ['Blush', '#FBEFEF'],
+  ['Sand', '#F4EEE4'],
+  ['Linen', '#F3F1EC'],
+  ['Powder', '#EDEEF6'],
+  ['Slate', '#E6E8EC'],
+  ['Graphite', '#2B2F38'],
+  ['Espresso', '#24201D'],
+];
+
 // Real printer pill — driven by the heartbeat-maintained Printer.status.
 // No configured printer → honest "No Printer"; a network printer the
 // heartbeat can't reach → "Printer Offline"; browser-only → labelled as
@@ -399,6 +417,28 @@ export default function StandardPOSInterface({
   // honest, actionable status line in the order-complete modal.
   const [receiptQueue, setReceiptQueue] = useState(null);
 
+  // POS v2 light-theme canvas color. localStorage holds a per-device cache so
+  // the color never flashes on load; the vendor's saved color arrives via
+  // get_pos_data and becomes the source of truth (syncs across terminals).
+  const [posBgColor, setPosBgColor] = useState(() => {
+    try { return localStorage.getItem('of_pos_bg') || POS_BG_DEFAULT; } catch { return POS_BG_DEFAULT; }
+  });
+  const [showBgPicker, setShowBgPicker] = useState(false);
+
+  // Change the canvas color: instant locally (state + device cache) and saved
+  // to the vendor account so every terminal picks it up. Account write is
+  // best-effort — the till must stay usable if it fails.
+  const applyPosBg = (color) => {
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) return;
+    setPosBgColor(color);
+    try { localStorage.setItem('of_pos_bg', color); } catch { /* private mode */ }
+    base44.functions.invoke('managePOSTerminal', {
+      action: 'set_pos_theme',
+      terminal_token: terminalToken,
+      pos_bg_color: color,
+    }).catch(() => { /* synced on next successful write */ });
+  };
+
   const currency = terminalData.vendor_currency || 'USD';
 
   // Offline queue + sync engine. The queue holds intent, never prices; sync
@@ -495,6 +535,11 @@ export default function StandardPOSInterface({
       if (res.data.success) {
         setMenuItems(res.data.menu_items);
         setCategories(res.data.categories);
+        // Account-saved canvas color wins and refreshes the device cache.
+        if (res.data.pos_bg_color && /^#[0-9a-fA-F]{6}$/.test(res.data.pos_bg_color)) {
+          setPosBgColor(res.data.pos_bg_color);
+          try { localStorage.setItem('of_pos_bg', res.data.pos_bg_color); } catch { /* ignore */ }
+        }
         if (res.data.server_now) offline.recordServerClock(res.data.server_now);
         saveMenuSnapshot({
           savedAt: Date.now(),
@@ -1438,93 +1483,90 @@ export default function StandardPOSInterface({
 
   if (posLayoutV2) {
     return (
-      <div className="h-screen flex flex-col bg-[#151c27] overflow-hidden">
+      <div className="h-screen flex flex-col bg-gray-100 overflow-hidden">
         <style>{`.pos-v2-noscroll{-ms-overflow-style:none;scrollbar-width:none;}.pos-v2-noscroll::-webkit-scrollbar{display:none;width:0;height:0;}`}</style>
         <div className="flex-1 flex min-h-0 overflow-hidden">
 
           {/* ── V2 Left category rail ── */}
-          <div className="pos-v2-noscroll w-44 xl:w-48 shrink-0 bg-[#1a212e] border-r border-white/10 overflow-y-auto p-2 flex flex-col gap-2">
+          <div className="pos-v2-noscroll w-44 xl:w-48 shrink-0 bg-white border-r border-gray-200 overflow-y-auto p-2 flex flex-col gap-2">
             <button
               onClick={() => setActiveCategory('all')}
-              className={`shrink-0 w-full rounded-xl p-2 flex items-center gap-2.5 text-left transition ${activeCategory === 'all' ? 'ring-2 ring-white' : ''}`}
-              style={{ backgroundColor: '#2d3748' }}
+              className={`shrink-0 w-full rounded-xl p-2 flex items-center gap-2.5 text-left transition border ${activeCategory === 'all' ? 'bg-[#fff3f4] border-[#f6c9cd]' : 'bg-gray-50 border-transparent hover:bg-gray-100'}`}
             >
-              <div className="w-11 h-11 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><LayoutGrid className="w-5 h-5 text-white" /></div>
+              <div className="w-11 h-11 rounded-lg bg-gray-200 flex items-center justify-center shrink-0"><LayoutGrid className="w-5 h-5 text-gray-600" /></div>
               <div className="min-w-0 flex-1">
-                <div className="text-white font-semibold text-[12.5px] leading-tight truncate">All Items</div>
-                <div className="text-white/60 text-[10px]">{menuItems.length} items</div>
+                <div className={`font-semibold text-[12.5px] leading-tight truncate ${activeCategory === 'all' ? 'text-[#c21f2c]' : 'text-gray-800'}`}>All Items</div>
+                <div className="text-gray-400 text-[10px]">{menuItems.length} items</div>
               </div>
             </button>
-            {sortedCategories.map((cat, idx) => {
-              const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+            {sortedCategories.map((cat) => {
               const isActive = activeCategory === cat.id;
               const count = menuItems.filter((i) => i.category_id === cat.id).length;
               return (
                 <button
                   key={cat.id}
                   onClick={() => setActiveCategory(isActive ? 'all' : cat.id)}
-                  className={`shrink-0 w-full rounded-xl p-2 flex items-center gap-2.5 text-left transition ${isActive ? 'ring-2 ring-white' : ''}`}
-                  style={{ backgroundColor: color }}
+                  className={`shrink-0 w-full rounded-xl p-2 flex items-center gap-2.5 text-left transition border ${isActive ? 'bg-[#fff3f4] border-[#f6c9cd]' : 'bg-gray-50 border-transparent hover:bg-gray-100'}`}
                 >
                   {cat.image_url ? (
                     <img src={cat.image_url} alt={cat.name} className="w-11 h-11 rounded-lg object-cover shrink-0" />
                   ) : (
-                    <div className="w-11 h-11 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><Utensils className="w-5 h-5 text-white" /></div>
+                    <div className="w-11 h-11 rounded-lg bg-gray-100 flex items-center justify-center shrink-0"><Utensils className="w-5 h-5 text-gray-400" /></div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="text-white font-semibold text-[12.5px] leading-tight truncate">{cat.name}</div>
-                    <div className="text-white/70 text-[10px]">{count} items</div>
+                    <div className={`font-semibold text-[12.5px] leading-tight truncate ${isActive ? 'text-[#c21f2c]' : 'text-gray-800'}`}>{cat.name}</div>
+                    <div className="text-gray-400 text-[10px]">{count} items</div>
                   </div>
                 </button>
               );
             })}
             <button
               onClick={() => setShowDiscountDialog(true)}
-              className={`shrink-0 w-full rounded-xl p-2 flex items-center gap-2.5 text-left bg-[#38a169] transition ${discount ? 'ring-2 ring-white' : ''}`}
+              className={`shrink-0 w-full rounded-xl p-2 flex items-center gap-2.5 text-left transition border ${discount ? 'bg-emerald-100 border-emerald-200' : 'bg-emerald-50 border-emerald-100 hover:bg-emerald-100'}`}
             >
-              <div className="w-11 h-11 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><Percent className="w-5 h-5 text-white" /></div>
+              <div className="w-11 h-11 rounded-lg bg-emerald-500 flex items-center justify-center shrink-0"><Percent className="w-5 h-5 text-white" /></div>
               <div className="min-w-0 flex-1">
-                <div className="text-white font-semibold text-[12.5px] leading-tight truncate">{discount ? `−${currency}${discountAmount.toFixed(2)}` : 'Discounts'}</div>
-                <div className="text-white/70 text-[10px]">{discount ? 'Applied' : 'Offers'}</div>
+                <div className="text-emerald-700 font-semibold text-[12.5px] leading-tight truncate">{discount ? `−${currency}${discountAmount.toFixed(2)}` : 'Discounts'}</div>
+                <div className="text-emerald-600/70 text-[10px]">{discount ? 'Applied' : 'Offers'}</div>
               </div>
             </button>
           </div>
 
           {/* ── V2 Centre: header + grid ── */}
-          <div className="flex-1 flex flex-col min-w-0">
-            <div className="flex items-center gap-4 px-6 py-3 border-b border-white/10 shrink-0">
+          <div className="flex-1 flex flex-col min-w-0" style={{ backgroundColor: posBgColor }}>
+            <div className="flex items-center gap-4 px-6 py-3 border-b border-gray-200 bg-white shrink-0">
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => setEntryStage('start')}
                   title="Change order type"
-                  className="w-8 h-8 rounded-lg bg-[#1e2735] border border-white/10 hover:border-blue-500 flex items-center justify-center overflow-hidden"
+                  className="w-8 h-8 rounded-lg bg-gray-100 border border-gray-200 hover:border-blue-500 flex items-center justify-center overflow-hidden"
                 >
                   {terminalData.vendor_logo_url ? (
                     <img src={terminalData.vendor_logo_url} alt={terminalData.vendor_name || 'Store'} className="w-full h-full object-cover" />
                   ) : (
-                    <span className="text-white font-bold text-xs">{terminalData.terminal_name?.charAt(0) || 'P'}</span>
+                    <span className="text-gray-700 font-bold text-xs">{terminalData.terminal_name?.charAt(0) || 'P'}</span>
                   )}
                 </button>
                 <div className="min-w-0">
                   <p className="text-gray-400 text-[10px] truncate max-w-[160px]">{terminalData.vendor_name}</p>
-                  <h1 className="text-white font-bold text-sm whitespace-nowrap">{orderContextLabel}</h1>
+                  <h1 className="text-gray-900 font-bold text-sm whitespace-nowrap">{orderContextLabel}</h1>
                 </div>
               </div>
               <div className="flex-1 max-w-md">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search items..."
-                    className="w-full bg-[#1e2735] text-white text-sm rounded-lg pl-9 pr-4 py-2 border border-white/10 focus:border-blue-500 outline-none"
+                    className="w-full bg-gray-100 text-gray-900 placeholder-gray-400 text-sm rounded-lg pl-9 pr-4 py-2 border border-gray-200 focus:border-blue-500 outline-none"
                   />
                 </div>
               </div>
               <button
                 onClick={() => { loadConsoleOrders(); setShowOrdersConsole(true); }}
                 title="Live orders"
-                className="relative flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1e2735] border border-white/10 hover:border-blue-500 text-gray-300 hover:text-white shrink-0 transition"
+                className="relative flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-100 border border-gray-200 hover:border-blue-500 text-gray-600 hover:text-gray-900 shrink-0 transition"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span className="text-[11px] font-semibold hidden lg:inline">Orders</span>
@@ -1555,9 +1597,49 @@ export default function StandardPOSInterface({
                 )}
                 <BrowserPrintBridge terminalToken={terminalToken} />
                 <POSSoundChip />
+                <div className="relative shrink-0">
+                  <button
+                    onClick={() => setShowBgPicker((v) => !v)}
+                    title="Canvas background color"
+                    className="flex items-center gap-1.5 text-[10px] text-gray-500 hover:text-gray-900 border border-gray-200 rounded-lg px-2 py-1.5 transition"
+                  >
+                    <span className="w-3.5 h-3.5 rounded border border-black/10" style={{ backgroundColor: posBgColor }} />
+                    <span className="hidden xl:inline">Background</span>
+                  </button>
+                  {showBgPicker && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setShowBgPicker(false)} />
+                      <div className="absolute right-0 top-10 z-50 w-72 bg-white border border-gray-200 rounded-2xl shadow-xl p-4">
+                        <div className="text-[13px] font-bold text-gray-900">Canvas background</div>
+                        <p className="text-[11px] text-gray-400 mt-0.5 mb-3">Saved to your account and synced to every terminal.</p>
+                        <div className="grid grid-cols-6 gap-2">
+                          {POS_BG_PRESETS.map(([name, hex]) => (
+                            <button
+                              key={hex}
+                              title={name}
+                              onClick={() => applyPosBg(hex)}
+                              className={`aspect-square rounded-lg border transition hover:scale-110 ${posBgColor.toLowerCase() === hex.toLowerCase() ? 'ring-2 ring-offset-1 ring-red-500 border-white' : 'border-black/10'}`}
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2.5 border-t border-gray-100 pt-3 mt-3">
+                          <span className="text-[12px] font-semibold text-gray-700 flex-1">Custom color</span>
+                          <span className="text-[11px] text-gray-400 font-mono">{posBgColor.toUpperCase()}</span>
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(posBgColor) ? posBgColor : '#ffffff'}
+                            onChange={(e) => applyPosBg(e.target.value)}
+                            className="w-9 h-8 rounded-lg border border-gray-200 bg-white cursor-pointer p-0.5"
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
                 <button
                   onClick={() => { try { localStorage.setItem('of_pos_layout', 'classic'); } catch (e) { /* ignore */ } window.location.search = '?pos=classic'; }}
-                  className="shrink-0 text-[10px] text-gray-400 hover:text-white border border-white/10 rounded-lg px-2 py-1.5 transition"
+                  className="shrink-0 text-[10px] text-gray-500 hover:text-gray-900 border border-gray-200 rounded-lg px-2 py-1.5 transition"
                   title="Switch back to the classic POS layout"
                 >
                   Classic view
@@ -1592,7 +1674,7 @@ export default function StandardPOSInterface({
                     <button
                       key={item.id}
                       onClick={() => hasOptions(item) ? setOptionItem(item) : addToCart(item)}
-                      className="bg-[#1e2735] rounded-xl overflow-hidden hover:ring-2 hover:ring-blue-500 transition text-left group border border-white/5"
+                      className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md hover:ring-2 hover:ring-blue-500 transition text-left group border border-gray-200"
                     >
                       {item.image_url ? (
                         <div className="relative h-28">
@@ -1600,15 +1682,15 @@ export default function StandardPOSInterface({
                           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
                           <div className="absolute bottom-2 left-2.5 right-2.5">
                             <div className="font-semibold text-white text-xs truncate">{item.name}</div>
-                            <div className="text-[10px] text-gray-300 mt-0.5">{currency} {item.base_price.toFixed(2)}</div>
+                            <div className="text-[10px] text-gray-200 mt-0.5">{currency} {item.base_price.toFixed(2)}</div>
                           </div>
                         </div>
                       ) : (
                         <div className="p-3 h-28 flex flex-col justify-between">
-                          <div className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center"><Utensils className="w-4 h-4 text-gray-500" /></div>
+                          <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center"><Utensils className="w-4 h-4 text-gray-400" /></div>
                           <div>
-                            <div className="font-semibold text-white text-xs line-clamp-2">{item.name}</div>
-                            <div className="text-gray-400 text-[10px] mt-0.5">{currency} {item.base_price.toFixed(2)}</div>
+                            <div className="font-semibold text-gray-900 text-xs line-clamp-2">{item.name}</div>
+                            <div className="text-gray-500 text-[10px] mt-0.5">{currency} {item.base_price.toFixed(2)}</div>
                           </div>
                         </div>
                       )}
@@ -1854,12 +1936,12 @@ export default function StandardPOSInterface({
         </div>
 
         {/* ── V2 Full-width footer nav ── */}
-        <div className="flex items-center justify-around px-4 py-2 border-t border-white/10 bg-[#1a212e] shrink-0">
+        <div className="flex items-center justify-around px-4 py-2 border-t border-gray-200 bg-white shrink-0">
           {navItems.map((item) => (
             <button
               key={item.label}
               onClick={item.onClick}
-              className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition ${item.active ? 'bg-yellow-500/20 text-yellow-300 ring-1 ring-yellow-400' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+              className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition ${item.active ? 'bg-amber-100 text-amber-700 ring-1 ring-amber-300' : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100'}`}
             >
               <item.icon className="w-4 h-4" />
               <span className={item.labelClassName || 'text-[9px] font-medium'}>{item.label}</span>
