@@ -1442,15 +1442,17 @@ export default function StandardPOSInterface({
         <div className="flex-1 flex min-h-0 overflow-hidden">
 
           {/* ── V2 Left category rail ── */}
-          <div className="w-36 xl:w-40 shrink-0 bg-[#1a212e] border-r border-white/10 overflow-y-auto p-2 flex flex-col gap-2">
+          <div className="w-40 xl:w-44 shrink-0 bg-[#1a212e] border-r border-white/10 overflow-y-auto p-2 flex flex-col gap-2.5">
             <button
               onClick={() => setActiveCategory('all')}
-              className={`rounded-xl p-2.5 flex flex-col items-center gap-1 text-center transition ${activeCategory === 'all' ? 'ring-2 ring-white' : ''}`}
+              className={`rounded-xl overflow-hidden flex flex-col text-center transition ${activeCategory === 'all' ? 'ring-2 ring-white' : ''}`}
               style={{ backgroundColor: '#2d3748' }}
             >
-              <LayoutGrid className="w-6 h-6 text-white" />
-              <span className="text-white font-semibold text-[11px] leading-tight">All Items</span>
-              <span className="text-white/60 text-[9px]">{menuItems.length}</span>
+              <div className="w-full h-24 flex items-center justify-center"><LayoutGrid className="w-8 h-8 text-white" /></div>
+              <div className="px-2 pb-2 pt-1">
+                <span className="block text-white font-semibold text-[12px] leading-tight">All Items</span>
+                <span className="block text-white/60 text-[10px]">{menuItems.length} items</span>
+              </div>
             </button>
             {sortedCategories.map((cat, idx) => {
               const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
@@ -1460,25 +1462,29 @@ export default function StandardPOSInterface({
                 <button
                   key={cat.id}
                   onClick={() => setActiveCategory(isActive ? 'all' : cat.id)}
-                  className={`rounded-xl p-2.5 flex flex-col items-center gap-1 text-center transition ${isActive ? 'ring-2 ring-white' : ''}`}
+                  className={`rounded-xl overflow-hidden flex flex-col text-center transition ${isActive ? 'ring-2 ring-white' : ''}`}
                   style={{ backgroundColor: color }}
                 >
                   {cat.image_url ? (
-                    <img src={cat.image_url} alt={cat.name} className="w-11 h-11 rounded-lg object-cover" />
+                    <img src={cat.image_url} alt={cat.name} className="w-full h-28 object-cover" />
                   ) : (
-                    <Utensils className="w-6 h-6 text-white" />
+                    <div className="w-full h-28 flex items-center justify-center"><Utensils className="w-8 h-8 text-white" /></div>
                   )}
-                  <span className="text-white font-semibold text-[11px] leading-tight">{cat.name}</span>
-                  <span className="text-white/70 text-[9px]">{count} items</span>
+                  <div className="px-2 pb-2 pt-1.5">
+                    <span className="block text-white font-semibold text-[12px] leading-tight">{cat.name}</span>
+                    <span className="block text-white/70 text-[10px]">{count} items</span>
+                  </div>
                 </button>
               );
             })}
             <button
               onClick={() => setShowDiscountDialog(true)}
-              className={`rounded-xl p-2.5 flex flex-col items-center gap-1 text-center bg-[#38a169] transition ${discount ? 'ring-2 ring-white' : ''}`}
+              className={`rounded-xl overflow-hidden flex flex-col text-center bg-[#38a169] transition ${discount ? 'ring-2 ring-white' : ''}`}
             >
-              <Percent className="w-6 h-6 text-white" />
-              <span className="text-white font-semibold text-[11px] leading-tight">{discount ? `−${currency}${discountAmount.toFixed(2)}` : 'Discounts'}</span>
+              <div className="w-full h-16 flex items-center justify-center"><Percent className="w-7 h-7 text-white" /></div>
+              <div className="px-2 pb-2">
+                <span className="block text-white font-semibold text-[12px] leading-tight">{discount ? `−${currency}${discountAmount.toFixed(2)}` : 'Discounts'}</span>
+              </div>
             </button>
           </div>
 
