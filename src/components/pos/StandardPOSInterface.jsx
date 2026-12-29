@@ -1423,21 +1423,18 @@ export default function StandardPOSInterface({
   // Enable the new Owner-style layout with ?pos=v2 (persists on this till);
   // ?pos=classic or the in-screen "Classic view" button switches back. Classic
   // below is completely unchanged — this only adds an alternative render.
+  // NOTE: computed with a plain function, never a hook — this runs below the
+  // component's early returns (start / tables screens), so a useEffect here
+  // would change the hook count between renders (React #310). Persistence is
+  // folded into the read instead.
   const posLayoutV2 = (() => {
     try {
       const p = new URLSearchParams(window.location.search).get('pos');
-      if (p === 'v2') return true;
-      if (p === 'classic') return false;
+      if (p === 'v2') { try { localStorage.setItem('of_pos_layout', 'v2'); } catch (e) { /* ignore */ } return true; }
+      if (p === 'classic') { try { localStorage.setItem('of_pos_layout', 'classic'); } catch (e) { /* ignore */ } return false; }
       return localStorage.getItem('of_pos_layout') === 'v2';
     } catch (e) { return false; }
   })();
-  useEffect(() => {
-    try {
-      const p = new URLSearchParams(window.location.search).get('pos');
-      if (p === 'v2') localStorage.setItem('of_pos_layout', 'v2');
-      else if (p === 'classic') localStorage.setItem('of_pos_layout', 'classic');
-    } catch (e) { /* ignore */ }
-  }, []);
 
   if (posLayoutV2) {
     return (
