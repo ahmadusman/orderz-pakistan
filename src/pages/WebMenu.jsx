@@ -71,13 +71,120 @@ import {
 } from '@/lib/branchLinks';
 
 // ---------------------------------------------------------------------------
-// Storefront web layout — a full-width DESKTOP layout (hero media, overlapping
-// store-head card, two-column body: menu grid + sticky sidebar with the live
-// OSM delivery map, a "distance from you" widget, and the running cart). Cart,
-// item detail and checkout stay the parent's own (onOpenItem / onOpenCheckout /
-// the cart prop), so pricing and ordering are unchanged — purely presentation.
-// Kept inline here (Base44 can't add new source files).
 // ---------------------------------------------------------------------------
+// Decide whether to treat the visitor as a phone. Width alone is unreliable in
+// an iOS Home-Screen (standalone) PWA, which reports a desktop-ish viewport at
+// first paint — so a phone there would wrongly get the desktop web layout.
+// Combine the width check with a phone user-agent test (iPad reports as desktop
+// Safari on iOS 13+, so it keeps the web layout, which is intended).
+function detectPhoneViewport(previewMode) {
+  if (previewMode || typeof window === 'undefined') return false;
+  if (window.innerWidth < 768) return true;
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  return /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|BB10|Opera Mini|IEMobile/i.test(ua);
+}
+
+// Storefront web layout — a full-width DESKTOP layout. Self-contained: it ships
+// its OWN scoped CSS (class names all prefixed `sfm-` so they never collide
+// with the app's global styles, and nothing here depends on Tailwind compiling
+// arbitrary values). Cart, item detail and checkout stay the parent's own
+// (onOpenItem / onOpenCheckout / the cart prop), so pricing/ordering are
+// unchanged. Kept inline in this file — Base44 can't add new source files.
+// ---------------------------------------------------------------------------
+const SFM_CSS = `
+.sfm{
+  --sf-surface:#FFFFFF; --sf-surface2:#F3ECE2; --sf-ink:#201A15; --sf-muted:#766A5E;
+  --sf-line:#E7DDCF; --sf-brand-soft:color-mix(in srgb, var(--sf-brand) 13%, #fff);
+  --sf-brand-strong:color-mix(in srgb, var(--sf-brand) 78%, #000);
+  --sf-ok:#2E7D53; --sf-gold:#E8A33D;
+  --sf-shadow:0 18px 44px -24px rgba(32,26,21,.4);
+  background:var(--sf-bg); color:var(--sf-ink);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5;
+  -webkit-font-smoothing:antialiased; min-height:100%; width:100%; overflow-x:clip;
+}
+.sfm *{box-sizing:border-box}
+.sfm h1,.sfm h2,.sfm h3,.sfm h4{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.12;letter-spacing:-.01em}
+.sfm p{margin:0}
+.sfm .sfm-wrap{max-width:1140px;margin:0 auto;padding-left:24px;padding-right:24px}
+
+.sfm .sfm-hero{position:relative;width:100vw;margin-left:calc(50% - 50vw);height:340px;overflow:hidden}
+@media(max-width:720px){.sfm .sfm-hero{height:220px}}
+.sfm .sfm-hero .sfm-media,.sfm .sfm-hero video,.sfm .sfm-hero .sfm-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sfm .sfm-hero .sfm-grad{position:absolute;inset:0;background:linear-gradient(160deg, var(--sf-brand), #7c2d12)}
+.sfm .sfm-hero .sfm-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.12),rgba(0,0,0,.02) 45%,rgba(0,0,0,.5))}
+
+.sfm .sfm-head{position:relative;z-index:5;margin-top:-66px;background:var(--sf-surface);border:1px solid var(--sf-line);
+  border-radius:22px;box-shadow:var(--sf-shadow);padding:20px 24px;display:flex;align-items:center;gap:20px}
+@media(max-width:620px){.sfm .sfm-head{flex-direction:column;align-items:flex-start;gap:14px;margin-top:-46px;padding:18px}}
+.sfm .sfm-logo{width:96px;height:96px;border-radius:24px;flex:none;border:3px solid var(--sf-surface);box-shadow:var(--sf-shadow);overflow:hidden;background:var(--sf-surface);display:grid;place-items:center}
+.sfm .sfm-logo img{width:100%;height:100%;object-fit:cover}
+.sfm .sfm-logo .sfm-mono{font-family:"Space Grotesk";font-weight:700;font-size:34px;color:var(--sf-brand)}
+.sfm .sfm-who{flex:1;min-width:0}
+.sfm .sfm-who h1{font-size:30px}
+@media(max-width:620px){.sfm .sfm-who h1{font-size:24px}}
+.sfm .sfm-tags{color:var(--sf-muted);font-size:14px;margin-top:5px}
+.sfm .sfm-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sfm .sfm-chip{display:inline-flex;align-items:center;gap:6px;background:var(--sf-surface2);border:1px solid var(--sf-line);
+  border-radius:999px;padding:6px 12px;font-size:13px;font-weight:550;color:var(--sf-ink)}
+.sfm .sfm-chip.sfm-open{background:color-mix(in srgb,var(--sf-ok) 15%,var(--sf-surface));border-color:transparent;color:var(--sf-ok);font-weight:700}
+.sfm .sfm-chip.sfm-closed{background:rgba(180,35,24,.12);border-color:transparent;color:#B42318;font-weight:700}
+
+.sfm .sfm-layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:30px;align-items:start;margin-top:26px;padding-bottom:40px}
+@media(max-width:920px){.sfm .sfm-layout{grid-template-columns:1fr}}
+
+.sfm .sfm-pillslot{margin-bottom:14px}
+.sfm .sfm-catnav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--sf-bg) 88%,transparent);backdrop-filter:blur(10px);
+  display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--sf-line);margin-bottom:8px}
+.sfm .sfm-catnav::-webkit-scrollbar{display:none}
+.sfm .sfm-catnav button{flex:none;border:none;cursor:pointer;background:transparent;color:var(--sf-muted);font:600 14.5px Inter;padding:6px 2px;border-bottom:2px solid transparent}
+.sfm .sfm-catnav button.sfm-on{color:var(--sf-brand);border-bottom-color:var(--sf-brand)}
+
+.sfm .sfm-sec{padding-top:22px;scroll-margin-top:72px}
+.sfm .sfm-sec h3{font-size:20px;margin-bottom:14px;display:flex;align-items:center;gap:9px}
+.sfm .sfm-sec h3 .sfm-count{font:600 12px Inter;color:var(--sf-muted);background:var(--sf-surface2);border-radius:999px;padding:3px 9px}
+.sfm .sfm-items{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.sfm .sfm-items{grid-template-columns:1fr}}
+.sfm .sfm-item{display:flex;gap:14px;background:var(--sf-surface);border:1px solid var(--sf-line);border-radius:18px;padding:14px;cursor:pointer;transition:border-color .15s,transform .15s}
+.sfm .sfm-item:hover{border-color:var(--sf-brand);transform:translateY(-2px)}
+.sfm .sfm-thumb{width:84px;height:84px;border-radius:14px;flex:none;display:grid;place-items:center;font-size:36px;background:var(--sf-surface2);overflow:hidden}
+.sfm .sfm-thumb img{width:100%;height:100%;object-fit:cover}
+.sfm .sfm-item .sfm-body{flex:1;min-width:0;display:flex;flex-direction:column}
+.sfm .sfm-item h4{font-family:Inter;font-weight:680;font-size:15.5px}
+.sfm .sfm-item .sfm-desc{color:var(--sf-muted);font-size:12.5px;margin-top:4px;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sfm .sfm-item .sfm-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
+.sfm .sfm-item .sfm-price{font-family:"Space Grotesk";font-weight:700;font-size:16px;white-space:nowrap}
+.sfm .sfm-item .sfm-price small{color:var(--sf-muted);font-weight:600;font-size:11.5px;text-decoration:line-through;margin-left:5px}
+.sfm .sfm-add{border:none;cursor:pointer;height:36px;padding:0 15px;border-radius:11px;background:var(--sf-brand-soft);color:var(--sf-brand-strong);font:700 13.5px Inter;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sfm .sfm-add:hover{background:var(--sf-brand);color:#fff}
+.sfm .sfm-disc{background:var(--sf-brand);color:#fff;font:700 10px Inter;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+
+.sfm .sfm-aside{position:sticky;top:20px;display:flex;flex-direction:column;gap:16px}
+@media(max-width:920px){.sfm .sfm-aside{position:static}}
+.sfm .sfm-card{background:var(--sf-surface);border:1px solid var(--sf-line);border-radius:20px;box-shadow:var(--sf-shadow);overflow:hidden}
+.sfm .sfm-mapwrap{position:relative;height:200px;overflow:hidden}
+.sfm .sfm-mapwrap > *{width:100%;height:100%}
+.sfm .sfm-distbar{display:flex;align-items:center;gap:10px;padding:14px 16px;border-top:1px solid var(--sf-line)}
+.sfm .sfm-distbar .sfm-d{flex:1;min-width:0}
+.sfm .sfm-distbar .sfm-big{font-family:"Space Grotesk";font-weight:700;font-size:16px}
+.sfm .sfm-distbar .sfm-sub{color:var(--sf-muted);font-size:11.5px;margin-top:2px}
+.sfm .sfm-locbtn{flex:none;border:none;cursor:pointer;background:var(--sf-brand);color:#fff;border-radius:999px;padding:9px 14px;font:600 13px Inter;display:inline-flex;gap:6px;align-items:center}
+.sfm .sfm-addr{display:flex;gap:9px;align-items:flex-start;padding:14px 16px;color:var(--sf-muted);font-size:12.5px;border-top:1px solid var(--sf-line)}
+.sfm .sfm-addr .sfm-ic{color:var(--sf-brand);flex:none}
+.sfm .sfm-hours{padding:14px 16px;border-top:1px solid var(--sf-line);display:flex;align-items:center;gap:9px;font-size:13px}
+.sfm .sfm-hours .sfm-ok{color:var(--sf-ok);font-weight:700}
+
+.sfm .sfm-cart{padding:18px}
+.sfm .sfm-cart h3{font-size:17px;margin-bottom:12px}
+.sfm .sfm-cart .sfm-empty{color:var(--sf-muted);font-size:13px;text-align:center;padding:18px 0}
+.sfm .sfm-rows{display:flex;flex-direction:column;gap:9px;margin-bottom:12px}
+.sfm .sfm-crow{display:flex;justify-content:space-between;font-size:13.5px;gap:10px}
+.sfm .sfm-crow .sfm-q{color:var(--sf-muted)}
+.sfm .sfm-sum{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--sf-line);padding-top:12px;margin-bottom:12px}
+.sfm .sfm-sum .sfm-t{font-family:"Space Grotesk";font-weight:700;font-size:19px}
+.sfm .sfm-checkout{width:100%;border:none;cursor:pointer;border-radius:12px;padding:13px;font:650 14.5px Inter;background:var(--sf-brand);color:#fff}
+.sfm .sfm-checkout:disabled{opacity:.5;cursor:default}
+`;
+
 function StorefrontMenu({
   profile,
   categories = [],
@@ -101,6 +208,8 @@ function StorefrontMenu({
   const headerImage = design.header_video_poster || profile?.vendor_header_bg_image || '';
   const logo = profile?.vendor_logo_url || '';
   const storeName = profile?.vendor_store_name || 'Our Menu';
+  const address = profile?.vendor_location?.address || '';
+  const orderTypes = Array.isArray(profile?.vendor_order_types) ? profile.vendor_order_types : [];
 
   const sfFmt = (n) => `${currency ? currency + ' ' : ''}${(Math.round(Number(n) || 0)).toLocaleString()}`;
   const sfUnitPrice = (item) => {
@@ -126,8 +235,13 @@ function StorefrontMenu({
   const sfCartCount = cart.reduce((s, l) => s + (l.quantity || 0), 0);
   const sfCartTotal = cart.reduce((s, l) => s + (l.total || 0), 0);
 
-  const sfJump = (id) => {
-    const el = document.getElementById(`sf-cat-${id}`);
+  const sfJump = (id, btn) => {
+    try {
+      const nav = btn && btn.parentNode;
+      if (nav) nav.querySelectorAll('button').forEach((b) => b.classList.remove('sfm-on'));
+      if (btn) btn.classList.add('sfm-on');
+    } catch (e) { /* noop */ }
+    const el = document.getElementById(`sfm-cat-${id}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -146,124 +260,71 @@ function StorefrontMenu({
     );
   };
 
+  const sfEtaMin = sfDistance != null ? Math.max(4, Math.round((sfDistance * 1.3) / 0.42)) : 0;
+
   return (
-    <div
-      className={previewMode ? 'min-h-full' : 'min-h-screen'}
-      style={{ background: design.background_color || '#F6F1EA', fontFamily: design.font_family || undefined }}
-    >
+    <div className="sfm" style={{ '--sf-brand': brand, '--sf-bg': design.background_color || '#F6F1EA' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap" />
+      <style>{SFM_CSS}</style>
+
       {/* HERO */}
-      <div className="relative w-full overflow-hidden" style={{ height: 340 }}>
+      <div className="sfm-hero">
         {headerVideo ? (
-          <video src={headerVideo} autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover" poster={headerImage || undefined} />
+          <video src={headerVideo} autoPlay loop muted playsInline poster={headerImage || undefined} />
         ) : headerImage ? (
-          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${headerImage})` }} />
+          <div className="sfm-img" style={{ backgroundImage: `url(${headerImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
         ) : (
-          <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${brand}, #7c2d12)` }} />
+          <div className="sfm-grad" />
         )}
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,.1), rgba(0,0,0,.02) 45%, rgba(0,0,0,.5))' }} />
+        <div className="sfm-scrim" />
       </div>
 
-      <div className="mx-auto w-full" style={{ maxWidth: 1140, paddingLeft: 24, paddingRight: 24 }}>
-        {/* STORE HEAD CARD */}
-        <div
-          className="relative z-10 flex items-center gap-5 rounded-3xl border bg-white p-5 shadow-xl"
-          style={{ marginTop: -66, borderColor: '#E7DDCF' }}
-        >
-          <div className="flex-none rounded-3xl overflow-hidden bg-white border-4 border-white shadow-lg" style={{ width: 96, height: 96 }}>
-            {logo ? (
-              <img src={logo} alt={storeName} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full grid place-items-center text-3xl font-bold" style={{ color: brand }}>
-                {storeName.slice(0, 2).toUpperCase()}
-              </div>
-            )}
+      <div className="sfm-wrap">
+        {/* STORE HEAD */}
+        <div className="sfm-head">
+          <div className="sfm-logo">
+            {logo ? <img src={logo} alt={storeName} /> : <span className="sfm-mono">{storeName.slice(0, 2).toUpperCase()}</span>}
           </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold" style={{ color: '#201A15' }}>{storeName}</h1>
-            {profile?.vendor_description ? (
-              <p className="text-sm mt-1" style={{ color: '#766A5E' }}>{profile.vendor_description}</p>
-            ) : null}
-            <div className="flex flex-wrap gap-2 mt-3 text-sm">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-bold"
-                style={{ background: isStoreOpen ? 'rgba(46,125,83,.14)' : 'rgba(180,35,24,.12)', color: isStoreOpen ? '#2E7D53' : '#B42318' }}
-              >
-                {isStoreOpen ? '🟢 Open now' : '🔴 Closed'}
-              </span>
-              {hoursText ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5" style={{ background: '#F3ECE2', color: '#201A15' }}>
-                  <Clock className="w-3.5 h-3.5" /> {hoursText}
-                </span>
-              ) : null}
+          <div className="sfm-who">
+            <h1>{storeName}</h1>
+            {profile?.vendor_description ? <div className="sfm-tags">{profile.vendor_description}</div> : null}
+            <div className="sfm-chips">
+              <span className={isStoreOpen ? 'sfm-chip sfm-open' : 'sfm-chip sfm-closed'}>{isStoreOpen ? '🟢 Open now' : '🔴 Closed'}</span>
+              {hoursText ? <span className="sfm-chip">🕑 {hoursText}</span> : null}
+              {orderTypes.length ? <span className="sfm-chip">🛵 {orderTypes.map((t) => (t === 'pickup' ? 'Pickup' : t === 'delivery' ? 'Delivery' : t)).join(' & ')}</span> : null}
             </div>
           </div>
         </div>
 
-        {/* BODY GRID */}
-        <div className="grid gap-7 items-start pb-12" style={{ gridTemplateColumns: 'minmax(0,1fr) 350px', marginTop: 26 }} data-sf-grid>
-          {/* MAIN */}
-          <main className="min-w-0">
-            <div className="mb-4">
-              <OrderTypeSelector
-                orderTypes={profile?.vendor_order_types}
-                scheduleEnabled={profile?.scheduled_orders_enabled !== false}
-                size="md"
-              />
+        {/* MAIN + ASIDE */}
+        <div className="sfm-layout">
+          <main>
+            <div className="sfm-pillslot">
+              <OrderTypeSelector orderTypes={profile?.vendor_order_types} scheduleEnabled={profile?.scheduled_orders_enabled !== false} size="md" />
             </div>
 
-            {/* Category nav */}
-            <div className="sticky z-10 flex gap-5 overflow-x-auto py-2 mb-2 border-b no-scrollbar" style={{ top: 0, borderColor: '#E7DDCF', background: 'rgba(246,241,234,.9)', backdropFilter: 'blur(8px)' }}>
+            <div className="sfm-catnav">
               {sfSections.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => sfJump(s.id)}
-                  className="flex-none font-semibold text-[14.5px] pb-1.5 border-b-2"
-                  style={{ color: i === 0 ? brand : '#766A5E', borderColor: i === 0 ? brand : 'transparent' }}
-                >
-                  {s.name}
-                </button>
+                <button key={s.id} type="button" className={i === 0 ? 'sfm-on' : ''} onClick={(e) => sfJump(s.id, e.currentTarget)}>{s.name}</button>
               ))}
             </div>
 
             {sfSections.map((section) => (
-              <section key={section.id} id={`sf-cat-${section.id}`} className="pt-5" style={{ scrollMarginTop: 72 }}>
-                <div className="flex items-center gap-2 mb-3.5">
-                  <h3 className="text-xl font-bold" style={{ color: '#201A15' }}>{section.name}</h3>
-                  <span className="text-[12px] font-semibold rounded-full px-2 py-0.5" style={{ background: '#F3ECE2', color: '#766A5E' }}>{section.items.length}</span>
-                </div>
-                <div className="grid gap-3.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+              <section key={section.id} id={`sfm-cat-${section.id}`} className="sfm-sec">
+                <h3>{section.name} <span className="sfm-count">{section.items.length}</span></h3>
+                <div className="sfm-items">
                   {section.items.map((item) => {
                     const price = sfUnitPrice(item);
                     const discounted = item.has_discount && price < (Number(item.base_price) || 0);
                     return (
-                      <div
-                        key={item.id}
-                        className="flex gap-3.5 rounded-2xl border bg-white p-3.5 cursor-pointer transition hover:-translate-y-0.5"
-                        style={{ borderColor: '#E7DDCF' }}
-                        onClick={() => onOpenItem && onOpenItem(item)}
-                      >
-                        <div className="flex-none rounded-xl overflow-hidden grid place-items-center text-3xl" style={{ width: 84, height: 84, background: '#F3ECE2' }}>
-                          {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" /> : '🍽️'}
-                        </div>
-                        <div className="flex-1 min-w-0 flex flex-col">
-                          <h4 className="font-bold text-[15px] leading-tight" style={{ color: '#201A15' }}>{item.name}</h4>
-                          {item.description ? (
-                            <p className="text-[12.5px] mt-1 line-clamp-2" style={{ color: '#766A5E' }}>{item.description}</p>
-                          ) : null}
-                          <div className="flex items-center justify-between mt-auto pt-2.5">
-                            <div className="font-bold text-[15px]" style={{ color: '#201A15' }}>
-                              {sfHasSizes(item) ? 'from ' : ''}{sfFmt(price)}
-                              {discounted ? <span className="text-[11px] font-semibold line-through ml-1.5" style={{ color: '#766A5E' }}>{sfFmt(item.base_price)}</span> : null}
-                            </div>
-                            <button
-                              type="button"
-                              className="h-9 px-3.5 rounded-xl font-bold text-[13.5px] inline-flex items-center gap-1.5"
-                              style={{ background: 'rgba(194,65,12,.12)', color: brand }}
-                              onClick={(e) => { e.stopPropagation(); onOpenItem && onOpenItem(item); }}
-                            >
-                              <Plus className="w-4 h-4" /> Add
-                            </button>
+                      <div key={item.id} className="sfm-item" onClick={() => onOpenItem && onOpenItem(item)}>
+                        <div className="sfm-thumb">{item.image_url ? <img src={item.image_url} alt={item.name} /> : '🍽️'}</div>
+                        <div className="sfm-body">
+                          <h4>{item.name}{discounted ? <span className="sfm-disc">OFF</span> : null}</h4>
+                          {item.description ? <p className="sfm-desc">{item.description}</p> : null}
+                          <div className="sfm-foot">
+                            <div className="sfm-price">{sfHasSizes(item) ? 'from ' : ''}{sfFmt(price)}{discounted ? <small>{sfFmt(item.base_price)}</small> : null}</div>
+                            <button type="button" className="sfm-add" onClick={(e) => { e.stopPropagation(); onOpenItem && onOpenItem(item); }}>＋ Add</button>
                           </div>
                         </div>
                       </div>
@@ -274,68 +335,48 @@ function StorefrontMenu({
             ))}
 
             {sfSections.length === 0 ? (
-              <p className="text-center py-16" style={{ color: '#766A5E' }}>The menu is being updated — please check back soon.</p>
+              <p style={{ textAlign: 'center', padding: '60px 0', color: 'var(--sf-muted)' }}>The menu is being updated — please check back soon.</p>
             ) : null}
           </main>
 
           {/* SIDEBAR */}
-          <aside className="sticky flex flex-col gap-4" style={{ top: 20 }} data-sf-aside>
-            <div className="rounded-3xl border bg-white overflow-hidden shadow-xl" style={{ borderColor: '#E7DDCF' }}>
-              <ShowcaseDeliveryMap profile={profile} zones={deliveryZones} />
-              <div className="flex items-center gap-2.5 p-3.5 border-t" style={{ borderColor: '#E7DDCF' }}>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-[15px]" style={{ color: '#201A15' }}>
-                    {sfDistance != null ? `${sfDistance.toFixed(1)} km away` : 'See your distance'}
-                  </div>
-                  <div className="text-[11.5px]" style={{ color: '#766A5E' }}>From your location</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={sfLocate}
-                  className="flex-none rounded-full px-3.5 py-2 text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
-                  style={{ background: brand }}
-                >
-                  <MapPin className="w-3.5 h-3.5" /> {sfLocating ? 'Locating…' : 'Locate me'}
-                </button>
+          <aside className="sfm-aside">
+            <div className="sfm-card">
+              <div className="sfm-mapwrap">
+                <ShowcaseDeliveryMap profile={profile} zones={deliveryZones} />
               </div>
+              <div className="sfm-distbar">
+                <div className="sfm-d">
+                  <div className="sfm-big">{sfDistance != null ? `${sfDistance.toFixed(1)} km away · ~${sfEtaMin} min` : 'See your distance'}</div>
+                  <div className="sfm-sub">Road ETA via OpenStreetMap</div>
+                </div>
+                <button type="button" className="sfm-locbtn" onClick={sfLocate}>📍 {sfLocating ? 'Locating…' : 'Locate me'}</button>
+              </div>
+              {address ? <div className="sfm-addr"><span className="sfm-ic">📍</span><span>{address}</span></div> : null}
+              {hoursText ? <div className="sfm-hours"><span>🕑</span><span><span className={isStoreOpen ? 'sfm-ok' : ''}>{isStoreOpen ? 'Open' : 'Closed'}</span> · {hoursText}</span></div> : null}
             </div>
 
-            <div className="rounded-3xl border bg-white shadow-xl" style={{ borderColor: '#E7DDCF', padding: 18 }}>
-              <h3 className="text-[17px] font-bold mb-3" style={{ color: '#201A15' }}>Your order</h3>
+            <div className="sfm-card sfm-cart">
+              <h3>Your order</h3>
               {sfCartCount === 0 ? (
-                <p className="text-center text-[13px] py-4" style={{ color: '#766A5E' }}>Your cart is empty — add something tasty.</p>
+                <div className="sfm-empty">Your cart is empty — add something tasty.</div>
               ) : (
                 <>
-                  <div className="flex flex-col gap-2 mb-3">
+                  <div className="sfm-rows">
                     {cart.map((line, idx) => (
-                      <div key={idx} className="flex justify-between text-[13.5px]" style={{ color: '#201A15' }}>
-                        <span><span style={{ color: '#766A5E' }}>{line.quantity}× </span>{line.name}</span>
-                        <span>{sfFmt(line.total)}</span>
-                      </div>
+                      <div key={idx} className="sfm-crow"><span><span className="sfm-q">{line.quantity}× </span>{line.name}</span><span>{sfFmt(line.total)}</span></div>
                     ))}
                   </div>
-                  <div className="flex justify-between items-center border-t border-dashed pt-3 mb-3" style={{ borderColor: '#E7DDCF' }}>
-                    <span style={{ color: '#766A5E' }}>Subtotal</span>
-                    <span className="text-[19px] font-bold" style={{ color: '#201A15' }}>{sfFmt(sfCartTotal)}</span>
-                  </div>
+                  <div className="sfm-sum"><span style={{ color: 'var(--sf-muted)' }}>Subtotal</span><span className="sfm-t">{sfFmt(sfCartTotal)}</span></div>
                 </>
               )}
-              <button
-                type="button"
-                disabled={sfCartCount === 0}
-                onClick={() => onOpenCheckout && onOpenCheckout()}
-                className="w-full rounded-xl py-3 font-semibold text-white text-[14.5px] transition"
-                style={{ background: brand, opacity: sfCartCount === 0 ? 0.5 : 1, cursor: sfCartCount === 0 ? 'default' : 'pointer' }}
-              >
+              <button type="button" className="sfm-checkout" disabled={sfCartCount === 0} onClick={() => onOpenCheckout && onOpenCheckout()}>
                 Go to checkout{sfCartCount > 0 ? ` · ${sfCartCount}` : ''}
               </button>
             </div>
           </aside>
         </div>
       </div>
-
-      {/* Single-column on narrow screens */}
-      <style>{`@media (max-width: 920px){ [data-sf-grid]{grid-template-columns:1fr !important} [data-sf-aside]{position:static !important} }`}</style>
     </div>
   );
 }
@@ -356,10 +397,10 @@ export default function WebMenu({ previewMode, previewData } = {}) {
   // Studio mounts WebMenu only for its tablet/desktop previews (the mobile
   // preview uses CustomerMenu), so the drill-in flow is previewed on the
   // Mobile device toggle regardless of the builder's window width.
-  const [isMobileViewport, setIsMobileViewport] = useState(() => !previewMode && typeof window !== 'undefined' && window.innerWidth < 768);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => detectPhoneViewport(previewMode));
   useEffect(() => {
     if (previewMode) return undefined;
-    const onResize = () => setIsMobileViewport(window.innerWidth < 768);
+    const onResize = () => setIsMobileViewport(detectPhoneViewport(previewMode));
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, [previewMode]);
@@ -1046,11 +1087,12 @@ export default function WebMenu({ previewMode, previewData } = {}) {
     );
   }
 
-  // Showcase — full-width storefront WEB layout: promo bar, hero, category
-  // photo tiles, sticky search + pills and a 4-up product grid. Web only: the
-  // mobile surface has no showcase renderer (it is absent from
-  // mobile_layout_variant), so a phone keeps its own layout.
-  if (webLayoutVariant === 'storefront') {
+  // Storefront — full-width DESKTOP web layout (hero, store-head card, menu
+  // grid + sticky sidebar). DESKTOP WEB ONLY: a phone-width visitor is guarded
+  // out here and falls through to the phone-dispatch below, which hands the
+  // mobile/PWA surface back to CustomerMenu (its own classic_design, etc.), so
+  // this never leaks onto the phone app menu.
+  if (webLayoutVariant === 'storefront' && !isMobileViewport) {
     return (
       <WebMenuThemeProvider theme={theme}>
         <StorefrontMenu
@@ -1324,7 +1366,9 @@ export default function WebMenu({ previewMode, previewData } = {}) {
   // choose foodgo or drill-in for the web surface are handled by the branches
   // above at any viewport width. Preview mode is unaffected: isMobileViewport
   // is never true while previewing.
-  if (isMobileViewport && webLayoutVariant === 'classic') {
+  // 'storefront' is a desktop-web-only variant, so a phone gets the mobile
+  // surface here too (its branch above is guarded by !isMobileViewport).
+  if (isMobileViewport && (webLayoutVariant === 'classic' || webLayoutVariant === 'storefront')) {
     return <CustomerMenu surface="web" />;
   }
 
