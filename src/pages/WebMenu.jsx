@@ -183,6 +183,26 @@ const SFM_CSS = `
 .sfm .sfm-sum .sfm-t{font-family:"Space Grotesk";font-weight:700;font-size:19px}
 .sfm .sfm-checkout{width:100%;border:none;cursor:pointer;border-radius:12px;padding:13px;font:650 14.5px Inter;background:var(--sf-brand);color:#fff}
 .sfm .sfm-checkout:disabled{opacity:.5;cursor:default}
+
+.sfm .sfm-footer{width:100vw;margin-left:calc(50% - 50vw);margin-top:20px;background:var(--sf-ink);color:#EBE3D8}
+.sfm .sfm-footer .sfm-fwrap{max-width:1140px;margin:0 auto;padding:40px 24px 20px;display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:32px}
+@media(max-width:720px){.sfm .sfm-footer .sfm-fwrap{grid-template-columns:1fr;gap:24px}}
+.sfm .sfm-footer h4{font-family:"Space Grotesk",Inter,sans-serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#B5A693;margin:0 0 12px}
+.sfm .sfm-fbrand{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.sfm .sfm-flogo{width:48px;height:48px;border-radius:12px;overflow:hidden;flex:none;background:#2A221B;display:grid;place-items:center;font-family:"Space Grotesk";font-weight:700;color:var(--sf-brand)}
+.sfm .sfm-flogo img{width:100%;height:100%;object-fit:cover}
+.sfm .sfm-fname{font-family:"Space Grotesk";font-weight:700;font-size:18px;color:#fff}
+.sfm .sfm-fdesc{color:#B5A693;font-size:13px;line-height:1.6;max-width:34ch}
+.sfm .sfm-flinks{display:flex;flex-direction:column;gap:8px}
+.sfm .sfm-flinks button{background:none;border:none;color:#EBE3D8;font:400 14px Inter;cursor:pointer;text-align:left;padding:0}
+.sfm .sfm-flinks button:hover{color:var(--sf-brand)}
+.sfm .sfm-finfo{display:flex;flex-direction:column;gap:10px;font-size:13.5px;color:#D8CFC2}
+.sfm .sfm-finfo a{color:#D8CFC2;text-decoration:none}
+.sfm .sfm-finfo a:hover{color:#fff}
+.sfm .sfm-frow{display:flex;gap:9px;align-items:flex-start}
+.sfm .sfm-fic{flex:none}
+.sfm .sfm-fbar{border-top:1px solid #342A21}
+.sfm .sfm-fbin{max-width:1140px;margin:0 auto;padding:16px 24px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;font-size:12.5px;color:#9A8C7B}
 `;
 
 function StorefrontMenu({
@@ -210,6 +230,7 @@ function StorefrontMenu({
   const storeName = profile?.vendor_store_name || 'Our Menu';
   const address = profile?.vendor_location?.address || '';
   const orderTypes = Array.isArray(profile?.vendor_order_types) ? profile.vendor_order_types : [];
+  const phone = profile?.customer_phone || profile?.vendor_phone || profile?.vendor_whatsapp || '';
 
   const sfFmt = (n) => `${currency ? currency + ' ' : ''}${(Math.round(Number(n) || 0)).toLocaleString()}`;
   const sfUnitPrice = (item) => {
@@ -377,6 +398,43 @@ function StorefrontMenu({
           </aside>
         </div>
       </div>
+
+      <footer className="sfm-footer">
+        <div className="sfm-fwrap">
+          <div>
+            <div className="sfm-fbrand">
+              <div className="sfm-flogo">{logo ? <img src={logo} alt={storeName} /> : storeName.slice(0, 2).toUpperCase()}</div>
+              <div className="sfm-fname">{storeName}</div>
+            </div>
+            <p className="sfm-fdesc">{profile?.vendor_description || 'Order online for pickup or delivery — fresh and fast.'}</p>
+          </div>
+          {sfSections.length ? (
+            <div>
+              <h4>Menu</h4>
+              <div className="sfm-flinks">
+                {sfSections.slice(0, 6).map((s) => (
+                  <button key={s.id} type="button" onClick={() => sfJump(s.id)}>{s.name}</button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <div>
+            <h4>Visit &amp; contact</h4>
+            <div className="sfm-finfo">
+              {address ? <div className="sfm-frow"><span className="sfm-fic">📍</span><span>{address}</span></div> : null}
+              {phone ? <div className="sfm-frow"><span className="sfm-fic">📞</span><a href={`tel:${phone}`}>{phone}</a></div> : null}
+              {hoursText ? <div className="sfm-frow"><span className="sfm-fic">🕑</span><span>{hoursText}</span></div> : null}
+              {orderTypes.length ? <div className="sfm-frow"><span className="sfm-fic">🛵</span><span>{orderTypes.map((t) => (t === 'pickup' ? 'Pickup' : t === 'delivery' ? 'Delivery' : t)).join(' · ')}</span></div> : null}
+            </div>
+          </div>
+        </div>
+        <div className="sfm-fbar">
+          <div className="sfm-fbin">
+            <span>© {new Date().getFullYear()} {storeName}. All rights reserved.</span>
+            <span>Powered by OrderFlow</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
