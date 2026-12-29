@@ -1463,7 +1463,11 @@ export default function StandardPOSInterface({
                   className={`rounded-xl p-2.5 flex flex-col items-center gap-1 text-center transition ${isActive ? 'ring-2 ring-white' : ''}`}
                   style={{ backgroundColor: color }}
                 >
-                  <Utensils className="w-6 h-6 text-white" />
+                  {cat.image_url ? (
+                    <img src={cat.image_url} alt={cat.name} className="w-11 h-11 rounded-lg object-cover" />
+                  ) : (
+                    <Utensils className="w-6 h-6 text-white" />
+                  )}
                   <span className="text-white font-semibold text-[11px] leading-tight">{cat.name}</span>
                   <span className="text-white/70 text-[9px]">{count} items</span>
                 </button>
