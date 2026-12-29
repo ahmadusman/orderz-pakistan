@@ -416,6 +416,23 @@ Deno.serve(async (req) => {
       ]);
       const vendor = entitledPos.vendor;
 
+      // POS v2 canvas background color (vendor-chosen, synced across terminals).
+      // Stored on the PublicVendorProfile's free-form design_config. Default is
+      // an elegant warm white. Best-effort: never block the POS from loading.
+      let posBgColor = '#F7F6F3';
+      try {
+        let dconf = vendor?.design_config;
+        if (!dconf) {
+          const profs =
+            await base44.asServiceRole.entities.PublicVendorProfile.filter({
+              vendor_id: terminal.vendor_id,
+            });
+          dconf = profs?.[0]?.design_config;
+        }
+        if (dconf && typeof dconf.pos_bg_color === 'string' && dconf.pos_bg_color)
+          posBgColor = dconf.pos_bg_color;
+      } catch { /* fall back to default */ }
+
       // Filter menu items based on terminal's assignment config
       const menuItems =
         terminal.menu_filter_mode === 'selected' &&
@@ -428,6 +445,8 @@ Deno.serve(async (req) => {
 
       return Response.json({
         success: true,
+        // POS v2 light-theme canvas color (vendor-chosen, synced).
+        pos_bg_color: posBgColor,
         // Server clock anchor: the offline queue stamps every order with a
         // server-corrected time so a wrong tablet clock cannot file sales into
         // the wrong business day (Day End corruption).
@@ -464,6 +483,52 @@ Deno.serve(async (req) => {
           tax_id_label: vendor?.tax_id_label || '',
         },
       });
+    }
+
+    // Save the vendor's chosen POS canvas background color. Persists to the
+    // PublicVendorProfile's design_config so every terminal syncs it on next
+    // get_pos_data. The terminal_token identifies the vendor; the entitlement
+    // gate ensures only an active POS-entitled terminal can write it.
+    if (action === 'set_pos_theme') {
+      const { terminal_token, pos_bg_color } = body;
+      if (!terminal_token)
+        return Response.json({ error: 'Token required' }, { status: 400 });
+
+      const terminal = await findTerminal(terminal_token);
+      if (!terminal || !terminal.is_activated || !terminal.is_active)
+        return Response.json(
+          { error: 'Invalid or inactive terminal' },
+          { status: 404 }
+        );
+
+      const entitledPos = await assertPOSEntitled(terminal);
+      if (!entitledPos.ok) return entitledPos.response;
+
+      const color =
+        typeof pos_bg_color === 'string' ? pos_bg_color.trim() : '';
+      if (!/^#[0-9a-fA-F]{6}$/.test(color))
+        return Response.json(
+          { error: 'Invalid color (expected #RRGGBB)' },
+          { status: 400 }
+        );
+
+      const profs =
+        await base44.asServiceRole.entities.PublicVendorProfile.filter({
+          vendor_id: terminal.vendor_id,
+        });
+      const prof = profs?.[0];
+      if (!prof)
+        return Response.json(
+          { error: 'Vendor profile not found' },
+          { status: 404 }
+        );
+
+      const design_config = { ...(prof.design_config || {}), pos_bg_color: color };
+      await base44.asServiceRole.entities.PublicVendorProfile.update(prof.id, {
+        design_config,
+      });
+
+      return Response.json({ success: true, pos_bg_color: color });
     }
 
     if (action === 'get_tables') {
