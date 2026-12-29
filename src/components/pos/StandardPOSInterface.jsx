@@ -1419,6 +1419,479 @@ export default function StandardPOSInterface({
     );
   }
 
+  // ── POS layout toggle (opt-in, classic is the default & fallback) ────────
+  // Enable the new Owner-style layout with ?pos=v2 (persists on this till);
+  // ?pos=classic or the in-screen "Classic view" button switches back. Classic
+  // below is completely unchanged — this only adds an alternative render.
+  const posLayoutV2 = (() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('pos');
+      if (p === 'v2') return true;
+      if (p === 'classic') return false;
+      return localStorage.getItem('of_pos_layout') === 'v2';
+    } catch (e) { return false; }
+  })();
+  useEffect(() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('pos');
+      if (p === 'v2') localStorage.setItem('of_pos_layout', 'v2');
+      else if (p === 'classic') localStorage.setItem('of_pos_layout', 'classic');
+    } catch (e) { /* ignore */ }
+  }, []);
+
+  if (posLayoutV2) {
+    return (
+      <div className="h-screen flex flex-col bg-[#151c27] overflow-hidden">
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+
+          {/* ── V2 Left category rail ── */}
+          <div className="w-36 xl:w-40 shrink-0 bg-[#1a212e] border-r border-white/10 overflow-y-auto p-2 flex flex-col gap-2">
+            <button
+              onClick={() => setActiveCategory('all')}
+              className={`rounded-xl p-2.5 flex flex-col items-center gap-1 text-center transition ${activeCategory === 'all' ? 'ring-2 ring-white' : ''}`}
+              style={{ backgroundColor: '#2d3748' }}
+            >
+              <LayoutGrid className="w-6 h-6 text-white" />
+              <span className="text-white font-semibold text-[11px] leading-tight">All Items</span>
+              <span className="text-white/60 text-[9px]">{menuItems.length}</span>
+            </button>
+            {sortedCategories.map((cat, idx) => {
+              const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+              const isActive = activeCategory === cat.id;
+              const count = menuItems.filter((i) => i.category_id === cat.id).length;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => setActiveCategory(isActive ? 'all' : cat.id)}
+                  className={`rounded-xl p-2.5 flex flex-col items-center gap-1 text-center transition ${isActive ? 'ring-2 ring-white' : ''}`}
+                  style={{ backgroundColor: color }}
+                >
+                  <Utensils className="w-6 h-6 text-white" />
+                  <span className="text-white font-semibold text-[11px] leading-tight">{cat.name}</span>
+                  <span className="text-white/70 text-[9px]">{count} items</span>
+                </button>
+              );
+            })}
+            <button
+              onClick={() => setShowDiscountDialog(true)}
+              className={`rounded-xl p-2.5 flex flex-col items-center gap-1 text-center bg-[#38a169] transition ${discount ? 'ring-2 ring-white' : ''}`}
+            >
+              <Percent className="w-6 h-6 text-white" />
+              <span className="text-white font-semibold text-[11px] leading-tight">{discount ? `−${currency}${discountAmount.toFixed(2)}` : 'Discounts'}</span>
+            </button>
+          </div>
+
+          {/* ── V2 Centre: header + grid ── */}
+          <div className="flex-1 flex flex-col min-w-0">
+            <div className="flex items-center gap-4 px-6 py-3 border-b border-white/10 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setEntryStage('start')}
+                  title="Change order type"
+                  className="w-8 h-8 rounded-lg bg-[#1e2735] border border-white/10 hover:border-blue-500 flex items-center justify-center overflow-hidden"
+                >
+                  {terminalData.vendor_logo_url ? (
+                    <img src={terminalData.vendor_logo_url} alt={terminalData.vendor_name || 'Store'} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-white font-bold text-xs">{terminalData.terminal_name?.charAt(0) || 'P'}</span>
+                  )}
+                </button>
+                <div className="min-w-0">
+                  <p className="text-gray-400 text-[10px] truncate max-w-[160px]">{terminalData.vendor_name}</p>
+                  <h1 className="text-white font-bold text-sm whitespace-nowrap">{orderContextLabel}</h1>
+                </div>
+              </div>
+              <div className="flex-1 max-w-md">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search items..."
+                    className="w-full bg-[#1e2735] text-white text-sm rounded-lg pl-9 pr-4 py-2 border border-white/10 focus:border-blue-500 outline-none"
+                  />
+                </div>
+              </div>
+              <button
+                onClick={() => { loadConsoleOrders(); setShowOrdersConsole(true); }}
+                title="Live orders"
+                className="relative flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1e2735] border border-white/10 hover:border-blue-500 text-gray-300 hover:text-white shrink-0 transition"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                <span className="text-[11px] font-semibold hidden lg:inline">Orders</span>
+                {consoleNewCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">{consoleNewCount}</span>
+                )}
+              </button>
+              <div className="flex items-center gap-3 text-[10px] text-gray-400 shrink-0">
+                {offline.isOffline && (
+                  <span className="flex items-center gap-1 text-red-400 font-semibold" title="No connection — cash sales queue on this till and sync automatically when the connection returns.">
+                    <CloudOff className="w-3 h-3" />
+                    <span className="hidden xl:inline">Offline{offline.pendingCount > 0 ? ` — ${offline.pendingCount} queued` : ''}</span>
+                  </span>
+                )}
+                {offline.syncing && (
+                  <span className="flex items-center gap-1 text-blue-400"><RefreshCw className="w-3 h-3 animate-spin" /><span className="hidden xl:inline">Syncing…</span></span>
+                )}
+                {menuAgeLabel && (
+                  <span className={`flex items-center gap-1 ${menuAgeLabel.amber ? 'text-amber-400 font-semibold' : ''}`} title={menuAgeLabel.title}><span className="hidden xl:inline">{menuAgeLabel.text}</span></span>
+                )}
+                {offline.needsAttention.length > 0 && (
+                  <button onClick={() => setShowQueueDialog(true)} className="flex items-center gap-1 text-red-400 font-semibold" title="Offline orders rejected or repriced on sync — each needs a decision before it leaves this list.">
+                    <AlertTriangle className="w-3 h-3" /><span className="hidden xl:inline">{offline.needsAttention.length} needs attention</span>
+                  </button>
+                )}
+                {printerPill && (
+                  <span className="flex items-center gap-1"><Printer className={`w-3 h-3 ${printerPill.tone}`} /><span className="hidden xl:inline">{printerPill.label}</span></span>
+                )}
+                <BrowserPrintBridge terminalToken={terminalToken} />
+                <POSSoundChip />
+                <button
+                  onClick={() => { try { localStorage.setItem('of_pos_layout', 'classic'); } catch (e) { /* ignore */ } window.location.search = '?pos=classic'; }}
+                  className="shrink-0 text-[10px] text-gray-400 hover:text-white border border-white/10 rounded-lg px-2 py-1.5 transition"
+                  title="Switch back to the classic POS layout"
+                >
+                  Classic view
+                </button>
+              </div>
+            </div>
+
+            {offline.isOffline && offline.storageError && (
+              <div className="mx-6 my-2 bg-red-600 text-white rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2 shrink-0">
+                <AlertTriangle className="w-4 h-4 shrink-0" />{offline.storageError}
+              </div>
+            )}
+            {scanFlash && (
+              <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-green-500 text-white px-6 py-3 rounded-xl shadow-lg font-bold text-sm flex items-center gap-2 animate-bounce">
+                <CheckCircle className="w-5 h-5" />Item Added to Cart
+              </div>
+            )}
+            {scanError && (
+              <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-red-500 text-white px-6 py-3 rounded-xl shadow-lg font-bold text-sm flex items-center gap-2">
+                <X className="w-5 h-5" />{scanError}
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+              {filteredItems.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-gray-500">
+                  <ShoppingBag className="w-10 h-10 mb-2 opacity-30" /><p className="text-sm">No items found</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {filteredItems.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => hasOptions(item) ? setOptionItem(item) : addToCart(item)}
+                      className="bg-[#1e2735] rounded-xl overflow-hidden hover:ring-2 hover:ring-blue-500 transition text-left group border border-white/5"
+                    >
+                      {item.image_url ? (
+                        <div className="relative h-28">
+                          <img src={item.image_url} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+                          <div className="absolute bottom-2 left-2.5 right-2.5">
+                            <div className="font-semibold text-white text-xs truncate">{item.name}</div>
+                            <div className="text-[10px] text-gray-300 mt-0.5">{currency} {item.base_price.toFixed(2)}</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-3 h-28 flex flex-col justify-between">
+                          <div className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center"><Utensils className="w-4 h-4 text-gray-500" /></div>
+                          <div>
+                            <div className="font-semibold text-white text-xs line-clamp-2">{item.name}</div>
+                            <div className="text-gray-400 text-[10px] mt-0.5">{currency} {item.base_price.toFixed(2)}</div>
+                          </div>
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ── V2 Right order ticket (reuses the classic white sidebar) ── */}
+          <div className="w-80 lg:w-96 bg-white flex flex-col shrink-0 border-l border-gray-200">
+            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="font-bold text-gray-900 text-sm">Select Table</h2>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => { loadTables(); setShowTableSelector(true); }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${selectedTable ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'}`}
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  {selectedTable ? `Table ${selectedTable.table_number}` : 'Select Table'}
+                </button>
+                {selectedTable && (
+                  <button
+                    onClick={toggleNeedsBill}
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${selectedTable.status === 'needs_bill' ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}`}
+                  >
+                    <Receipt className="w-3.5 h-3.5" />
+                    {selectedTable.status === 'needs_bill' ? 'Clear Bill' : 'Needs Bill'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex border-b border-gray-200 shrink-0">
+              {ORDER_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-1 py-2.5 text-xs font-semibold transition ${activeTab === tab.id ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/50' : 'text-gray-500 hover:text-gray-700'}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="px-4 py-3 border-b border-gray-200 shrink-0 max-h-[42vh] overflow-y-auto">
+              <PosLoyaltyCustomer
+                terminalToken={terminalToken}
+                customer={loyaltyCustomer}
+                subtotal={subtotal}
+                currency={currency}
+                disabled={offline.isOffline}
+                onAttach={attachLoyaltyCustomer}
+                onClear={clearLoyaltyCustomer}
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto min-h-0">
+              {activeTab === 'check' && (
+                <>
+                  {cart.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full text-gray-400 p-8">
+                      <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3"><ShoppingBag className="w-6 h-6 text-gray-300" /></div>
+                      <p className="text-sm font-medium text-gray-500">No items in order</p>
+                      <p className="text-xs text-gray-400 mt-1">Tap items to add them</p>
+                    </div>
+                  ) : (
+                    <div className="p-4 space-y-2">
+                      {cart.map((item) => (
+                        <div key={item.key || item.menu_item_id} className="bg-gray-50 rounded-lg p-3 flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-gray-900 text-xs font-medium truncate">{item.name}</p>
+                            <p className={`text-[10px] ${item.override_reason ? 'text-amber-500' : 'text-gray-400'}`}>{currency} {item.price.toFixed(2)} × {item.quantity}</p>
+                            {item.override_reason && (
+                              <p className="text-amber-500 text-[10px] truncate">Adjusted · {item.override_reason}{item.override_authorized_by ? ` · ${item.override_authorized_by}` : ''}</p>
+                            )}
+                            {(item.variation || item.addons?.length > 0 || item.customizations?.length > 0) && (
+                              <p className="text-gray-400 text-[10px] truncate">{[item.variation, ...(item.addons || []), ...(item.customizations || []).map((c) => c.option)].filter(Boolean).join(' • ')}</p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button onClick={() => updateQty(item.key || item.menu_item_id, -1)} className="w-6 h-6 rounded bg-gray-200 text-gray-700 flex items-center justify-center hover:bg-gray-300"><Minus className="w-3 h-3" /></button>
+                            <span className="text-gray-900 text-xs font-semibold w-5 text-center">{item.quantity}</span>
+                            <button onClick={() => updateQty(item.key || item.menu_item_id, 1)} className="w-6 h-6 rounded bg-gray-200 text-gray-700 flex items-center justify-center hover:bg-gray-300"><Plus className="w-3 h-3" /></button>
+                          </div>
+                          <button onClick={() => setOverrideLine(item)} className="text-amber-400 hover:text-amber-500 ml-1" title="Adjust price"><PencilLine className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setCart((prev) => prev.filter((c) => (c.key || c.menu_item_id) !== (item.key || item.menu_item_id)))} className="text-red-400 hover:text-red-600 ml-1"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </div>
+                      ))}
+                      <div className="pt-3 mt-2 border-t border-gray-200 space-y-1">
+                        <div className="flex justify-between text-xs"><span className="text-gray-500">Subtotal</span><span className="text-gray-900 font-medium">{currency} {subtotal.toFixed(2)}</span></div>
+                        {discountAmount > 0 && (<div className="flex justify-between text-xs"><span className="text-green-600">Discount</span><span className="text-green-600 font-medium">−{currency} {discountAmount.toFixed(2)}</span></div>)}
+                        {taxRate > 0 && (<div className="flex justify-between text-xs"><span className="text-gray-500">{terminalData.vendor_tax?.name || 'Tax'} ({taxRate}%)</span><span className="text-gray-900 font-medium">{currency} {taxAmount.toFixed(2)}</span></div>)}
+                        {loyaltyCustomer && (
+                          <div className="pt-2 mt-1 border-t border-gray-200">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-gray-600 flex items-center gap-1 min-w-0"><Star className="w-3 h-3 text-amber-500 shrink-0" /><span className="truncate">{loyaltyCustomer.name || 'Loyalty member'}</span></span>
+                              <span className="text-gray-500 shrink-0 ml-2">{loyaltyCustomer.available_points} pts</span>
+                            </div>
+                            <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">{loyaltyPending > 0 ? `Will earn: ${loyaltyPending} points when paid` : 'Below the earning minimum'}</p>
+                          </div>
+                        )}
+                        <div className="flex justify-between text-sm font-bold pt-1"><span className="text-gray-900">Total</span><span className="text-blue-600">{currency} {total.toFixed(2)}</span></div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {activeTab === 'actions' && (
+                <div className="p-4 space-y-4">
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">Order Type</p>
+                    <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
+                      {orderTypeOptions.map((opt) => (
+                        <button
+                          key={opt.value}
+                          onClick={() => setOrderType(opt.value)}
+                          className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-md text-[10px] font-medium transition ${(selectedTable ? 'dine_in' : orderType) === opt.value ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500'}`}
+                        >
+                          <opt.icon className="w-3.5 h-3.5" />{opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">Table</p>
+                    <button
+                      onClick={() => { loadTables(); setShowTableSelector(true); }}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg border transition text-xs ${selectedTable ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-500'}`}
+                    >
+                      <span className="flex items-center gap-2"><Table2 className="w-3.5 h-3.5" />{selectedTable ? `Table ${selectedTable.table_number}` : 'Select a table'}</span>
+                      {selectedTable && <CheckCircle className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">Quick Actions</p>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setShowDiscountDialog(true)}
+                        className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg border text-xs font-medium transition ${discount ? 'bg-green-100 text-green-800 border-green-300' : 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'}`}
+                      >
+                        <Percent className="w-3.5 h-3.5" />{discount ? `−${currency}${discountAmount.toFixed(2)}` : 'Discount'}
+                      </button>
+                      <button
+                        onClick={handleSuspend}
+                        disabled={cart.length === 0 || suspendLoading}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-medium hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                      >
+                        {suspendLoading ? (<span className="w-3.5 h-3.5 border-2 border-amber-300 border-t-amber-700 rounded-full animate-spin" />) : (<PauseCircle className="w-3.5 h-3.5" />)}Suspend
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => setShowSuspended(true)}
+                      className="w-full mt-2 flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />Suspended Orders
+                      {suspendedCount > 0 && (<span className="ml-1 bg-blue-600 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">{suspendedCount}</span>)}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'guest' && (
+                <div className="p-4 space-y-3">
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">Customer Name</p>
+                    <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Walk-in Customer" className="w-full bg-gray-50 text-gray-900 text-sm rounded-lg px-3 py-2.5 border border-gray-200 focus:border-blue-500 outline-none" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">Phone <span className="font-normal text-gray-400">— optional, earns loyalty points</span></p>
+                    <input value={customerPhone} onChange={(e) => handleGuestPhoneChange(e.target.value)} inputMode="tel" placeholder="e.g. 416 555 0134" className="w-full bg-gray-50 text-gray-900 text-sm rounded-lg px-3 py-2.5 border border-gray-200 focus:border-blue-500 outline-none" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">Order Summary</p>
+                    <div className="bg-gray-50 rounded-lg p-3 space-y-1">
+                      <div className="flex justify-between text-xs"><span className="text-gray-500">Items</span><span className="text-gray-900">{cart.length}</span></div>
+                      <div className="flex justify-between text-xs"><span className="text-gray-500">Subtotal</span><span className="text-gray-900">{currency} {subtotal.toFixed(2)}</span></div>
+                      {discountAmount > 0 && (<div className="flex justify-between text-xs"><span className="text-green-600">Discount</span><span className="text-green-600">−{currency} {discountAmount.toFixed(2)}</span></div>)}
+                      <div className="flex justify-between text-xs"><span className="text-gray-500">Tax</span><span className="text-gray-900">{currency} {taxAmount.toFixed(2)}</span></div>
+                      <div className="flex justify-between text-sm font-bold pt-1 border-t border-gray-200"><span className="text-gray-900">Total</span><span className="text-blue-600">{currency} {total.toFixed(2)}</span></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {cart.length > 0 && (
+              <PosCustomerDisplayPanel
+                terminalToken={terminalToken}
+                transactionId={clientOrderIdRef.current}
+                items={cart}
+                subtotal={subtotal}
+                discountAmount={discountAmount}
+                taxAmount={taxAmount}
+                total={total}
+                currency={currency}
+                loyaltyCustomer={loyaltyCustomer}
+                pendingPoints={loyaltyPending}
+                offline={offline.isOffline}
+                onCustomerAttached={attachLoyaltyCustomer}
+                onSession={setDisplaySession}
+              />
+            )}
+
+            <div className="p-4 border-t border-gray-200 space-y-2 shrink-0">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { if (selectedTable?.has_open_check) { handleCheckout('cash'); } else { setShowPaymentDialog(true); } }}
+                  disabled={cart.length === 0 || checkoutLoading}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />{selectedTable?.has_open_check ? 'Send to check' : 'Pay'}
+                </button>
+                <button
+                  onClick={handleSuspend}
+                  disabled={cart.length === 0 || suspendLoading}
+                  title="Hold this order for later — no points are awarded while it is suspended"
+                  className="px-3 flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-700 text-xs font-semibold hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  {suspendLoading ? (<span className="w-3.5 h-3.5 border-2 border-amber-300 border-t-amber-700 rounded-full animate-spin" />) : (<PauseCircle className="w-3.5 h-3.5" />)}Suspend
+                </button>
+                <button
+                  onClick={() => setShowSuspended(true)}
+                  title="Suspended orders"
+                  className="relative px-3 flex items-center justify-center py-2.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {suspendedCount > 0 && (<span className="absolute -top-1.5 -right-1.5 bg-blue-600 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">{suspendedCount}</span>)}
+                </button>
+              </div>
+              <button
+                onClick={handleCheckout}
+                disabled={cart.length === 0 || checkoutLoading}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-white font-bold text-sm hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                style={{ backgroundColor: '#4a5568' }}
+              >
+                {checkoutLoading ? (<div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />) : (<><Send className="w-4 h-4" />Send</>)}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ── V2 Full-width footer nav ── */}
+        <div className="flex items-center justify-around px-4 py-2 border-t border-white/10 bg-[#1a212e] shrink-0">
+          {navItems.map((item) => (
+            <button
+              key={item.label}
+              onClick={item.onClick}
+              className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition ${item.active ? 'bg-yellow-500/20 text-yellow-300 ring-1 ring-yellow-400' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+            >
+              <item.icon className="w-4 h-4" />
+              <span className={item.labelClassName || 'text-[9px] font-medium'}>{item.label}</span>
+              {item.badge > 0 && (
+                <span className={`absolute top-0 right-1 w-4 h-4 text-white text-[8px] font-bold rounded-full flex items-center justify-center ${item.badgeTone === 'amber' ? 'bg-amber-500' : 'bg-red-500'}`}>{item.badge}</span>
+              )}
+              {item.active && (<span className="absolute top-0 right-1 w-2 h-2 bg-green-400 rounded-full animate-pulse" />)}
+            </button>
+          ))}
+        </div>
+
+        {/* ── V2 shares all the same dialogs/modals ── */}
+        <POSOrderCompleteModal order={lastOrder} isStandalone={isStandalone} receiptMessage={receiptQueueMessage()} onPrint={handlePrintReceipt} onClose={() => { setLastOrder(null); setReceiptQueue(null); }} />
+        {showTableSelector && (
+          <POSTableSelector
+            tables={tables}
+            selectedTable={selectedTable}
+            currency={currency}
+            onSelect={(table) => { setSelectedTable(table); if (table) setShowTableSelector(false); }}
+            onOpenCheck={(table) => { setShowTableSelector(false); setChecksFocusTable(table.id); setShowOpenChecks(true); }}
+            onClose={() => setShowTableSelector(false)}
+          />
+        )}
+        <POSOrdersConsole open={showOrdersConsole} onOpenChange={setShowOrdersConsole} terminalToken={terminalToken} currency={currency} orders={consoleOrders} recent={consoleRecent} loading={consoleLoading} onRefresh={loadConsoleOrders} riders={consoleRiders} uberAvailable={consoleUberAvailable} />
+        {showOpenChecks && (
+          <POSOpenChecks terminalToken={terminalToken} currency={currency} vendorId={terminalData.vendor_id} offlineMode={offline.isOffline} isStandalone={isStandalone} focusTableId={checksFocusTable} onClose={() => { setShowOpenChecks(false); setChecksFocusTable(null); }} />
+        )}
+        {showSuspended && (<SuspendedSalesDialog terminalToken={terminalToken} currency={currency} onResume={handleResumeSale} onClose={() => setShowSuspended(false)} />)}
+        {overrideLine && (<POSPriceOverrideDialog line={overrideLine} currency={currency} terminalToken={terminalToken} offline={offline.isOffline} onApply={applyPriceOverride} onClose={() => setOverrideLine(null)} />)}
+        {optionItem && (<ItemCustomizationDialog item={optionItem} currency={currency} contentClassName="max-w-2xl" onAddToCart={(it, variation, selections) => { addToCart(it, variation, selections); setOptionItem(null); }} onClose={() => setOptionItem(null)} />)}
+        {showPaymentDialog && (<PaymentDialog total={total} currency={currency} loading={checkoutLoading} onPay={handleCheckout} onClose={() => setShowPaymentDialog(false)} vendorId={terminalData.vendor_id} terminalToken={terminalToken} transactionId={clientOrderIdRef.current} isStandalone={isStandalone} offlineMode={offline.isOffline} />)}
+        {showCamScan && (<CameraScannerDialog onDetected={handleBarcodeScan} onClose={() => setShowCamScan(false)} />)}
+        {showDiscountDialog && (
+          <DiscountDialog open={showDiscountDialog} onClose={() => setShowDiscountDialog(false)} onApply={setDiscount} currency={currency} currentDiscount={discount} subtotal={subtotal} terminalToken={terminalToken} items={cart} loyalty={loyalty} onLoyaltyApplied={setLoyalty} onLoyaltyCleared={() => setLoyalty(null)} loyaltyDisabled={offline.isOffline} />
+        )}
+        {showQueueDialog && (<OfflineQueueDialog queue={offline.queue} currency={currency} onRetry={offline.retryRecord} onResolve={offline.resolveRecord} onClose={() => setShowQueueDialog(false)} />)}
+        {showPrinterSettings && (<PrinterSettings open={showPrinterSettings} onOpenChange={setShowPrinterSettings} user={{ ...terminalData, printer_config: printerConfig }} onSaved={(config) => setPrinterConfig(config)} />)}
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen flex bg-[#151c27] overflow-hidden">
       {/* ── Left Panel ── */}
