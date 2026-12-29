@@ -49,6 +49,7 @@ import DrillInMenuLayout from '@/components/drillin/DrillInMenuLayout';
 import ShowcaseMenu from '@/components/webmenu/variants/ShowcaseMenu';
 import ShowcaseDeliveryMap from '@/components/showcase/ShowcaseDeliveryMap';
 import OrderTypeSelector from '@/components/menu/OrderTypeSelector';
+import GiftCardBalanceDialog from '@/components/webmenu/GiftCardBalanceDialog';
 
 import {
   StarRating, LocationMap, FeaturedItemsRow, CategorySidebar,
@@ -203,6 +204,18 @@ const SFM_CSS = `
 .sfm .sfm-fic{flex:none}
 .sfm .sfm-fbar{border-top:1px solid #342A21}
 .sfm .sfm-fbin{max-width:1140px;margin:0 auto;padding:16px 24px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;font-size:12.5px;color:#9A8C7B}
+
+.sfm .sfm-acct{flex:none;position:relative}
+.sfm .sfm-signin{border:none;cursor:pointer;background:var(--sf-brand);color:#fff;border-radius:12px;padding:11px 20px;font:650 14px Inter;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.sfm .sfm-acctbtn{border:1px solid var(--sf-line);cursor:pointer;background:var(--sf-surface);color:var(--sf-ink);border-radius:999px;padding:7px 14px 7px 7px;font:600 14px Inter;display:inline-flex;align-items:center;gap:9px}
+.sfm .sfm-avatar{width:30px;height:30px;border-radius:50%;background:var(--sf-brand);color:#fff;display:grid;place-items:center;font:700 13px Inter;flex:none}
+.sfm .sfm-acctname{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfm .sfm-caret{color:var(--sf-muted);font-size:11px}
+.sfm .sfm-acctback{position:fixed;inset:0;z-index:40}
+.sfm .sfm-acctmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:41;background:var(--sf-surface);border:1px solid var(--sf-line);border-radius:14px;box-shadow:var(--sf-shadow);padding:6px;min-width:214px;display:flex;flex-direction:column}
+.sfm .sfm-acctmenu a,.sfm .sfm-acctmenu button{display:flex;align-items:center;gap:10px;text-decoration:none;border:none;background:none;cursor:pointer;color:var(--sf-ink);font:550 14px Inter;text-align:left;padding:10px 12px;border-radius:9px;width:100%}
+.sfm .sfm-acctmenu a:hover,.sfm .sfm-acctmenu button:hover{background:var(--sf-surface2)}
+.sfm .sfm-acctmenu .sfm-signout{border-top:1px solid var(--sf-line);margin-top:4px;color:var(--sf-muted);font-weight:600}
 `;
 
 function StorefrontMenu({
@@ -219,10 +232,18 @@ function StorefrontMenu({
   onOpenCheckout,
   previewMode = false,
   user,
+  vendorId = '',
 }) {
   const brand = design.primary_color || '#C2410C';
   const [sfDistance, setSfDistance] = useState(null);
   const [sfLocating, setSfLocating] = useState(false);
+  const [acctOpen, setAcctOpen] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const vendorQs = vendorId ? `?vendor=${vendorId}` : '';
+  const acctName = user?.full_name || user?.customer_name || user?.name || user?.email || 'My account';
+  const acctInitial = (acctName || 'A').trim().charAt(0).toUpperCase();
+  const signIn = () => { if (!previewMode) base44.auth.redirectToLogin(`${window.location.pathname}${window.location.search}`); };
+  const signOut = () => { if (!previewMode) base44.auth.logout(`${window.location.pathname}${window.location.search}`); };
 
   const headerVideo = design.header_video_enabled && design.header_video_url ? design.header_video_url : '';
   const headerImage = design.header_video_poster || profile?.vendor_header_bg_image || '';
@@ -314,6 +335,31 @@ function StorefrontMenu({
               {hoursText ? <span className="sfm-chip">🕑 {hoursText}</span> : null}
               {orderTypes.length ? <span className="sfm-chip">🛵 {orderTypes.map((t) => (t === 'pickup' ? 'Pickup' : t === 'delivery' ? 'Delivery' : t)).join(' & ')}</span> : null}
             </div>
+          </div>
+          <div className="sfm-acct">
+            {user ? (
+              <>
+                <button type="button" className="sfm-acctbtn" onClick={() => setAcctOpen((o) => !o)}>
+                  <span className="sfm-avatar">{acctInitial}</span>
+                  <span className="sfm-acctname">{acctName}</span>
+                  <span className="sfm-caret">▾</span>
+                </button>
+                {acctOpen ? (
+                  <>
+                    <div className="sfm-acctback" onClick={() => setAcctOpen(false)} />
+                    <div className="sfm-acctmenu">
+                      <Link to={`/CustomerLoyalty${vendorQs}`} onClick={() => setAcctOpen(false)}>⭐ Rewards &amp; points</Link>
+                      <Link to={`/CustomerOrderHistory${vendorQs}`} onClick={() => setAcctOpen(false)}>🧾 My orders</Link>
+                      <button type="button" onClick={() => { setGiftOpen(true); setAcctOpen(false); }}>🎁 Gift cards</button>
+                      <Link to={`/CustomerProfile${vendorQs}`} onClick={() => setAcctOpen(false)}>👤 My profile</Link>
+                      <button type="button" className="sfm-signout" onClick={signOut}>Sign out</button>
+                    </div>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <button type="button" className="sfm-signin" onClick={signIn}>Sign in</button>
+            )}
           </div>
         </div>
 
@@ -435,6 +481,8 @@ function StorefrontMenu({
           </div>
         </div>
       </footer>
+
+      <GiftCardBalanceDialog open={giftOpen} onOpenChange={setGiftOpen} vendorId={vendorId} />
     </div>
   );
 }
@@ -1154,6 +1202,7 @@ export default function WebMenu({ previewMode, previewData } = {}) {
     return (
       <WebMenuThemeProvider theme={theme}>
         <StorefrontMenu
+          vendorId={vendorId}
           profile={profile}
           categories={categories}
           menuItems={displayMenuItems}
