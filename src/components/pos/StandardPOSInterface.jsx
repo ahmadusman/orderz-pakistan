@@ -1439,10 +1439,11 @@ export default function StandardPOSInterface({
   if (posLayoutV2) {
     return (
       <div className="h-screen flex flex-col bg-[#151c27] overflow-hidden">
+        <style>{`.pos-v2-noscroll{-ms-overflow-style:none;scrollbar-width:none;}.pos-v2-noscroll::-webkit-scrollbar{display:none;width:0;height:0;}`}</style>
         <div className="flex-1 flex min-h-0 overflow-hidden">
 
           {/* ── V2 Left category rail ── */}
-          <div className="w-44 xl:w-48 shrink-0 bg-[#1a212e] border-r border-white/10 overflow-y-auto p-2 flex flex-col gap-2">
+          <div className="pos-v2-noscroll w-44 xl:w-48 shrink-0 bg-[#1a212e] border-r border-white/10 overflow-y-auto p-2 flex flex-col gap-2">
             <button
               onClick={() => setActiveCategory('all')}
               className={`shrink-0 w-full rounded-xl p-2 flex items-center gap-2.5 text-left transition ${activeCategory === 'all' ? 'ring-2 ring-white' : ''}`}
@@ -1580,7 +1581,7 @@ export default function StandardPOSInterface({
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto px-6 py-4">
+            <div className="pos-v2-noscroll flex-1 overflow-y-auto px-6 py-4">
               {filteredItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-gray-500">
                   <ShoppingBag className="w-10 h-10 mb-2 opacity-30" /><p className="text-sm">No items found</p>
