@@ -453,6 +453,7 @@ Deno.serve(async (req) => {
           id: c.id,
           name: c.name,
           sort_order: c.sort_order,
+          image_url: c.image_url,
         })),
         vendor: {
           vendor_id: terminal.vendor_id,
