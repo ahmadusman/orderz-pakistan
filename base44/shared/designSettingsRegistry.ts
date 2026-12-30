@@ -68,13 +68,13 @@ export const OPTION_SETS = {
   // (src/components/webmenu/variants/ShowcaseMenu.jsx). Web only: it is absent
   // from mobile_layout_variant because the mobile surface has no showcase
   // renderer, so the phone menu falls back to classic.
-  layout_variant: ['classic', 'foodgo', 'drillin', 'showcase'],
+  layout_variant: ['classic', 'drillin', 'showcase', 'storefront'],
   // Surface-specific overrides of layout_variant (same web_* pattern as
   // web_columns etc.). Unset = inherit layout_variant, so existing vendors are
   // unaffected. An explicit 'classic' is a real choice: it opts that surface
   // out of a shared drill_in/foodgo (e.g. Drill-In on mobile, Classic on web).
-  web_layout_variant: ['classic', 'foodgo', 'drillin', 'showcase'],
-  mobile_layout_variant: ['classic', 'foodgo', 'drillin'],
+  web_layout_variant: ['classic', 'drillin', 'showcase', 'storefront'],
+  mobile_layout_variant: ['classic', 'drillin'],
   // Design of the Classic template on the MOBILE / customer-app surface only.
   // 'original' = today's classic menu (default, so existing vendors are
   // unchanged); 'design1' = the app-style home rendered by
