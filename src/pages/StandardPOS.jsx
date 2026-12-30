@@ -239,8 +239,8 @@ export default function StandardPOS() {
 
   if (screen === 'loading') {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-gray-700 border-t-blue-500 rounded-full animate-spin" />
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-gray-300 border-t-blue-500 rounded-full animate-spin" />
       </div>
     );
   }
@@ -293,7 +293,7 @@ export default function StandardPOS() {
   return (
     <>
       {isStandalone && <StandaloneManifest appKey="pos" />}
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -302,12 +302,12 @@ export default function StandardPOS() {
             alt="OrderFlow"
             className="h-12 mx-auto mb-3"
           />
-          <h1 className="text-white text-xl font-bold">{title}</h1>
-          <p className="text-gray-400 text-sm mt-1">{subtitle}</p>
+          <h1 className="text-gray-900 text-xl font-bold">{title}</h1>
+          <p className="text-gray-500 text-sm mt-1">{subtitle}</p>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 text-red-400 text-sm text-center py-2.5 rounded-lg mb-4 border border-red-500/20">
+          <div className="bg-red-50 text-red-600 text-sm text-center py-2.5 rounded-lg mb-4 border border-red-200">
             {error}
           </div>
         )}
@@ -329,7 +329,7 @@ export default function StandardPOS() {
                 handleTokenSubmit()
               }
               placeholder="XXXX-XXXX-XXXX"
-              className="w-full bg-gray-800 text-white text-center text-2xl font-mono tracking-wider rounded-xl px-4 py-4 border border-gray-700 focus:border-blue-500 outline-none transition"
+              className="w-full bg-gray-100 text-gray-900 text-center text-2xl font-mono tracking-wider rounded-xl px-4 py-4 border border-gray-200 focus:border-blue-500 outline-none transition"
               maxLength={14}
               autoFocus
             />
@@ -352,7 +352,7 @@ export default function StandardPOS() {
                 <div
                   key={i}
                   className={`w-4 h-4 rounded-full transition ${
-                    pin.length > i ? 'bg-blue-500' : 'bg-gray-700'
+                    pin.length > i ? 'bg-blue-500' : 'bg-gray-300'
                   }`}
                 />
               ))}
@@ -363,7 +363,7 @@ export default function StandardPOS() {
                   <div
                     key={i}
                     className={`w-4 h-4 rounded-full transition ${
-                      confirmPin.length > i ? 'bg-green-500' : 'bg-gray-700'
+                      confirmPin.length > i ? 'bg-green-500' : 'bg-gray-300'
                     }`}
                   />
                 ))}
@@ -385,7 +385,7 @@ export default function StandardPOS() {
                 <div
                   key={i}
                   className={`w-4 h-4 rounded-full transition ${
-                    pin.length > i ? 'bg-blue-500' : 'bg-gray-700'
+                    pin.length > i ? 'bg-blue-500' : 'bg-gray-300'
                   }`}
                 />
               ))}
