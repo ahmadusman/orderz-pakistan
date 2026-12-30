@@ -707,3 +707,255 @@ function MarketBody({ sections, currency, design, menuBanners, disabled, onOpen,
     </div>
   );
 }
+
+// ============================================================================
+// FESTIVE OCCASION SKINS (Pakistan / Islamic calendar)
+// ----------------------------------------------------------------------------
+// Seven selectable Classic designs that reskin the whole shell — app bar,
+// order-type chips, category headers AND the bottom nav — to a local occasion,
+// then add a festive hero and a matching occasion greeting footer. They touch
+// no schema: each wrapper simply overrides primary_color / accent_color /
+// footer_active_color on the design it is handed, so buildBrandTokens and
+// CustomerMenuFooterNav turn festive automatically. The vendor's footer menu
+// items, nav style and banners are all preserved.
+//
+// Tone is deliberate. Ramadan, both Eids, 14-August and Milad-un-Nabi are
+// celebratory. Shab-e-Barat is gentle and solemn. Muharram is dignified and
+// mournful — no "Mubarak", no gold sparkle — observing the month with respect.
+// ============================================================================
+
+const OCCASIONS = {
+  ramadan: {
+    label: 'Ramadan', motif: 'lantern', tone: 'celebrate',
+    primary: '#122A4A', primary2: '#0A1B32', accent: '#E8B923',
+    greeting: 'Ramadan Kareem', sub: 'Blessed sehri & iftar specials',
+    footerGreeting: 'Ramadan Kareem', footerSub: 'Wishing you a blessed month',
+  },
+  eidfitr: {
+    label: 'Eid-ul-Fitr', motif: 'crescent', tone: 'celebrate',
+    primary: '#0B7A4B', primary2: '#075C38', accent: '#F2C53D',
+    greeting: 'Eid Mubarak', sub: 'Celebrate Eid with your favourites',
+    footerGreeting: 'Eid Mubarak', footerSub: 'From all of us to your family',
+  },
+  eidadha: {
+    label: 'Eid-ul-Adha', motif: 'crescent', tone: 'celebrate',
+    primary: '#7A341F', primary2: '#592313', accent: '#E0A23B',
+    greeting: 'Eid-ul-Adha Mubarak', sub: 'Fresh off the grill this Bakra Eid',
+    footerGreeting: 'Eid-ul-Adha Mubarak', footerSub: 'Barakah and blessings to your home',
+  },
+  independence: {
+    label: 'Independence Day', motif: 'flag', tone: 'celebrate',
+    primary: '#01411C', primary2: '#012B12', accent: '#FFFFFF',
+    greeting: 'Jashn-e-Azadi Mubarak', sub: 'Celebrating Pakistan — 14 August',
+    footerGreeting: 'Happy Independence Day', footerSub: 'Pakistan Zindabad',
+  },
+  milad: {
+    label: 'Milad-un-Nabi', motif: 'mosque', tone: 'celebrate',
+    primary: '#0E6B57', primary2: '#094C3E', accent: '#E8C66A',
+    greeting: 'Eid Milad-un-Nabi Mubarak', sub: 'Marking 12 Rabi-ul-Awwal',
+    footerGreeting: 'Eid Milad-un-Nabi', footerSub: 'Peace and blessings upon you',
+  },
+  shabebarat: {
+    label: 'Shab-e-Barat', motif: 'mosque', tone: 'solemn',
+    primary: '#272561', primary2: '#1A1945', accent: '#C7CBE6',
+    greeting: 'Shab-e-Barat', sub: 'A blessed night of prayer & forgiveness',
+    footerGreeting: 'Shab-e-Barat Mubarak', footerSub: 'May your prayers be accepted',
+  },
+  muharram: {
+    label: 'Muharram', motif: 'mosque', tone: 'mourning',
+    primary: '#161616', primary2: '#0B0B0B', accent: '#8FB6A3',
+    greeting: 'Muharram-ul-Haram', sub: 'We observe the month with respect',
+    footerGreeting: 'Muharram-ul-Haram', footerSub: 'Sabeel & niaz served in the spirit of the month',
+  },
+};
+
+function FestiveMotif({ type, size = 48 }) {
+  const s = { width: size, height: size, display: 'block' };
+  if (type === 'lantern') {
+    return (
+      <svg viewBox="0 0 48 48" style={s} aria-hidden="true">
+        <rect x="21" y="3" width="6" height="2.6" rx="1.3" fill="#fff" />
+        <path d="M16 11h16l-2 21a6 6 0 0 1-12 0z" fill="#fff" opacity="0.92" />
+        <rect x="19" y="15" width="10" height="13" rx="2.5" fill="#E8B923" />
+        <circle cx="24" cy="21.5" r="2.4" fill="#fff" />
+        <rect x="18" y="33" width="12" height="3" rx="1.5" fill="#fff" />
+      </svg>
+    );
+  }
+  if (type === 'flag') {
+    return (
+      <svg viewBox="0 0 48 48" style={s} aria-hidden="true">
+        <rect x="9" y="6" width="2.4" height="36" rx="1.2" fill="#fff" />
+        <rect x="11.4" y="8" width="28" height="16" rx="1.5" fill="#0B6B35" />
+        <rect x="11.4" y="8" width="7.5" height="16" fill="#fff" />
+        <path d="M31 11.5a4.6 4.6 0 1 0 0 9.1 3.5 3.5 0 1 1 0-9.1z" fill="#fff" />
+        <path d="M34.4 13.4l.95 2 2.1.3-1.55 1.5.37 2.1-1.87-1-1.87 1 .37-2.1-1.55-1.5 2.1-.3z" fill="#fff" />
+      </svg>
+    );
+  }
+  if (type === 'mosque') {
+    return (
+      <svg viewBox="0 0 48 48" style={s} aria-hidden="true">
+        <rect x="7" y="20" width="4" height="22" rx="2" fill="#fff" />
+        <rect x="37" y="20" width="4" height="22" rx="2" fill="#fff" />
+        <circle cx="9" cy="17.5" r="2.4" fill="#fff" />
+        <circle cx="39" cy="17.5" r="2.4" fill="#fff" />
+        <path d="M16 42V26a8 8 0 0 1 16 0v16z" fill="#fff" />
+        <path d="M24 9c4.2 3.2 6.2 6.2 6.2 9.2a6.2 6.2 0 0 1-12.4 0c0-3 2-6 6.2-9.2z" fill="#fff" />
+        <rect x="22.5" y="4" width="3" height="4.5" rx="1.5" fill="#fff" />
+      </svg>
+    );
+  }
+  // crescent + sparkle star (default)
+  return (
+    <svg viewBox="0 0 48 48" style={s} aria-hidden="true">
+      <path d="M34 24c0 7-5.6 12.6-12.6 12.6C28 35.2 32 30.2 32 24s-4-11.2-10.6-12.6C28.4 11.4 34 17 34 24z" fill="#fff" />
+      <path d="M38.5 12.5l1.3 3 3 .4-2.2 2.1.55 3-2.65-1.45-2.65 1.45.55-3-2.2-2.1 3-.4z" fill="#fff" />
+    </svg>
+  );
+}
+
+function FestiveHero({ occ, storeName }) {
+  const mourning = occ.tone === 'mourning';
+  const titleColor = occ.accent === '#FFFFFF' || mourning ? '#fff' : occ.accent;
+  return (
+    <div
+      style={{
+        position: 'relative', overflow: 'hidden', margin: '10px 16px 0', borderRadius: 20,
+        background: `linear-gradient(135deg, ${occ.primary}, ${occ.primary2})`,
+        color: '#fff', padding: '16px 18px',
+        border: mourning ? '1px solid rgba(143,182,163,0.45)' : 'none',
+      }}
+    >
+      {mourning && <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: occ.accent }} />}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ minWidth: 0 }}>
+          <p style={{ fontSize: 19, fontWeight: 800, color: titleColor, lineHeight: 1.15, letterSpacing: 0.2 }}>{occ.greeting}</p>
+          <p style={{ fontSize: 12.5, marginTop: 4, color: 'rgba(255,255,255,0.85)' }}>{occ.sub}</p>
+          <p style={{ fontSize: 10.5, marginTop: 9, fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: 1 }}>{storeName}</p>
+        </div>
+        <div style={{ flexShrink: 0, background: 'rgba(255,255,255,0.14)', borderRadius: 14, padding: 8, display: 'inline-flex' }}>
+          <FestiveMotif type={occ.motif} size={52} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FestiveRow({ item, currency, design, disabled, onOpen, onAdd, last }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen?.(item)}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen?.(item); } }}
+      style={{ display: 'flex', gap: 10, padding: '10px 0', borderBottom: last ? 'none' : '1px solid #f1f2f4', cursor: 'pointer' }}
+    >
+      <ItemPhoto item={item} size={54} radius={12} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c1-ink)', lineHeight: 1.25 }}>{item.name}</p>
+        {design?.show_item_description !== false && item.description && (
+          <p style={{ fontSize: 11, color: 'var(--c1-soft)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.description}</p>
+        )}
+        <ItemTags item={item} design={design} />
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'space-between', gap: 6 }}>
+        <ItemPrice item={item} currency={currency} size={12.5} />
+        <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex' }}>
+          <AddButton size={26} disabled={disabled} onClick={() => onAdd?.(item)} label={`Add ${item.name || 'item'}`} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function FestiveSection({ cat, items, currency, design, occ, disabled, onOpen, onAdd }) {
+  return (
+    <section
+      id={categorySectionId(cat.id)}
+      style={{ scrollMarginTop: 104, borderRadius: 18, overflow: 'hidden', background: '#fff', boxShadow: '0 5px 18px rgba(0,0,0,0.07)', border: '1px solid #eef0f2' }}
+    >
+      <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, var(--brand), var(--brand-2))', color: 'var(--on-brand)', padding: '11px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: 15.5, fontWeight: 800, letterSpacing: 0.2 }}>{cat.name}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>{items.length} item{items.length === 1 ? '' : 's'}</span>
+        <div style={{ position: 'absolute', right: -6, top: -10, opacity: 0.12, pointerEvents: 'none' }}>
+          <FestiveMotif type={occ.motif} size={56} />
+        </div>
+      </div>
+      <div style={{ padding: '4px 16px 10px' }}>
+        {items.map((item, idx) => (
+          <FestiveRow key={item.id} item={item} currency={currency} design={design} disabled={disabled} onOpen={onOpen} onAdd={onAdd} last={idx === items.length - 1} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FestiveFooter({ occ, storeName }) {
+  const mourning = occ.tone === 'mourning';
+  const titleColor = occ.accent === '#FFFFFF' || mourning ? '#fff' : occ.accent;
+  return (
+    <div
+      style={{
+        position: 'relative', overflow: 'hidden', margin: '18px 16px 4px', borderRadius: 20,
+        background: `linear-gradient(135deg, ${occ.primary}, ${occ.primary2})`,
+        color: '#fff', padding: '20px 18px', textAlign: 'center',
+        border: mourning ? '1px solid rgba(143,182,163,0.45)' : 'none',
+      }}
+    >
+      <div style={{ display: 'inline-flex', background: 'rgba(255,255,255,0.14)', borderRadius: 16, padding: 10, marginBottom: 10 }}>
+        <FestiveMotif type={occ.motif} size={44} />
+      </div>
+      <p style={{ fontSize: 18, fontWeight: 800, color: titleColor, lineHeight: 1.2 }}>{occ.footerGreeting}</p>
+      <p style={{ fontSize: 12.5, marginTop: 5, color: 'rgba(255,255,255,0.88)' }}>{occ.footerSub}</p>
+      <p style={{ fontSize: 10.5, marginTop: 10, fontWeight: 700, color: 'rgba(255,255,255,0.72)', textTransform: 'uppercase', letterSpacing: 1 }}>{storeName}</p>
+    </div>
+  );
+}
+
+function FestiveBody({ sections, currency, design, menuBanners, disabled, onOpen, onAdd, hasFilters, storeName, occ }) {
+  if (!sections.length) {
+    return (
+      <div>
+        <FestiveHero occ={occ} storeName={storeName} />
+        <EmptyMenu hasFilters={hasFilters} />
+        <FestiveFooter occ={occ} storeName={storeName} />
+      </div>
+    );
+  }
+  const activeId = sections[0].cat.id;
+  return (
+    <div>
+      <FestiveHero occ={occ} storeName={storeName} />
+      <ClassicCategoryChips sections={sections} activeId={activeId} onSelect={(cat) => scrollToCategory(cat.id)} />
+      <div style={{ padding: '0 16px 10px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {sections.map(({ cat, items }, i) => (
+          <React.Fragment key={cat.id}>
+            <FestiveSection cat={cat} items={items} currency={currency} design={design} occ={occ} disabled={disabled} onOpen={onOpen} onAdd={onAdd} />
+            {i % 2 === 1 && <ClassicBanner banners={menuBanners} index={Math.floor(i / 2)} />}
+          </React.Fragment>
+        ))}
+      </div>
+      <FestiveFooter occ={occ} storeName={storeName} />
+    </div>
+  );
+}
+
+function FestiveMenu({ occasion, ...props }) {
+  const occ = OCCASIONS[occasion] || OCCASIONS.eidfitr;
+  const design = {
+    ...(props.design || {}),
+    primary_color: occ.primary,
+    accent_color: occ.accent === '#FFFFFF' ? occ.primary2 : occ.accent,
+    footer_active_color: occ.primary,
+  };
+  return <ClassicDesignShell {...props} design={design} renderBody={(ctx) => <FestiveBody {...ctx} occ={occ} />} />;
+}
+
+export function ClassicDesignRamadanMenu(props) { return <FestiveMenu {...props} occasion="ramadan" />; }
+export function ClassicDesignEidFitrMenu(props) { return <FestiveMenu {...props} occasion="eidfitr" />; }
+export function ClassicDesignEidAdhaMenu(props) { return <FestiveMenu {...props} occasion="eidadha" />; }
+export function ClassicDesignIndependenceMenu(props) { return <FestiveMenu {...props} occasion="independence" />; }
+export function ClassicDesignMiladMenu(props) { return <FestiveMenu {...props} occasion="milad" />; }
+export function ClassicDesignShabeBaratMenu(props) { return <FestiveMenu {...props} occasion="shabebarat" />; }
+export function ClassicDesignMuharramMenu(props) { return <FestiveMenu {...props} occasion="muharram" />; }
