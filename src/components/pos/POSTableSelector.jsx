@@ -38,15 +38,15 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-gray-800 rounded-2xl max-w-lg w-full border border-gray-700 max-h-[80vh] flex flex-col">
-        <div className="flex items-center justify-between p-5 border-b border-gray-700 shrink-0">
+      <div className="bg-white rounded-2xl max-w-lg w-full border border-gray-200 max-h-[80vh] flex flex-col shadow-xl">
+        <div className="flex items-center justify-between p-5 border-b border-gray-200 shrink-0">
           <div>
-            <p className="font-bold text-white text-sm">Select Table</p>
-            <p className="text-xs text-gray-400">
+            <p className="font-bold text-gray-900 text-sm">Select Table</p>
+            <p className="text-xs text-gray-500">
               Available tables start an order · occupied tables join or settle their check
             </p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-white">
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -71,10 +71,10 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
                       isSelected
                         ? 'bg-blue-600 border-blue-400 text-white'
                         : hasCheck
-                        ? 'bg-gray-900 border-amber-500/70 text-amber-200 hover:border-amber-400'
+                        ? 'bg-amber-50 border-amber-300 text-amber-800 hover:border-amber-400'
                         : isAvailable
-                        ? 'bg-gray-900 border-gray-700 text-gray-300 hover:border-blue-500'
-                        : 'bg-gray-900/70 border-gray-800 text-gray-400 hover:border-blue-600'
+                        ? 'bg-gray-50 border-gray-200 text-gray-700 hover:border-blue-500'
+                        : 'bg-gray-100 border-gray-200 text-gray-500 hover:border-blue-500'
                     }`}
                   >
                     <div className="font-bold text-lg mb-1">{table.table_number}</div>
@@ -88,17 +88,17 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
                       </div>
                     ) : hasCheck ? (
                       <>
-                        <div className="text-[9px] mt-1 text-amber-300 flex items-center justify-center gap-0.5 font-bold">
+                        <div className="text-[9px] mt-1 text-amber-700 flex items-center justify-center gap-0.5 font-bold">
                           <Receipt className="w-2.5 h-2.5" /> check open
                         </div>
                         {table.check_total != null && (
-                          <div className="text-[11px] mt-0.5 font-bold text-amber-100">
+                          <div className="text-[11px] mt-0.5 font-bold text-amber-800">
                             {currency} {table.check_total.toFixed(2)}
                           </div>
                         )}
                       </>
                     ) : !isAvailable ? (
-                      <div className="text-[9px] mt-1 capitalize text-orange-400">
+                      <div className="text-[9px] mt-1 capitalize text-orange-500">
                         {table.status}
                       </div>
                     ) : null}
@@ -110,8 +110,8 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
         </div>
 
         {checkTable ? (
-          <div className="p-4 border-t border-gray-700 shrink-0">
-            <p className="text-xs text-gray-300 mb-2.5">
+          <div className="p-4 border-t border-gray-200 shrink-0">
+            <p className="text-xs text-gray-600 mb-2.5">
               Table {checkTable.table_number} has an open check
               {checkTable.check_total != null && ` (${currency} ${checkTable.check_total.toFixed(2)})`}
               . Ringing items here adds them to that bill — or settle it now.
@@ -119,7 +119,7 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
             <div className="flex gap-2">
               <button
                 onClick={() => setCheckTable(null)}
-                className="flex-1 py-2.5 rounded-lg border border-gray-700 text-gray-400 hover:text-white text-sm"
+                className="flex-1 py-2.5 rounded-lg border border-gray-200 text-gray-600 hover:text-gray-900 text-sm"
               >
                 Cancel
               </button>
@@ -128,7 +128,7 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
                   onOpenCheck?.(checkTable);
                   setCheckTable(null);
                 }}
-                className="flex-1 py-2.5 rounded-lg border border-amber-600/60 text-amber-300 font-semibold text-sm hover:bg-amber-600/10"
+                className="flex-1 py-2.5 rounded-lg border border-amber-300 text-amber-700 font-semibold text-sm hover:bg-amber-50"
               >
                 Settle / print
               </button>
@@ -144,15 +144,15 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
             </div>
           </div>
         ) : confirmTable ? (
-          <div className="p-4 border-t border-gray-700 shrink-0">
-            <p className="text-xs text-gray-300 mb-2.5">
+          <div className="p-4 border-t border-gray-200 shrink-0">
+            <p className="text-xs text-gray-600 mb-2.5">
               Table {confirmTable.table_number} is occupied. Start a new order
               here anyway?
             </p>
             <div className="flex gap-2">
               <button
                 onClick={() => setConfirmTable(null)}
-                className="flex-1 py-2.5 rounded-lg border border-gray-700 text-gray-400 hover:text-white text-sm"
+                className="flex-1 py-2.5 rounded-lg border border-gray-200 text-gray-600 hover:text-gray-900 text-sm"
               >
                 Cancel
               </button>
@@ -169,14 +169,14 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
             </div>
           </div>
         ) : (
-          <div className="p-4 border-t border-gray-700 flex gap-2 shrink-0">
+          <div className="p-4 border-t border-gray-200 flex gap-2 shrink-0">
             {onNoTable && (
               <button
                 onClick={() => {
                   onNoTable();
                   onClose();
                 }}
-                className="flex-1 py-2.5 rounded-lg border border-gray-700 text-gray-200 hover:border-blue-500 hover:text-white text-sm font-semibold"
+                className="flex-1 py-2.5 rounded-lg border border-gray-200 text-gray-700 hover:border-blue-500 hover:text-blue-600 text-sm font-semibold"
               >
                 No Table Order
               </button>
@@ -187,7 +187,7 @@ export default function POSTableSelector({ tables, selectedTable, onSelect, onOp
                   onSelect(null);
                   onClose();
                 }}
-                className="flex-1 py-2.5 rounded-lg border border-gray-700 text-gray-400 hover:text-white text-sm"
+                className="flex-1 py-2.5 rounded-lg border border-gray-200 text-gray-600 hover:text-gray-900 text-sm"
               >
                 Clear Table
               </button>
