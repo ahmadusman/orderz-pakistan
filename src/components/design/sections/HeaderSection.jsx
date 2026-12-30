@@ -4,7 +4,6 @@ import { HeaderBasicCard, HeaderAdvancedCard } from '../AdvancedDesignTabs';
 import Disclosure from '../Disclosure';
 import { SurfaceControl, SurfaceNote } from '../SurfaceControl';
 import { WebHeaderCard } from './WebSurfaceCards';
-import FoodgoScopeNotice from '../FoodgoScopeNotice';
 import DrillInScopeNotice from '../DrillInScopeNotice';
 import { usesLayoutVariant, resolveLayoutVariant } from '@/lib/layoutResolver';
 import ShowcaseCard from './ShowcaseCard';
@@ -27,7 +26,6 @@ export default function HeaderSection({ config, setConfig, user, setUser, upload
   const switchToClassic = () => setConfig({ ...config, layout_variant: 'classic', web_layout_variant: 'classic', mobile_layout_variant: 'classic' });
   return (
     <div className="space-y-6">
-      {isFoodgo && <FoodgoScopeNotice onSwitchToClassic={switchToClassic} />}
       {isDrillin && <DrillInScopeNotice onSwitchToClassic={switchToClassic} />}
       {!isFoodgo && (
         <>
