@@ -942,13 +942,62 @@ function FestiveBody({ sections, currency, design, menuBanners, disabled, onOpen
   );
 }
 
+// ── Occasion cart icons ─────────────────────────────────────────────────────
+// Each festive design swaps the footer/bottom-nav CART icon for an occasion
+// symbol. The footer nav's icon renderer (FooterNavIcon) accepts an uploaded
+// icon as { type:'upload', url, opaque:false } and draws it as a colour-tinted
+// silhouette via a CSS mask — so we pass each symbol as a data-URI SVG with no
+// asset upload and no change to the icon library. Shapes are solid fills on a
+// transparent background (the mask uses their alpha), so they tint white on the
+// cart button exactly like the built-in cart icon.
+const FESTIVE_CART_SVGS = {
+  // Hilal — crescent moon (Eid-ul-Fitr)
+  hilal: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>',
+  // Moon and star (Independence Day)
+  moonstar: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18.5 13.2A7.5 7.5 0 1 1 10.4 4 5.8 5.8 0 0 0 18.5 13.2Z"/><path d="M19 2.8 19.76 4.95 22.04 5.01 20.24 6.4 20.88 8.59 19 7.3 17.12 8.59 17.76 6.4 15.96 5.01 18.24 4.95Z"/></svg>',
+  // Masjid + minar (Ramadan)
+  mosque: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="9" width="1.8" height="13" rx=".9"/><circle cx="3.9" cy="8" r="1.2"/><rect x="19.2" y="9" width="1.8" height="13" rx=".9"/><circle cx="20.1" cy="8" r="1.2"/><path d="M7 22v-8a5 5 0 0 1 10 0v8z"/><path d="M12 3c2.6 2.1 3.9 3.9 3.9 5.8A3.9 3.9 0 0 1 8.1 8.8C8.1 6.9 9.4 5.1 12 3Z"/><rect x="11.2" y="1" width="1.6" height="2.3" rx=".8"/></svg>',
+  // Goat (Eid-ul-Adha / Bakra Eid)
+  goat: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8.2 4C5.3 4 3.4 5.9 3.1 8.5c-.1.9.8 1.5 1.6 1 1.6-1.1 2.8-2.5 3.9-4.2.5-.8.3-1.3-.4-1.3Z"/><path d="M15.8 4c2.9 0 4.8 1.9 5.1 4.5.1.9-.8 1.5-1.6 1-1.6-1.1-2.8-2.5-3.9-4.2-.5-.8-.3-1.3.4-1.3Z"/><path d="M6.4 8.6c-1.3-.3-2.5.2-3 1.2-.3.7.3 1.3 1 1 1.1-.3 2-1 2.6-1.8z"/><path d="M17.6 8.6c1.3-.3 2.5.2 3 1.2.3.7-.3 1.3-1 1-1.1-.3-2-1-2.6-1.8z"/><path d="M12 7.3c2.7 0 4.5 1.9 4.5 4.5 0 3.1-2 6.4-4.5 6.4s-4.5-3.3-4.5-6.4C7.5 9.2 9.3 7.3 12 7.3Z"/><path d="M11.2 18.1h1.6l-.8 2z"/></svg>',
+  // Roza-e-Rasool — green dome (Shab-e-Barat, Milad-un-Nabi)
+  dome: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="6" y="14" width="12" height="8" rx="1"/><path d="M12 3c3.2 2.6 5 5 5 7.3A5 5 0 0 1 7 10.3C7 8 8.8 5.6 12 3Z"/><rect x="11.2" y="1" width="1.6" height="2.4" rx=".8"/><circle cx="12" cy="1" r="1"/></svg>',
+};
+
+// Which symbol each occasion uses for its cart icon. Muharram is intentionally
+// left out (null) — it keeps the standard cart icon, as mourning months carry
+// no celebratory emblem; set one here if a dignified symbol is wanted.
+const FESTIVE_CART_ICON = {
+  ramadan: 'mosque',
+  eidfitr: 'hilal',
+  eidadha: 'goat',
+  independence: 'moonstar',
+  milad: 'dome',
+  shabebarat: 'dome',
+  muharram: null,
+};
+
+function festiveCartUpload(occasion) {
+  const svg = FESTIVE_CART_SVGS[FESTIVE_CART_ICON[occasion]];
+  if (!svg) return null;
+  return { type: 'upload', url: 'data:image/svg+xml,' + encodeURIComponent(svg), opaque: false };
+}
+
 function FestiveMenu({ occasion, ...props }) {
   const occ = OCCASIONS[occasion] || OCCASIONS.eidfitr;
+  // Swap the cart icon in the vendor's own footer items (their order, labels and
+  // other items are preserved); normalizeFooterItems supplies the standard bar
+  // when the vendor has none configured.
+  const cartUpload = festiveCartUpload(occasion);
+  const base = normalizeFooterItems(props.design?.footer_menu_items);
+  const items = cartUpload
+    ? base.items.map((it) => (it.system === 'cart' ? { ...it, icon: cartUpload } : it))
+    : base.items;
   const design = {
     ...(props.design || {}),
     primary_color: occ.primary,
     accent_color: occ.accent === '#FFFFFF' ? occ.primary2 : occ.accent,
     footer_active_color: occ.primary,
+    footer_menu_items: { version: 3, items },
   };
   return <ClassicDesignShell {...props} design={design} renderBody={(ctx) => <FestiveBody {...ctx} occ={occ} />} />;
 }
