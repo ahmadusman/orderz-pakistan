@@ -294,6 +294,26 @@ export default function DesignStudio() {
         };
         if (profiles.length > 0) await base44.entities.PublicVendorProfile.update(profiles[0].id, publicData);
         else await base44.entities.PublicVendorProfile.create(publicData);
+        // If this store is the DESIGN MASTER of a multi-branch group, fan the
+        // just-published look (plus logo + header image) out to every branch
+        // right away. The server keeps each branch's own name & linked-branches,
+        // refuses a design-locked caller, and this only runs for a store that has
+        // branches (a group_id). Fan-out must never fail the master's own publish,
+        // so its errors are swallowed.
+        const me = profiles[0];
+        if (me?.design_role === 'master' && String(me?.group_id || '').trim()) {
+          try {
+            const res = await base44.functions.invoke('manageVendorTemplate', {
+              action: 'apply_group_design',
+              design_config: data.design_config,
+              vendor_logo_url: publicData.vendor_logo_url,
+              vendor_logo_bg_color: publicData.vendor_logo_bg_color,
+              vendor_header_bg_image: publicData.vendor_header_bg_image,
+            });
+            const n = (res?.data?.applied_to || 0) - 1; // exclude the master itself
+            if (n > 0) toast.success(`Also updated ${n} branch${n === 1 ? '' : 'es'}`);
+          } catch (e) { console.error('Branch design fan-out failed:', e); }
+        }
       } catch (error) { console.error('❌ Failed to sync PublicVendorProfile:', error); throw error; }
     },
     onSuccess: (_data, variables) => {
