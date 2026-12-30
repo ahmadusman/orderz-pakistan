@@ -14,7 +14,6 @@ import { usesLayoutVariant } from '@/lib/layoutResolver';
 import FooterNavTab from '../FooterNavTab';
 import Disclosure from '../Disclosure';
 import { SurfaceControl, SurfaceNote } from '../SurfaceControl';
-import FoodgoScopeNotice from '../FoodgoScopeNotice';
 import DrillInScopeNotice from '../DrillInScopeNotice';
 
 export default function AppSection({ config, setConfig, user, onWebEdit }) {
@@ -42,7 +41,6 @@ export default function AppSection({ config, setConfig, user, onWebEdit }) {
 
   return (
     <div className="space-y-6">
-      {isFoodgo && <FoodgoScopeNotice onSwitchToClassic={switchToClassic} />}
       {isDrillin && <DrillInScopeNotice onSwitchToClassic={switchToClassic} />}
       {!isFoodgo && (
         <>
