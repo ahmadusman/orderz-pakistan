@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils';
 // number shown to the vendor is the item's position at render time, so the
 // conditional "Home Page" step below renumbers everything after it automatically.
 const SECTIONS = [
-  { value: 'templates', label: 'Start', subtitle: 'Pick a design to begin' },
-  { value: 'layout', label: 'Layout', subtitle: 'Your menu style — web & phone' },
+  { value: 'templates', label: 'Start', subtitle: 'Layout & starting design' },
+  { value: 'layout', label: 'Style', subtitle: 'Preset looks & branches' },
   { value: 'brand', label: 'Brand', subtitle: 'Logo, colours and fonts' },
   { value: 'menu', label: 'Menu', subtitle: 'How your dishes are shown' },
   { value: 'header', label: 'Header', subtitle: 'The top of your menu' },
