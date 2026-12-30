@@ -8,6 +8,8 @@ import { Sparkles, Eye, Check, Loader2, Layers } from 'lucide-react';
 import { confirmDialog, toast } from '@/lib/dialogs';
 import { isSeasonalWindowActive } from '@/lib/seasonalWindow';
 import { resolveLayoutVariant } from '@/lib/layoutResolver';
+import { CLASSIC_DESIGNS } from '@/lib/classicDesigns';
+import ClassicDesignThumb from '../ClassicDesignThumb';
 import Disclosure from '../Disclosure';
 import useVendorTemplates from '@/hooks/useVendorTemplates';
 import MyTemplatesPanel from '../myTemplates/MyTemplatesPanel';
@@ -58,6 +60,8 @@ export default function TemplatesSection({ config, setConfig, commit, onPreviewT
     : layoutSurface === 'mobile'
       ? resolveLayoutVariant(config, 'mobile')
       : (config.layout_variant || 'classic');
+  // The Classic design sub-picker shows when the phone menu resolves to Classic.
+  const mobileIsClassic = resolveLayoutVariant(config, 'mobile') === 'classic';
 
   // The store's own GROUP templates (one set per group, shared by every store).
   const { templates: myTemplates, schedules: mySchedules, isGrouped, isLoading: loadingMine, call: callMine } = useVendorTemplates(vendorId);
@@ -171,6 +175,80 @@ export default function TemplatesSection({ config, setConfig, commit, onPreviewT
           </p>
         </CardContent>
       </Card>
+
+      {/* Classic design — which Classic look, shown when the phone menu is
+          Classic. Sits with "Choose your layout" so every layout-type choice is
+          in one place (the Start step). */}
+      {mobileIsClassic && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Classic design</CardTitle>
+            <CardDescription>Which version of the Classic phone menu to show. The web menu is unaffected.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {CLASSIC_DESIGNS.map((d) => {
+                const selected = (config.classic_design || 'original') === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => scLayout({ classic_design: d.id })}
+                    className={`p-2 border-2 rounded-lg text-left transition ${selected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}
+                  >
+                    <ClassicDesignThumb design={d.id} color={config.primary_color} />
+                    <p className="mt-1.5 text-xs font-semibold">{d.label}</p>
+                    <p className="text-[11px] text-gray-500 leading-snug">{d.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground mt-3">
+              <strong>Original</strong> keeps your current classic menu. Designs apply to the mobile/customer app only.
+            </p>
+
+            {/* Banner layout — how Classic Design 1's band lays banners out. */}
+            <div className="mt-4 space-y-2 border-t pt-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold">Banner layout</p>
+                <span className="text-[11px] text-muted-foreground">Phone menu</span>
+              </div>
+              <div role="group" aria-label="Banner layout" className="inline-flex rounded-lg border bg-muted/40 p-0.5">
+                {[
+                  { id: 'horizontal', label: 'Horizontal', w: 20, h: 9 },
+                  { id: 'vertical', label: 'Vertical', w: 10, h: 15 },
+                ].map((option) => {
+                  const active = (config.banner_orientation || 'horizontal') === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      disabled={readOnly}
+                      aria-pressed={active}
+                      onClick={() => scLayout({ banner_orientation: option.id })}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`block rounded-[2px] ${active ? 'bg-blue-600' : 'bg-gray-300'}`}
+                        style={{ width: option.w, height: option.h }}
+                      />
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {(config.banner_orientation || 'horizontal') === 'vertical'
+                  ? 'Banners scroll sideways as portrait cards, about two at a time, and never advance on their own.'
+                  : 'Banners are full-width wide slides that advance on their own, with dots underneath.'}
+                {' '}Add or reorder banners in the Banners step.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <MyTemplatesPanel
         templates={myTemplates}
