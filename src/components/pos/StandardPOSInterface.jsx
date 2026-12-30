@@ -1255,8 +1255,8 @@ export default function StandardPOSInterface({
 
   if (loading) {
     return (
-      <div className="h-screen bg-[#151c27] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-gray-700 border-t-blue-500 rounded-full animate-spin" />
+      <div className="h-screen bg-gray-100 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-gray-300 border-t-blue-500 rounded-full animate-spin" />
       </div>
     );
   }
@@ -1366,7 +1366,7 @@ export default function StandardPOSInterface({
             before a sale starts, not only mid-transaction. */}
         <button
           onClick={() => { loadConsoleOrders(); setShowOrdersConsole(true); }}
-          className="fixed top-4 right-4 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1e2735] text-white text-xs font-bold shadow-lg border border-white/10 hover:border-blue-500"
+          className="fixed top-4 right-4 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-gray-800 text-xs font-bold shadow-lg border border-gray-200 hover:border-blue-500"
         >
           <ShoppingBag className="w-4 h-4" />
           Orders
