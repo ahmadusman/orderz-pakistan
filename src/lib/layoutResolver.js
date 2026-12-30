@@ -124,8 +124,14 @@ const LAYOUT_VARIANTS = OPTION_SETS.layout_variant || ['classic', 'foodgo', 'dri
 
 export function resolveLayoutVariant(config = {}, surface = 'web') {
   const overrideKey = surface === 'web' ? 'web_layout_variant' : 'mobile_layout_variant';
-  const resolved = config[overrideKey] || config.layout_variant || 'classic';
-  return LAYOUT_VARIANTS.includes(resolved) ? resolved : 'classic';
+  // Default template per surface: the WEB menu now defaults to 'storefront' for
+  // every store (it replaces the old classic web menu); mobile stays 'classic'.
+  // A vendor can still override the web surface to any other variant via
+  // web_layout_variant / layout_variant. Unrecognised/retired tokens coerce to
+  // the surface default so a bad stored value can never break the layout.
+  const surfaceDefault = surface === 'web' ? 'storefront' : 'classic';
+  const resolved = config[overrideKey] || config.layout_variant || surfaceDefault;
+  return LAYOUT_VARIANTS.includes(resolved) ? resolved : surfaceDefault;
 }
 
 // True when EITHER surface resolves to the variant. The Design Studio uses
