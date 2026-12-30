@@ -110,6 +110,45 @@ export const CLASSIC_DESIGNS = [
     label: 'Market',
     description: 'Wholesome rounded cards on soft tinted bands; badges front and centre.',
   },
+  // Festive occasion skins (Pakistan / Islamic calendar). Each reskins the whole
+  // shell — app bar, category headers and bottom nav — to the occasion palette
+  // and adds a festive hero + a matching greeting footer. Muharram & Shab-e-Barat
+  // are deliberately solemn, not celebratory.
+  {
+    id: 'ramadan',
+    label: 'Ramadan',
+    description: 'Night-blue & gold lanterns for a blessed Ramadan — sehri & iftar ready.',
+  },
+  {
+    id: 'eidfitr',
+    label: 'Eid-ul-Fitr',
+    description: 'Festive emerald & gold "Eid Mubarak" celebration skin.',
+  },
+  {
+    id: 'eidadha',
+    label: 'Eid-ul-Adha',
+    description: 'Warm roast & amber theme for Bakra Eid grill menus.',
+  },
+  {
+    id: 'independence',
+    label: 'Independence Day',
+    description: 'Green-and-white 14 August flag theme — Jashn-e-Azadi.',
+  },
+  {
+    id: 'milad',
+    label: 'Milad-un-Nabi',
+    description: 'Green & gold mosque illumination for 12 Rabi-ul-Awwal.',
+  },
+  {
+    id: 'shabebarat',
+    label: 'Shab-e-Barat',
+    description: 'Gentle night-sky indigo & silver for a blessed night of prayer.',
+  },
+  {
+    id: 'muharram',
+    label: 'Muharram',
+    description: 'Dignified black & green observed with respect — sabeel & niaz spirit.',
+  },
 ];
 
 export const CLASSIC_DESIGN_IDS = CLASSIC_DESIGNS.map((d) => d.id);
