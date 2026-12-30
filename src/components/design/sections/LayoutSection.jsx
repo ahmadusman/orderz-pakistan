@@ -5,7 +5,6 @@ import { resolveLayoutVariant, usesLayoutVariant } from '@/lib/layoutResolver';
 import { CLASSIC_DESIGNS } from '@/lib/classicDesigns';
 import ClassicDesignThumb from '../ClassicDesignThumb';
 import Wireframe from '../Wireframe';
-import FoodgoScopeNotice from '../FoodgoScopeNotice';
 import DrillInScopeNotice from '../DrillInScopeNotice';
 import BrandColorControl from './BrandColorControl';
 import AiPaletteGenerator from './AiPaletteGenerator';
@@ -71,7 +70,6 @@ export default function LayoutSection({ config, setConfig, vendor, menuItems = [
 
   return (
     <div className="space-y-6">
-      {isFoodgo && <FoodgoScopeNotice onSwitchToClassic={switchToClassic} />}
       {isDrillin && <DrillInScopeNotice onSwitchToClassic={switchToClassic} />}
       {!isFoodgo && (
         <>
