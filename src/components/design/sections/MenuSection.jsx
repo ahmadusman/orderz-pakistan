@@ -85,10 +85,10 @@ export default function MenuSection({ config, setConfig, categories, menuItems, 
         <>
       {/* Basic: layout, columns, category style, banner carousel */}
       <Card>
-        <CardHeader><CardTitle>Menu Layout</CardTitle><CardDescription>How your food is displayed</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Menu display</CardTitle><CardDescription>How your dishes are arranged (not the overall layout — that's in Start)</CardDescription></CardHeader>
         <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label>Menu Layout Style</Label>
+            <Label>Item layout</Label>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { val: 'grid', label: '▦ Grid', desc: 'Cards' },
