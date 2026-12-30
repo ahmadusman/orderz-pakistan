@@ -18,7 +18,6 @@ import ContrastChecker from '../ContrastChecker';
 import Disclosure from '../Disclosure';
 import { SurfaceControl, SurfaceNote } from '../SurfaceControl';
 import { WebSeoCard } from './WebSurfaceCards';
-import FoodgoScopeNotice from '../FoodgoScopeNotice';
 
 export default function BrandSection({ config, setConfig, user, setUser, uploading, setUploading, PATTERN_BACKGROUNDS, onWebEdit }) {
   const sc = (patch) => setConfig({ ...config, ...patch });
@@ -92,7 +91,6 @@ Make sure all colors work well together and provide good contrast.`,
 
   return (
     <div className="space-y-6">
-      {isFoodgo && <FoodgoScopeNotice onSwitchToClassic={switchToClassic} />}
       {/* Logo */}
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><ImageIcon className="w-5 h-5" />Store Logo</CardTitle><CardDescription>Upload your store logo (recommended: 200x200px)</CardDescription></CardHeader>
