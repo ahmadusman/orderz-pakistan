@@ -6,6 +6,7 @@ import {
   previewColorsFromConfig,
   resolveStoreProfile,
   rowsOf,
+  scopeProfiles,
   syncUserScope,
 } from '../../shared/vendorTemplates.ts';
 
@@ -13,7 +14,9 @@ import {
 //
 // Every action resolves the caller's scope from their own PublicVendorProfile
 // (service role), so a store can only ever list or touch its own group's rows.
-// Actions: list, save_current, fork_catalog, rename, duplicate, delete, schedule.
+// Actions: list, save_current, fork_catalog, rename, duplicate, delete,
+// schedule, cancel_schedule, apply_group_design (fan the master's live look out
+// to every branch in the group).
 
 const MAX_TEMPLATES = 100;
 
@@ -208,6 +211,49 @@ export default async function (req) {
       }
       const schedule = await base44.asServiceRole.entities.TemplateSchedule.update(row.id, { status: 'cancelled' });
       return Response.json({ ok: true, schedule });
+    }
+
+    // Fan the master's just-published look out to every branch in the group.
+    // The master's Design Studio calls this right after it publishes its own
+    // storefront, so a design change reaches every branch immediately. A design-
+    // locked branch is already refused above — it only ever receives the look.
+    if (action === 'apply_group_design') {
+      const incoming = body.design_config;
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+        return Response.json({ error: 'design_config is required.' }, { status: 400 });
+      }
+      // Brand assets travel with the look (logo + header image). Banners and the
+      // physical branch details (address, hours, contact, payments) never do.
+      const brand: Record<string, any> = {};
+      for (const f of ['vendor_logo_url', 'vendor_logo_bg_color', 'vendor_header_bg_image']) {
+        if (body[f] !== undefined) brand[f] = body[f];
+      }
+      // Each branch keeps its OWN location identity — its branch label, linked-
+      // branches list and branch-picker toggle — so the picker still shows the
+      // right names. Everything else of the look comes from the master.
+      const BRANCH_OWN = ['branch_label', 'branch_links', 'branch_selector_enabled'];
+      const members = await scopeProfiles(base44, profile);
+      const results = await Promise.allSettled(members.map(async (member: any) => {
+        const own = (member?.design_config && typeof member.design_config === 'object') ? member.design_config : {};
+        const merged: Record<string, any> = { ...incoming };
+        for (const k of BRANCH_OWN) {
+          if (own[k] !== undefined) merged[k] = own[k];
+        }
+        await base44.asServiceRole.entities.PublicVendorProfile.update(member.id, { design_config: merged, ...brand });
+        // Keep each store's own studio draft (User.design_config) in step, so a
+        // branch admin opening the Studio sees the live look, and the RLS group
+        // mirror stays correct.
+        try {
+          await base44.asServiceRole.entities.User.update(member.vendor_id, { design_config: merged, ...brand, group_id: scope });
+        } catch (_) {
+          // Unclaimed admin listing with no user record — the storefront still updated.
+        }
+      }));
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      if (failed) {
+        return Response.json({ error: `Could not update ${failed} of ${members.length} branches. Please try again.` }, { status: 500 });
+      }
+      return Response.json({ ok: true, applied_to: members.length, group_id: scope });
     }
 
     return Response.json({ error: 'Unknown action.' }, { status: 400 });
