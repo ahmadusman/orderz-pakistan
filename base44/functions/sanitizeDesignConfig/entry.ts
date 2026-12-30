@@ -1,3 +1,4 @@
+// touch: redeploy to pick up festive classic_design ids (ramadan…muharram)
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { validateTemplateConfig, clampTemplateConfig } from '../../shared/designTemplateValidation.ts';
 import { DESIGN_LOCK_ERROR, isDesignLocked, rowsOf } from '../../shared/vendorTemplates.ts';
