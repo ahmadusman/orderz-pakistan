@@ -16,7 +16,6 @@ import PromoBannerEditor from '../PromoBannerEditor';
 import Disclosure from '../Disclosure';
 import { SurfaceControl, SurfaceNote, SurfaceTag } from '../SurfaceControl';
 import { WebMenuCard } from './WebSurfaceCards';
-import FoodgoScopeNotice from '../FoodgoScopeNotice';
 import DrillInScopeNotice from '../DrillInScopeNotice';
 
 export default function MenuSection({ config, setConfig, categories, menuItems, banners, setBanners, uploading, setUploading, navigate, onWebEdit }) {
@@ -62,7 +61,6 @@ export default function MenuSection({ config, setConfig, categories, menuItems, 
 
   return (
     <div className="space-y-6">
-      {isFoodgo && <FoodgoScopeNotice onSwitchToClassic={switchToClassic} />}
       {isDrillin && <DrillInScopeNotice onSwitchToClassic={switchToClassic} />}
       {isFoodgo && (
         <Card>
