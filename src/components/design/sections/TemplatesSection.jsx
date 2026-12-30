@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Sparkles, Eye, Check, Loader2, Layers } from 'lucide-react';
 import { confirmDialog, toast } from '@/lib/dialogs';
 import { isSeasonalWindowActive } from '@/lib/seasonalWindow';
+import { resolveLayoutVariant } from '@/lib/layoutResolver';
 import Disclosure from '../Disclosure';
 import useVendorTemplates from '@/hooks/useVendorTemplates';
 import MyTemplatesPanel from '../myTemplates/MyTemplatesPanel';
@@ -42,9 +43,21 @@ const QUICK_PRESETS = [
   { name: 'Citrus Sunset', primary: '#F97316', secondary: '#EA580C', accent: '#FCD34D', bg: '#FFF7ED', card: '#FFFFFF', header: '#FFFFFF', hText: '#111827' },
 ];
 
+const LAYOUT_VARIANT_LABEL = { classic: 'Classic', drillin: 'Drill-In', showcase: 'Showcase', storefront: 'Storefront' };
+
 export default function TemplatesSection({ config, setConfig, commit, onPreviewTemplate, onApplyTemplate, vendorTimezone = 'UTC', vendorMarket = 'both', vendorId, onApplied, readOnly = false }) {
   const [applying, setApplying] = useState(null);
   const [forking, setForking] = useState(null);
+  // The foundational layout choice, made here in the Start step. 'both' writes
+  // the shared layout_variant; 'web'/'mobile' write the matching override
+  // (resolution: override → shared → surface default, see resolveLayoutVariant).
+  const [layoutSurface, setLayoutSurface] = useState('both');
+  const scLayout = (patch) => { if (readOnly) return; setConfig((prev) => ({ ...prev, ...patch })); };
+  const activeLayoutVariant = layoutSurface === 'web'
+    ? resolveLayoutVariant(config, 'web')
+    : layoutSurface === 'mobile'
+      ? resolveLayoutVariant(config, 'mobile')
+      : (config.layout_variant || 'classic');
 
   // The store's own GROUP templates (one set per group, shared by every store).
   const { templates: myTemplates, schedules: mySchedules, isGrouped, isLoading: loadingMine, call: callMine } = useVendorTemplates(vendorId);
@@ -102,6 +115,63 @@ export default function TemplatesSection({ config, setConfig, commit, onPreviewT
 
   return (
     <div className="space-y-6">
+      {/* Choose your layout — the foundational structure choice, made first in
+          the Start step so Brand/Menu/Header style whatever is chosen here. */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Layers className="w-5 h-5 text-blue-600" />Choose your layout</CardTitle>
+          <CardDescription>The overall structure customers navigate. Pick this first — everything else styles what you choose here.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <span className="text-sm font-medium">Layout for</span>
+            {['both', 'web', 'mobile'].map((s) => (
+              <button
+                key={s}
+                type="button"
+                disabled={readOnly}
+                onClick={() => setLayoutSurface(s)}
+                className={`px-3 py-1.5 rounded-md border text-sm font-medium transition ${layoutSurface === s ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 hover:border-gray-300'}`}
+              >
+                {s === 'both' ? 'Both' : s === 'web' ? 'Web' : 'Mobile'}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { v: 'classic', t: 'Classic', d: 'Single-page menu' },
+              { v: 'drillin', t: 'Drill-In', d: 'Home → Categories → Items' },
+              // Storefront and Showcase are web-only (no mobile renderer), so
+              // they appear for Both/Web and write the web override.
+              ...(layoutSurface === 'mobile' ? [] : [
+                { v: 'storefront', t: 'Storefront', d: 'Full-width web storefront' },
+                { v: 'showcase', t: 'Showcase', d: 'Alternative web storefront' },
+              ]),
+            ].map((o) => (
+              <button
+                key={o.v}
+                type="button"
+                disabled={readOnly}
+                onClick={() => (['showcase', 'storefront'].includes(o.v) || layoutSurface === 'web')
+                  ? scLayout({ web_layout_variant: o.v })
+                  : layoutSurface === 'mobile' ? scLayout({ mobile_layout_variant: o.v }) : scLayout({ layout_variant: o.v })}
+                className={`p-3 border-2 rounded-lg text-center transition ${activeLayoutVariant === o.v ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}
+              >
+                <p className="text-sm font-bold">{o.t}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{o.d}</p>
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 space-y-0.5 text-xs text-muted-foreground">
+            <p><strong>Web:</strong> {LAYOUT_VARIANT_LABEL[resolveLayoutVariant(config, 'web')] || 'Classic'}{config.web_layout_variant ? ' — set for Web' : ' — default'}</p>
+            <p><strong>Mobile:</strong> {LAYOUT_VARIANT_LABEL[resolveLayoutVariant(config, 'mobile')] || 'Classic'}{config.mobile_layout_variant ? ' — set for Mobile' : ' — default'}</p>
+          </div>
+          <p className="text-xs text-muted-foreground mt-3">
+            <strong>Drill-In applies on phones</strong> unless you set it for Web too. <strong>Storefront and Showcase are web-only</strong> and leave your phone menu on its own layout.
+          </p>
+        </CardContent>
+      </Card>
+
       <MyTemplatesPanel
         templates={myTemplates}
         schedules={mySchedules}
