@@ -2,11 +2,8 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { OPTION_SETS, DESIGN_SETTINGS_BY_ID } from '@/lib/designSettingsRegistry';
 import { resolveLayoutVariant, usesLayoutVariant } from '@/lib/layoutResolver';
-import { CLASSIC_DESIGNS } from '@/lib/classicDesigns';
-import ClassicDesignThumb from '../ClassicDesignThumb';
 import Wireframe from '../Wireframe';
 import DrillInScopeNotice from '../DrillInScopeNotice';
-import WelcomeStripSection from './WelcomeStripSection';
 import BranchesSection from './BranchesSection';
 
 // New "Layout" section in the Design Studio left nav. Exposes the layout-
@@ -130,106 +127,6 @@ export default function LayoutSection({ config, setConfig }) {
           <p className="text-xs text-muted-foreground mt-2">
             <strong>Showcase is web only</strong> — selecting it sets the Web layout and leaves your phone menu on its own layout.
           </p>
-        </CardContent>
-      </Card>
-
-      {/* Classic design picker — always shown so it can be found; when the
-          selected surface resolves to a different template the card explains
-          why the choices have no effect yet instead of disappearing.
-          Extensible: options come from lib/classicDesigns so design2,
-          design3… are one entry (plus their component) each. */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Classic design</CardTitle>
-          <CardDescription>
-            Which version of the Classic template the mobile app shows. The web menu is unaffected.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {activeVariant !== 'classic' && (
-            <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              {surface === 'web' ? 'Web' : surface === 'mobile' ? 'Mobile' : 'Your menu'} is set to{' '}
-              <strong>{VARIANT_LABEL[activeVariant]}</strong> above, not Classic — these designs only apply to the
-              Classic template.
-            </p>
-          )}
-          {/* Ten designs: 2 · 3 · 5 columns so the last row is always full. */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {CLASSIC_DESIGNS.map((d) => {
-              const selected = (config.classic_design || 'original') === d.id;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => sc({ classic_design: d.id })}
-                  className={`p-2 border-2 rounded-lg text-left transition ${selected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}
-                >
-                  <ClassicDesignThumb design={d.id} color={config.primary_color} />
-                  <p className="mt-1.5 text-xs font-semibold">{d.label}</p>
-                  <p className="text-[11px] text-gray-500 leading-snug">{d.description}</p>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs text-muted-foreground mt-3">
-            <strong>Original</strong> keeps your current classic menu. Designs apply to the mobile/customer app only.
-          </p>
-
-          {/* Banner layout — shown whenever the selected surface resolves to
-              Classic. The banners themselves are managed in the Banners
-              section; this only decides how Classic Design 1's band lays them
-              out, and the phone preview follows immediately. */}
-          {activeVariant === 'classic' && (
-            <div className="mt-4 space-y-2 border-t pt-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold">Banner layout</p>
-                <span className="text-[11px] text-muted-foreground">Phone menu</span>
-              </div>
-              <div
-                role="group"
-                aria-label="Banner layout"
-                className="inline-flex rounded-lg border bg-muted/40 p-0.5"
-              >
-                {[
-                  { id: 'horizontal', label: 'Horizontal', w: 20, h: 9 },
-                  { id: 'vertical', label: 'Vertical', w: 10, h: 15 },
-                ].map((option) => {
-                  const active = (config.banner_orientation || 'horizontal') === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => sc({ banner_orientation: option.id })}
-                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`block rounded-[2px] ${active ? 'bg-blue-600' : 'bg-gray-300'}`}
-                        style={{ width: option.w, height: option.h }}
-                      />
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {(config.banner_orientation || 'horizontal') === 'vertical'
-                  ? 'Banners scroll sideways as portrait cards, about two at a time, and never advance on their own.'
-                  : 'Banners are full-width wide slides that advance on their own, with dots underneath.'}
-                {' '}Add or reorder banners in Banners.
-              </p>
-            </div>
-          )}
-
-          {/* Vendor welcome strip — Classic Design 1 only. Sits in the brand
-              header between the customer address and the search bar; the phone
-              preview renders the real strip, so every control lands live. */}
-          {activeVariant === 'classic' && (
-            <div className="mt-4 border-t pt-4">
-              <WelcomeStripSection config={config} sc={sc} />
-            </div>
-          )}
         </CardContent>
       </Card>
 
