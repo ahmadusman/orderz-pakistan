@@ -19,6 +19,7 @@ import DrillInScopeNotice from '../DrillInScopeNotice';
 export default function AppSection({ config, setConfig, user, onWebEdit }) {
   const sc = (patch) => setConfig({ ...config, ...patch });
   const [uploadingSplashBg, setUploadingSplashBg] = useState(false);
+  const [uploadingWelcomeImg, setUploadingWelcomeImg] = useState(false);
   const [footerSurface, setFooterSurface] = useState('web');
   // Surface-aware: the variant may come from a per-surface override rather
   // than the shared key (usesLayoutVariant covers both).
@@ -39,6 +40,20 @@ export default function AppSection({ config, setConfig, user, onWebEdit }) {
     setUploadingSplashBg(false);
   };
 
+  // One welcome control for both looks: the optional image shows on the Classic
+  // in-header strip (welcome_strip_image); the text and enable toggle are mirrored
+  // to both field sets so the vendor sets the welcome once.
+  const handleWelcomeImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingWelcomeImg(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setConfig((prev) => ({ ...prev, welcome_strip_image: file_url }));
+    } catch { toast.error('Failed to upload welcome image'); }
+    setUploadingWelcomeImg(false);
+  };
+
   return (
     <div className="space-y-6">
       {isDrillin && <DrillInScopeNotice onSwitchToClassic={switchToClassic} />}
@@ -57,8 +72,8 @@ export default function AppSection({ config, setConfig, user, onWebEdit }) {
             <Switch checked={config.show_search_bar !== false} onCheckedChange={(v) => sc({ show_search_bar: v })} />
           </div>
           <div className="flex items-center justify-between p-3 border rounded-lg">
-            <div><Label>Show Welcome Message</Label><p className="text-sm text-gray-500">Display a welcome message below the search bar</p></div>
-            <Switch checked={config.show_welcome_message !== false} onCheckedChange={(v) => sc({ show_welcome_message: v })} />
+            <div><Label>Show Welcome Message</Label><p className="text-sm text-gray-500">A banner on most layouts, and the in-header strip on the Classic design</p></div>
+            <Switch checked={config.show_welcome_message !== false} onCheckedChange={(v) => sc({ show_welcome_message: v, welcome_strip_enabled: v })} />
           </div>
         </CardContent>
       </Card>
@@ -158,26 +173,48 @@ export default function AppSection({ config, setConfig, user, onWebEdit }) {
           )}
         </Card>
 
-        {/* Welcome message */}
+        {/* Welcome message — ONE control for both looks. The message and the
+            enable toggle are mirrored to both field sets (welcome_message* and
+            welcome_strip*), so the vendor sets the welcome once: it shows as a
+            coloured banner on most layouts, and as the in-header strip (with the
+            optional image) on the Classic design. Text colour is NOT mirrored —
+            the banner uses the chosen colour on its coloured background while the
+            strip keeps its auto, always-readable colour. */}
         <Card>
-          <CardHeader><CardTitle>Welcome Message</CardTitle><CardDescription>Customize the welcome message for your customers</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Welcome Message</CardTitle><CardDescription>Shown as a banner on most layouts, and inside the header on the Classic design. Set it once here.</CardDescription></CardHeader>
           {config.show_welcome_message !== false && (
             <CardContent className="space-y-4">
-              <div className="space-y-2"><Label>Welcome Message Text</Label><Input value={config.welcome_message || ''} onChange={(e) => sc({ welcome_message: e.target.value })} placeholder="e.g., Welcome back! Enjoy great deals" /></div>
+              <div className="space-y-2"><Label>Welcome Message Text</Label><Input value={config.welcome_message || ''} onChange={(e) => sc({ welcome_message: e.target.value, welcome_strip_text: e.target.value })} placeholder="e.g., Welcome back! Enjoy great deals" /></div>
+
               <div className="space-y-2">
-                <Label>Font Family</Label>
+                <Label>Header image <span className="text-xs text-muted-foreground">(optional PNG — shows on the Classic design header)</span></Label>
+                {config.welcome_strip_image ? (
+                  <div className="relative inline-block">
+                    <img src={config.welcome_strip_image} alt="Welcome" className="h-16 w-auto max-w-[200px] object-contain rounded-lg border-2 border-gray-200 bg-gray-50 p-1" />
+                    <Button size="sm" variant="destructive" className="absolute -top-2 -right-2 rounded-full w-8 h-8 p-0" onClick={() => sc({ welcome_strip_image: '' })}><X className="w-4 h-4" /></Button>
+                  </div>
+                ) : (
+                  <div>
+                    <Input type="file" accept="image/png,image/*" onChange={handleWelcomeImageUpload} disabled={uploadingWelcomeImg} className="hidden" id="welcome-image-upload" />
+                    <Button size="sm" variant="outline" onClick={() => document.getElementById('welcome-image-upload').click()} disabled={uploadingWelcomeImg}><Upload className="w-4 h-4 mr-2" />{uploadingWelcomeImg ? 'Uploading...' : 'Upload image'}</Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label>Font Family <span className="text-xs text-muted-foreground">(banner)</span></Label>
                 <Select value={config.welcome_message_font || 'Inter'} onValueChange={(value) => sc({ welcome_message_font: value })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{GOOGLE_FONTS.map(font => <SelectItem key={font} value={font}>{font}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Text Size: {config.welcome_message_size || 20}px</Label><Input type="range" min="16" max="32" value={config.welcome_message_size || 20} onChange={(e) => sc({ welcome_message_size: parseInt(e.target.value) })} /></div>
-                <div className="space-y-2"><Label>Font Weight: {config.welcome_message_weight || 600}</Label><Input type="range" min="400" max="800" step="100" value={config.welcome_message_weight || 600} onChange={(e) => sc({ welcome_message_weight: parseInt(e.target.value) })} /></div>
+                <div className="space-y-2"><Label>Text Size: {config.welcome_message_size || 20}px <span className="text-xs text-muted-foreground">(banner)</span></Label><Input type="range" min="16" max="32" value={config.welcome_message_size || 20} onChange={(e) => sc({ welcome_message_size: parseInt(e.target.value) })} /></div>
+                <div className="space-y-2"><Label>Font Weight: {config.welcome_message_weight || 600} <span className="text-xs text-muted-foreground">(banner)</span></Label><Input type="range" min="400" max="800" step="100" value={config.welcome_message_weight || 600} onChange={(e) => sc({ welcome_message_weight: parseInt(e.target.value) })} /></div>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Background Color</Label><Input type="color" value={config.welcome_bg_color || config.primary_color || '#3B82F6'} onChange={(e) => sc({ welcome_bg_color: e.target.value })} /></div>
-                <div className="space-y-2"><Label>Text Color</Label><Input type="color" value={config.welcome_text_color || '#FFFFFF'} onChange={(e) => sc({ welcome_text_color: e.target.value })} /></div>
+                <div className="space-y-2"><Label>Background Color <span className="text-xs text-muted-foreground">(banner)</span></Label><Input type="color" value={config.welcome_bg_color || config.primary_color || '#3B82F6'} onChange={(e) => sc({ welcome_bg_color: e.target.value })} /></div>
+                <div className="space-y-2"><Label>Text Color <span className="text-xs text-muted-foreground">(banner)</span></Label><Input type="color" value={config.welcome_text_color || '#FFFFFF'} onChange={(e) => sc({ welcome_text_color: e.target.value })} /></div>
               </div>
             </CardContent>
           )}
