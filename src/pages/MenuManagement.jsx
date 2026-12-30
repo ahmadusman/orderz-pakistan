@@ -110,6 +110,35 @@ export default function MenuManagement() {
     }
   });
 
+  // Delete EVERY product for this vendor in one server-side call. RLS scopes the
+  // delete to this vendor's own items; the explicit id list keeps it to exactly
+  // the products currently loaded here. Categories are left untouched.
+  const deleteAllMutation = useMutation({
+    mutationFn: (ids) => base44.entities.MenuItem.deleteMany({ id: { $in: ids } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['menu-items'] });
+    }
+  });
+
+  const handleDeleteAllProducts = async () => {
+    const ids = allMenuItems.map(i => i.id).filter(Boolean);
+    if (ids.length === 0) return;
+    const ok = await confirmDialog({
+      title: 'Delete ALL products?',
+      body: `This permanently deletes all ${ids.length} product${ids.length > 1 ? 's' : ''} from your menu. Your categories are kept. This cannot be undone.`,
+      tone: 'danger',
+      confirmLabel: `Delete all ${ids.length} product${ids.length > 1 ? 's' : ''}`,
+      cancelLabel: 'Cancel',
+    });
+    if (!ok) return;
+    try {
+      await deleteAllMutation.mutateAsync(ids);
+      toast.success(`Deleted ${ids.length} product${ids.length > 1 ? 's' : ''}.`);
+    } catch (e) {
+      toast.error('Could not delete all products. Please try again.');
+    }
+  };
+
   const [generatingItemId, setGeneratingItemId] = useState(null);
   const [generatingCategoryId, setGeneratingCategoryId] = useState(null);
   const [bulkGenerating, setBulkGenerating] = useState(false);
@@ -295,7 +324,7 @@ export default function MenuManagement() {
             </Button>
           </PhotoMenuImportDialog>
           <MenuItemDialog vendorId={effectiveVendorId} categories={categories}>
-            <Button 
+            <Button
               className="bg-blue-600 hover:bg-blue-700"
 
             >
@@ -303,6 +332,17 @@ export default function MenuManagement() {
               Add Item
             </Button>
           </MenuItemDialog>
+          <Button
+            variant="outline"
+            className="border-red-300 text-red-700 hover:bg-red-50"
+            onClick={handleDeleteAllProducts}
+            disabled={allMenuItems.length === 0 || deleteAllMutation.isPending}
+            title="Delete every product in your menu"
+          >
+            {deleteAllMutation.isPending
+              ? (<><Loader2 className="w-4 h-4 mr-2 animate-spin" />Deleting…</>)
+              : (<><Trash2 className="w-4 h-4 mr-2" />Delete All</>)}
+          </Button>
         </div>
       </div>
 
