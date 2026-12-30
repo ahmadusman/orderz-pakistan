@@ -10,9 +10,7 @@ import { Layers, Plus, Edit2, Upload, X, ChevronUp, ChevronDown, Wand2 } from 'l
 import { base44 } from '@/api/base44Client';
 import { toast, confirmDialog } from '@/lib/dialogs';
 import { BANNER_SIZES } from '@/lib/bannerSize';
-import { usesLayoutVariant, resolveLayoutVariant } from '@/lib/layoutResolver';
-import { CLASSIC_DESIGNS } from '@/lib/classicDesigns';
-import ClassicDesignThumb from '../ClassicDesignThumb';
+import { usesLayoutVariant } from '@/lib/layoutResolver';
 import { ItemsDisplayCard, SpacingCard } from '../AdvancedDesignTabs';
 import PromoBannerEditor from '../PromoBannerEditor';
 import Disclosure from '../Disclosure';
@@ -29,11 +27,6 @@ export default function MenuSection({ config, setConfig, categories, menuItems, 
   // than the shared key (usesLayoutVariant covers both).
   const isFoodgo = usesLayoutVariant(config, 'foodgo');
   const isDrillin = usesLayoutVariant(config, 'drillin');
-  // The Classic design picker (and its Classic-only banner layout + welcome
-  // strip) only apply when the phone menu resolves to Classic, so the card is
-  // shown then and hidden otherwise. Moved here from the Layout step so "how the
-  // menu looks" lives in one place.
-  const mobileIsClassic = resolveLayoutVariant(config, 'mobile') === 'classic';
   // Opting out must clear every surface, or a surviving override keeps the
   // variant alive on one surface after the vendor switched away.
   const switchToClassic = () => sc({ layout_variant: 'classic', web_layout_variant: 'classic', mobile_layout_variant: 'classic' });
@@ -130,77 +123,6 @@ export default function MenuSection({ config, setConfig, categories, menuItems, 
           </div>
         </CardContent>
       </Card>
-
-      {/* Classic design — which version of the Classic phone menu, plus its
-          Classic-only banner layout and welcome strip. Moved here from Layout. */}
-      {mobileIsClassic && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Classic design</CardTitle>
-            <CardDescription>Which version of the Classic phone menu to show. The web menu is unaffected.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              {CLASSIC_DESIGNS.map((d) => {
-                const selected = (config.classic_design || 'original') === d.id;
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => sc({ classic_design: d.id })}
-                    className={`p-2 border-2 rounded-lg text-left transition ${selected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'}`}
-                  >
-                    <ClassicDesignThumb design={d.id} color={config.primary_color} />
-                    <p className="mt-1.5 text-xs font-semibold">{d.label}</p>
-                    <p className="text-[11px] text-gray-500 leading-snug">{d.description}</p>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-xs text-muted-foreground mt-3">
-              <strong>Original</strong> keeps your current classic menu. Designs apply to the mobile/customer app only.
-            </p>
-
-            {/* Banner layout — how Classic Design 1's band lays banners out. */}
-            <div className="mt-4 space-y-2 border-t pt-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold">Banner layout</p>
-                <span className="text-[11px] text-muted-foreground">Phone menu</span>
-              </div>
-              <div role="group" aria-label="Banner layout" className="inline-flex rounded-lg border bg-muted/40 p-0.5">
-                {[
-                  { id: 'horizontal', label: 'Horizontal', w: 20, h: 9 },
-                  { id: 'vertical', label: 'Vertical', w: 10, h: 15 },
-                ].map((option) => {
-                  const active = (config.banner_orientation || 'horizontal') === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => sc({ banner_orientation: option.id })}
-                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`block rounded-[2px] ${active ? 'bg-blue-600' : 'bg-gray-300'}`}
-                        style={{ width: option.w, height: option.h }}
-                      />
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {(config.banner_orientation || 'horizontal') === 'vertical'
-                  ? 'Banners scroll sideways as portrait cards, about two at a time, and never advance on their own.'
-                  : 'Banners are full-width wide slides that advance on their own, with dots underneath.'}
-                {' '}Add or reorder banners under Advanced options below.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Surface-specific (web) menu settings */}
       <Card>
