@@ -57,7 +57,7 @@ export const OPTION_SETS = {
   // 'original' = today's classic menu; 'design1' = the app-style home.
   // The picker renders src/lib/classicDesigns.js — add a design there and
   // register its id here (the resolver validates against this list).
-  classic_design: ['original', 'design1', 'design2', 'spotlight', 'compact', 'gallery', 'rail', 'magazine', 'stories', 'menucard', 'carousel', 'bento', 'ticket', 'tabs', 'lookbook', 'counter', 'pocket', 'split', 'deck', 'market'],
+  classic_design: ['original', 'design1', 'design2', 'spotlight', 'compact', 'gallery', 'rail', 'magazine', 'stories', 'menucard', 'carousel', 'bento', 'ticket', 'tabs', 'lookbook', 'counter', 'pocket', 'split', 'deck', 'market', 'ramadan', 'eidfitr', 'eidadha', 'independence', 'milad', 'shabebarat', 'muharram'],
   // Shape of the Classic Design 1 banner band (banners are Banner records; this
   // only picks how the band lays them out).
   banner_orientation: ['horizontal', 'vertical'],
