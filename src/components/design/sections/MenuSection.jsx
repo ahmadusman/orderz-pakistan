@@ -18,7 +18,6 @@ import PromoBannerEditor from '../PromoBannerEditor';
 import Disclosure from '../Disclosure';
 import { SurfaceControl, SurfaceNote, SurfaceTag } from '../SurfaceControl';
 import { WebMenuCard } from './WebSurfaceCards';
-import WelcomeStripSection from './WelcomeStripSection';
 import DrillInScopeNotice from '../DrillInScopeNotice';
 
 export default function MenuSection({ config, setConfig, categories, menuItems, banners, setBanners, uploading, setUploading, navigate, onWebEdit }) {
@@ -198,11 +197,6 @@ export default function MenuSection({ config, setConfig, categories, menuItems, 
                   : 'Banners are full-width wide slides that advance on their own, with dots underneath.'}
                 {' '}Add or reorder banners under Advanced options below.
               </p>
-            </div>
-
-            {/* Vendor welcome strip — Classic Design 1 only. */}
-            <div className="mt-4 border-t pt-4">
-              <WelcomeStripSection config={config} sc={sc} />
             </div>
           </CardContent>
         </Card>
