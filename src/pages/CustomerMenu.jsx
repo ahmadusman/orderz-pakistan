@@ -73,6 +73,13 @@ import ClassicCarouselMenu, {
   ClassicDesignSplitMenu as ClassicSplitMenu,
   ClassicDesignDeckMenu as ClassicDeckMenu,
   ClassicDesignMarketMenu as ClassicMarketMenu,
+  ClassicDesignRamadanMenu as ClassicRamadanMenu,
+  ClassicDesignEidFitrMenu as ClassicEidFitrMenu,
+  ClassicDesignEidAdhaMenu as ClassicEidAdhaMenu,
+  ClassicDesignIndependenceMenu as ClassicIndependenceMenu,
+  ClassicDesignMiladMenu as ClassicMiladMenu,
+  ClassicDesignShabeBaratMenu as ClassicShabeBaratMenu,
+  ClassicDesignMuharramMenu as ClassicMuharramMenu,
 } from '@/components/classic/ClassicDesignCarouselMenu';
 import SeasonalBanner from '@/components/webmenu/SeasonalBanner';
 import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
@@ -1526,6 +1533,13 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
       split: ClassicSplitMenu,
       deck: ClassicDeckMenu,
       market: ClassicMarketMenu,
+      ramadan: ClassicRamadanMenu,
+      eidfitr: ClassicEidFitrMenu,
+      eidadha: ClassicEidAdhaMenu,
+      independence: ClassicIndependenceMenu,
+      milad: ClassicMiladMenu,
+      shabebarat: ClassicShabeBaratMenu,
+      muharram: ClassicMuharramMenu,
     }[resolveClassicDesign(design)] || null
     : null;
 
