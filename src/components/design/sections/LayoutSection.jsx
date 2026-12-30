@@ -38,7 +38,7 @@ const OPTION_LABELS = {
   layout_mobile_nav_style: { classic: 'Default', floating_pill: 'Floating pill', bottom_bar: 'Bottom bar', none: 'None' },
 };
 
-const VARIANT_LABEL = { classic: 'Classic', drillin: 'Drill-In', foodgo: 'Foodgo', showcase: 'Showcase' };
+const VARIANT_LABEL = { classic: 'Classic', drillin: 'Drill-In', showcase: 'Showcase' };
 
 // `vendor`, `menuItems`, `onPreviewBrand` and `onApplyBrand` power the brand
 // colour + palette controls in the Classic area. They all write the EXISTING
@@ -102,7 +102,6 @@ export default function LayoutSection({ config, setConfig, vendor, menuItems = [
             {[
               { v: 'classic', t: 'Classic', d: 'Single-page menu' },
               { v: 'drillin', t: 'Drill-In', d: 'Home → Categories → Items' },
-              { v: 'foodgo', t: 'Foodgo', d: 'App-style dashboard' },
               // Showcase has no mobile renderer, so it is offered for Web only —
               // choosing it on "Both" sets the web override and leaves the phone
               // menu on its own layout.
