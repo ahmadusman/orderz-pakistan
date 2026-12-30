@@ -1477,8 +1477,9 @@ export default function StandardPOSInterface({
       const p = new URLSearchParams(window.location.search).get('pos');
       if (p === 'v2') { try { localStorage.setItem('of_pos_layout', 'v2'); } catch (e) { /* ignore */ } return true; }
       if (p === 'classic') { try { localStorage.setItem('of_pos_layout', 'classic'); } catch (e) { /* ignore */ } return false; }
-      return localStorage.getItem('of_pos_layout') === 'v2';
-    } catch (e) { return false; }
+      // v2 is the default POS layout: show it unless this device explicitly chose classic.
+      return localStorage.getItem('of_pos_layout') !== 'classic';
+    } catch (e) { return true; }
   })();
 
   if (posLayoutV2) {
