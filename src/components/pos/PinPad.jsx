@@ -10,14 +10,14 @@ export default function PinPad({ onDigit, onDelete, onSubmit, submitDisabled }) 
         <button
           key={n}
           onClick={() => onDigit(n)}
-          className="h-16 rounded-xl bg-gray-800 text-white text-xl font-bold hover:bg-gray-700 active:scale-95 transition border border-gray-700"
+          className="h-16 rounded-xl bg-white text-gray-900 text-xl font-bold hover:bg-gray-100 active:scale-95 transition border border-gray-200 shadow-sm"
         >
           {n}
         </button>
       ))}
       <button
         onClick={onDelete}
-        className="h-16 rounded-xl bg-gray-800/50 text-gray-400 hover:bg-gray-700 active:scale-95 transition flex items-center justify-center border border-gray-700/50"
+        className="h-16 rounded-xl bg-gray-50 text-gray-500 hover:bg-gray-100 active:scale-95 transition flex items-center justify-center border border-gray-200"
       >
         <Delete className="w-5 h-5" />
       </button>
