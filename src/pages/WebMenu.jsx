@@ -44,7 +44,6 @@ import PoweredByOrderFlow from '../components/webmenu/PoweredByOrderFlow';
 import StoreHoursFooter from '../components/webmenu/StoreHoursFooter';
 import WebMenuCheckoutDialog from '../components/webmenu/WebMenuCheckoutDialog';
 import WebMenuHeader from '../components/webmenu/WebMenuHeader';
-import FoodgoMenuLayout from '@/components/foodgo/FoodgoMenuLayout';
 import DrillInMenuLayout from '@/components/drillin/DrillInMenuLayout';
 import ShowcaseMenu from '@/components/webmenu/variants/ShowcaseMenu';
 import ShowcaseDeliveryMap from '@/components/showcase/ShowcaseDeliveryMap';
@@ -1327,58 +1326,6 @@ export default function WebMenu({ previewMode, previewData } = {}) {
     );
   }
 
-  // Premium "Foodgo" layout — app-style menu with a product detail page.
-  // Honours the resolved web variant (override → shared → 'classic').
-  if (webLayoutVariant === 'foodgo') {
-    return (
-      <WebMenuThemeProvider theme={theme}>
-        <FoodgoMenuLayout
-          profile={profile}
-          categories={categories}
-          menuItems={displayMenuItems}
-          currency={currency}
-          isStoreOpen={isStoreOpen}
-          cart={cart}
-          onAddToCart={(item, qty) => { addToCart(item, null, [], qty); }}
-          onOpenCheckout={() => orderingDisabled ? toast.info('🔒 Ordering is disabled for this menu.') : setShowCheckout(true)}
-          orderingDisabled={orderingDisabled}
-          previewMode={previewMode}
-          storeOpenNow={storeOpenNow}
-          distance={distance}
-          deliveryRadius={profile?.vendor_delivery_radius || 5}
-          customerHasLocation={!!customerLocation}
-          user={customerUser}
-        />
-        <WebMenuCheckoutDialog
-          open={showCheckout}
-          onOpenChange={setShowCheckout}
-          cart={cart}
-          updateQuantity={updateQuantity}
-          currency={currency}
-          calculateSubtotal={calculateSubtotal}
-          calculateDeliveryFee={calculateDeliveryFee}
-          calculateTax={calculateTax}
-          calculateTotal={calculateTotal}
-          calculateGiftCardDiscount={calculateGiftCardDiscount}
-          calculateFinalTotal={calculateFinalTotal}
-          appliedGiftCard={appliedGiftCard}
-          setAppliedGiftCard={setAppliedGiftCard}
-          orderForm={orderForm}
-          setOrderForm={setOrderForm}
-          orderType={orderType}
-          advanceMode={advanceMode}
-          profile={profile}
-          vendorId={vendorId}
-          placeOrderMutation={placeOrderMutation}
-          orderingDisabled={orderingDisabled}
-          customerUser={customerUser}
-          outsideDeliveryArea={outsideDeliveryArea}
-          isStoreOpen={isStoreOpen}
-        />
-        {manualPayNode}
-      </WebMenuThemeProvider>
-    );
-  }
 
   // Quick-serve "Drill-In" layout — three-screen flow (Home → Categories →
   // Items) with real history entries. Cart, checkout and pricing stay the
