@@ -61,7 +61,19 @@ import ClassicRailMenu from '@/components/classic/ClassicDesignRailMenu';
 import ClassicMagazineMenu from '@/components/classic/ClassicDesignMagazineMenu';
 import ClassicStoriesMenu from '@/components/classic/ClassicDesignStoriesMenu';
 import ClassicMenuCardMenu from '@/components/classic/ClassicDesignMenuCardMenu';
-import ClassicCarouselMenu from '@/components/classic/ClassicDesignCarouselMenu';
+// The 9 newest classic designs are bundled into the Carousel file (Base44's
+// editor can't create new files), so they're imported as named exports from it.
+import ClassicCarouselMenu, {
+  ClassicDesignBentoMenu as ClassicBentoMenu,
+  ClassicDesignTicketMenu as ClassicTicketMenu,
+  ClassicDesignTabsMenu as ClassicTabsMenu,
+  ClassicDesignLookbookMenu as ClassicLookbookMenu,
+  ClassicDesignCounterMenu as ClassicCounterMenu,
+  ClassicDesignPocketMenu as ClassicPocketMenu,
+  ClassicDesignSplitMenu as ClassicSplitMenu,
+  ClassicDesignDeckMenu as ClassicDeckMenu,
+  ClassicDesignMarketMenu as ClassicMarketMenu,
+} from '@/components/classic/ClassicDesignCarouselMenu';
 import SeasonalBanner from '@/components/webmenu/SeasonalBanner';
 import CustomerWelcomeLine from '@/components/menu/CustomerWelcomeLine';
 import OrderTypeSelector from '@/components/menu/OrderTypeSelector';
@@ -1505,6 +1517,15 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
       stories: ClassicStoriesMenu,
       menucard: ClassicMenuCardMenu,
       carousel: ClassicCarouselMenu,
+      bento: ClassicBentoMenu,
+      ticket: ClassicTicketMenu,
+      tabs: ClassicTabsMenu,
+      lookbook: ClassicLookbookMenu,
+      counter: ClassicCounterMenu,
+      pocket: ClassicPocketMenu,
+      split: ClassicSplitMenu,
+      deck: ClassicDeckMenu,
+      market: ClassicMarketMenu,
     }[resolveClassicDesign(design)] || null
     : null;
 
