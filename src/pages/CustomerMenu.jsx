@@ -37,7 +37,6 @@ import PushNotificationManager from '../components/notifications/PushNotificatio
 import ScheduledOrderPicker from '../components/checkout/ScheduledOrderPicker';import CategoryTabBar from '@/components/menu/CategoryTabBar';import PromoBannerCountdown from '@/components/menu/PromoBannerCountdown';import ItemDetailDialog from '@/components/menu/ItemDetailDialog';import FeaturedItemCard from '@/components/menu/FeaturedItemCard';import FeaturedStoryCard from '@/components/menu/FeaturedStoryCard';import PoweredByOrderFlow from '../components/webmenu/PoweredByOrderFlow';
 import MenuSkeleton from '@/components/webmenu/MenuSkeleton';
 import OperatingWindowBadge from '@/components/webmenu/OperatingWindowBadge';
-import FoodgoMenuLayout from '@/components/foodgo/FoodgoMenuLayout';
 import DrillInMenuLayout from '@/components/drillin/DrillInMenuLayout';
 import CustomerMenuFooterNav from '@/components/webmenu/CustomerMenuFooterNav';
 import useTablesideSession from '@/hooks/useTablesideSession';
@@ -1413,48 +1412,6 @@ export default function CustomerMenu({ previewMode, previewData, surface = 'app'
     />
   ) : null;
 
-  // Premium "Foodgo" layout — bespoke app-style menu with a product detail page
-  // Table QR links always open the streamlined table surface below — the
-  // Foodgo / Drill-In app-style variants are full-menu-app experiences.
-  if (mobileLayoutVariant === 'foodgo' && !tableId) {
-    return (
-      <WebMenuThemeProvider theme={theme}>
-        <OfflineBanner />
-        {isUnclaimed && <UnclaimedBanner />}
-        {profile && !isWebSurface && <PWAManifestGenerator vendor={profile} pwaConfig={profile.pwa_config} previewMode={previewMode} />}
-        {branchSwitch}
-        {orderTypeIndicator}
-        <FoodgoMenuLayout
-          profile={profile}
-          categories={categories}
-          menuItems={menuItems}
-          currency={currency}
-          isStoreOpen={isStoreOpen}
-          storeOpenNow={isStoreOpen}
-          distance={distanceFromRestaurant}
-          deliveryRadius={profile?.vendor_delivery_radius || 5}
-          customerHasLocation={!!customerLocation}
-          previewMode={previewMode}
-          orderingDisabled={isUnclaimed}
-          cart={cart}
-          onAddToCart={(item, qty) => {
-            if (!isStoreOpen) { toast.error('⏰ Store is currently closed. Please come back during our operating hours!'); return; }
-            addToCart(item, null, [], qty);
-          }}
-          onOpenCheckout={() => openCheckout()}
-          user={currentUser}
-        />
-        <CustomerCheckoutDialog
-          open={showCheckout}
-          onOpenChange={setShowCheckout}
-          {...checkoutProps}
-        />
-        {manualPayNode}
-        {/* Keeps the last menu item clear of the pinned order-type pill. */}
-        {!tableId && <OrderTypeIndicatorSpacer />}
-      </WebMenuThemeProvider>
-    );
-  }
 
   // Quick-serve "Drill-In" layout — three-screen flow (Home → Categories →
   // Items) with real history entries and deep-linkable categories. Cart,
