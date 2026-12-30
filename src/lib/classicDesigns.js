@@ -65,6 +65,51 @@ export const CLASSIC_DESIGNS = [
     label: 'Carousel',
     description: 'Streaming-style rows: a swipeable strip of small cards per category.',
   },
+  {
+    id: 'bento',
+    label: 'Bento',
+    description: 'Mixed-size tile grid; featured dishes span larger hero tiles.',
+  },
+  {
+    id: 'ticket',
+    label: 'Ticket',
+    description: 'Receipt look: monospace line items with dotted price leaders.',
+  },
+  {
+    id: 'tabs',
+    label: 'Tabs',
+    description: 'Top category tabs swap to that category in a two-column grid.',
+  },
+  {
+    id: 'lookbook',
+    label: 'Lookbook',
+    description: 'Full-bleed cinematic photo cards, one per dish, text overlaid.',
+  },
+  {
+    id: 'counter',
+    label: 'Counter',
+    description: 'Bold quick-service board: big headers and price-leader rows.',
+  },
+  {
+    id: 'pocket',
+    label: 'Pocket',
+    description: 'Airy, text-first list — no photos, generous whitespace.',
+  },
+  {
+    id: 'split',
+    label: 'Split',
+    description: 'Sticky category rail on the left, item cards scrolling on the right.',
+  },
+  {
+    id: 'deck',
+    label: 'Deck',
+    description: 'Each category as its own rounded, coloured-header card.',
+  },
+  {
+    id: 'market',
+    label: 'Market',
+    description: 'Wholesome rounded cards on soft tinted bands; badges front and centre.',
+  },
 ];
 
 export const CLASSIC_DESIGN_IDS = CLASSIC_DESIGNS.map((d) => d.id);
