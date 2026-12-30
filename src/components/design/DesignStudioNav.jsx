@@ -1,32 +1,35 @@
 import React from 'react';
-import { Sparkles, Palette, Image as ImageIcon, Layout as LayoutIcon, Smartphone, Home as HomeIcon, Tag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+// The Design Studio setup flow, in order. Each entry is one step; the step
+// number shown to the vendor is the item's position at render time, so the
+// conditional "Home Page" step below renumbers everything after it automatically.
 const SECTIONS = [
-  { value: 'templates', icon: Sparkles, label: 'Templates', subtitle: 'Start from a ready-made design' },
-  { value: 'brand', icon: Palette, label: 'Brand', subtitle: 'Your logo, colours and fonts' },
-  { value: 'header', icon: ImageIcon, label: 'Header', subtitle: 'The top of your menu' },
-  { value: 'menu', icon: LayoutIcon, label: 'Menu', subtitle: 'How your food is displayed' },
-  { value: 'app', icon: Smartphone, label: 'App', subtitle: 'Splash screen and navigation' },
-  { value: 'layout', icon: LayoutIcon, label: 'Layout', subtitle: 'Menu layout variants' },
-  { value: 'deals', icon: Tag, label: 'Deals', subtitle: 'Offers band on the phone menu' },
-  { value: 'banners', icon: ImageIcon, label: 'Banners', subtitle: 'Banner band on the phone menu' },
+  { value: 'templates', label: 'Start', subtitle: 'Pick a design to begin' },
+  { value: 'layout', label: 'Layout', subtitle: 'Your menu style — web & phone' },
+  { value: 'brand', label: 'Brand', subtitle: 'Logo, colours and fonts' },
+  { value: 'menu', label: 'Menu', subtitle: 'How your dishes are shown' },
+  { value: 'header', label: 'Header', subtitle: 'The top of your menu' },
+  { value: 'deals', label: 'Deals', subtitle: 'Your offers band' },
+  { value: 'banners', label: 'Banners', subtitle: 'Your banner images' },
+  { value: 'app', label: 'App', subtitle: 'Splash, bottom bar & search' },
 ];
 
-// 5-item left rail. Collapses to a horizontal scrolling tab bar on narrow screens.
-// `dirty` is a Set of section values with unsaved edits.
+// Numbered left rail (a setup stepper). Collapses to a horizontal scrolling bar
+// on narrow screens. `dirty` is a Set of section values with unsaved edits.
 export default function DesignStudioNav({ active, onSelect, dirty = new Set(), showHomePage = false }) {
-  // "Home Page" appears only when the resolved variant for the active preview
-  // surface is Drill-In (see DesignStudio — usesLayoutVariant gating).
+  // "Home Page" (Drill-In home blocks) appears only when the resolved variant
+  // for the active preview surface is Drill-In. Inserted just before "App" so
+  // it sits with the promotions-style steps; everything after it renumbers.
   const sections = showHomePage
-    ? [...SECTIONS.slice(0, 5), { value: 'homepage', icon: HomeIcon, label: 'Home Page', subtitle: 'Drill-In home blocks' }, ...SECTIONS.slice(5)]
+    ? [...SECTIONS.slice(0, 7), { value: 'homepage', label: 'Home Page', subtitle: 'Drill-In home blocks' }, ...SECTIONS.slice(7)]
     : SECTIONS;
   return (
     <nav
-      aria-label="Design Studio sections"
+      aria-label="Design Studio steps"
       className="flex lg:flex-col w-full lg:w-56 shrink-0 gap-1 lg:gap-0.5 overflow-x-auto lg:overflow-y-auto lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] bg-muted/40 lg:bg-transparent rounded-lg p-1.5 lg:p-2"
     >
-      {sections.map((s) => {
+      {sections.map((s, idx) => {
         const isActive = active === s.value;
         const isDirty = dirty.has(s.value);
         return (
@@ -41,7 +44,16 @@ export default function DesignStudioNav({ active, onSelect, dirty = new Set(), s
                 : 'text-gray-600 hover:bg-muted hover:text-gray-900'
             )}
           >
-            <s.icon className="w-4 h-4 shrink-0" />
+            <span
+              className={cn(
+                'grid place-items-center w-6 h-6 rounded-full text-xs font-semibold shrink-0',
+                isActive
+                  ? 'bg-primary-foreground text-primary'
+                  : 'bg-muted text-gray-500 group-hover:bg-gray-200 group-hover:text-gray-700'
+              )}
+            >
+              {idx + 1}
+            </span>
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-medium">{s.label}</span>
               <span className={cn('hidden lg:block text-[11px]', isActive ? 'text-primary-foreground/80' : 'text-gray-400')}>
