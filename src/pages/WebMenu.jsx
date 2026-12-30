@@ -81,7 +81,16 @@ function detectPhoneViewport(previewMode) {
   if (previewMode || typeof window === 'undefined') return false;
   if (window.innerWidth < 768) return true;
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
-  return /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|BB10|Opera Mini|IEMobile/i.test(ua);
+  if (/iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|BB10|Opera Mini|IEMobile/i.test(ua)) return true;
+  // iOS Home-Screen PWAs report a desktop-ish *layout* viewport (window.innerWidth)
+  // at first paint, so a phone there can slip past the width + UA checks above and
+  // wrongly get the desktop web menu. The physical screen is immune to that quirk:
+  // a device whose SHORTER screen side is < 500px is a phone (tablets and laptops
+  // have a larger short side, so iPad and desktop stay on the web layout) — hand it
+  // the mobile surface.
+  const scr = (typeof window.screen === 'object' && window.screen) || null;
+  if (scr && Math.min(scr.width || Infinity, scr.height || Infinity) < 500) return true;
+  return false;
 }
 
 // Storefront web layout — a full-width DESKTOP layout. Self-contained: it ships
