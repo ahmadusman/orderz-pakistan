@@ -6,8 +6,6 @@ import { CLASSIC_DESIGNS } from '@/lib/classicDesigns';
 import ClassicDesignThumb from '../ClassicDesignThumb';
 import Wireframe from '../Wireframe';
 import DrillInScopeNotice from '../DrillInScopeNotice';
-import BrandColorControl from './BrandColorControl';
-import AiPaletteGenerator from './AiPaletteGenerator';
 import WelcomeStripSection from './WelcomeStripSection';
 import BranchesSection from './BranchesSection';
 
@@ -39,11 +37,9 @@ const OPTION_LABELS = {
 
 const VARIANT_LABEL = { classic: 'Classic', drillin: 'Drill-In', showcase: 'Showcase' };
 
-// `vendor`, `menuItems`, `onPreviewBrand` and `onApplyBrand` power the brand
-// colour + palette controls in the Classic area. They all write the EXISTING
-// `primary_color` (one source of truth for every layout); the preview handlers
-// reuse the Design Studio's own phone preview, so nothing new renders a menu.
-export default function LayoutSection({ config, setConfig, vendor, menuItems = [], onPreviewBrand, onApplyBrand }) {
+// Brand colour + AI palette now live only in the Brand step (single source of
+// truth for `primary_color`), so they are no longer duplicated here.
+export default function LayoutSection({ config, setConfig }) {
   const sc = (patch) => setConfig({ ...config, ...patch });
   // Surface selector for the Layout Template picker. 'both' writes the shared
   // layout_variant; 'web'/'mobile' write the matching override (resolution:
@@ -225,24 +221,6 @@ export default function LayoutSection({ config, setConfig, vendor, menuItems = [
               </p>
             </div>
           )}
-
-          {/* Brand colour + palette. Surfaced here because this is where a
-              vendor is looking at how the menu looks — but the colour written
-              is the app's primary brand colour, so Classic, Foodgo and the web
-              menu all reskin from it. */}
-          <div className="mt-4 space-y-3 border-t pt-4">
-            <BrandColorControl
-              value={config.primary_color}
-              onChange={(hex) => sc({ primary_color: hex })}
-            />
-            <AiPaletteGenerator
-              vendor={vendor}
-              menuItems={menuItems}
-              config={config}
-              onPreview={onPreviewBrand}
-              onApply={onApplyBrand}
-            />
-          </div>
 
           {/* Vendor welcome strip — Classic Design 1 only. Sits in the brand
               header between the customer address and the search bar; the phone
