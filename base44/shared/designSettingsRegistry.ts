@@ -81,7 +81,7 @@ export const OPTION_SETS = {
   // src/components/classic/ClassicDesign1Menu.jsx. The selectable list lives
   // in src/lib/classicDesigns.js — a new design means a new component plus one
   // id here and one entry there (resolveClassicDesign validates against this).
-  classic_design: ['original', 'design1', 'design2', 'spotlight', 'compact', 'gallery', 'rail', 'magazine', 'stories', 'menucard', 'carousel', 'bento', 'ticket', 'tabs', 'lookbook', 'counter', 'pocket', 'split', 'deck', 'market'],
+  classic_design: ['original', 'design1', 'design2', 'spotlight', 'compact', 'gallery', 'rail', 'magazine', 'stories', 'menucard', 'carousel', 'bento', 'ticket', 'tabs', 'lookbook', 'counter', 'pocket', 'split', 'deck', 'market', 'ramadan', 'eidfitr', 'eidadha', 'independence', 'milad', 'shabebarat', 'muharram'],
   // Shape of the Classic Design 1 banner band (banners come from the Banner
   // entity; this only picks how that band lays them out).
   banner_orientation: ['horizontal', 'vertical'],
