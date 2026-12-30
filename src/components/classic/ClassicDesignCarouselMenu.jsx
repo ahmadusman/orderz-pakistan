@@ -4,6 +4,7 @@ import ClassicBanner from './shell/ClassicBanner';
 import { EmptyMenu } from './shell/classicBodyParts';
 import { AddButton, ItemPrice, ItemPhoto, ItemTags, displayPrice, formatMoney } from './classicDesignParts';
 import ClassicCategoryChips, { categorySectionId, scrollToCategory } from './shell/ClassicCategoryChips';
+import { normalizeFooterItems } from '@/lib/footerNavItems';
 
 // Carousel — streaming-app discovery: one row per category (name on the left,
 // the dish count on the right) over a horizontal, swipeable strip of small
