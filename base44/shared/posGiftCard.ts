@@ -80,8 +80,21 @@ export async function validateGiftCardForSale(
   }
 
   const gc = cards[0];
-  if (gc.vendor_id !== opts.vendor_id && !gc.is_multi_branch) {
-    return { ok: false, status: 403, error: 'This gift card can only be used at the issuing store.' };
+  if (gc.vendor_id !== opts.vendor_id) {
+    if (!gc.is_multi_branch) {
+      return { ok: false, status: 403, error: 'This gift card can only be used at the issuing store.' };
+    }
+    // C1: a multi-branch card is valid only within its own restaurant group,
+    // never at an unrelated store on the platform.
+    const [issuerProfiles, storeProfiles] = await Promise.all([
+      base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: gc.vendor_id }),
+      base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: opts.vendor_id }),
+    ]);
+    const issuerGroup = issuerProfiles[0]?.group_id || null;
+    const storeGroup = storeProfiles[0]?.group_id || null;
+    if (!issuerGroup || !storeGroup || issuerGroup !== storeGroup) {
+      return { ok: false, status: 403, error: 'This gift card can only be used at its own store or group.' };
+    }
   }
   if (gc.status === 'cancelled') {
     return { ok: false, status: 400, error: 'This gift card has been cancelled.' };
