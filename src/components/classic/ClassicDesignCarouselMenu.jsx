@@ -757,10 +757,10 @@ const OCCASIONS = {
     footerGreeting: 'Eid Milad-un-Nabi', footerSub: 'Peace and blessings upon you',
   },
   shabebarat: {
-    label: 'Shab-e-Barat', motif: 'mosque', tone: 'solemn',
-    primary: '#272561', primary2: '#1A1945', accent: '#C7CBE6',
-    greeting: 'Shab-e-Barat', sub: 'A blessed night of prayer & forgiveness',
-    footerGreeting: 'Shab-e-Barat Mubarak', footerSub: 'May your prayers be accepted',
+    label: 'Shab-e-Qadar', motif: 'mosque', tone: 'solemn',
+    primary: '#1B2A5E', primary2: '#0F1A3C', accent: '#E8C66A',
+    greeting: 'Shab-e-Qadar', sub: 'Laylat al-Qadr — the Night of Power',
+    footerGreeting: 'Shab-e-Qadar Mubarak', footerSub: 'Better than a thousand months',
   },
   muharram: {
     label: 'Muharram', motif: 'mosque', tone: 'mourning',
