@@ -9,7 +9,14 @@
     "group_id": {
       "type": "string",
       "default": "",
-      "description": "Admin-assigned Restaurant Group id (grp_...). Vendors sharing the same NON-EMPTY group_id form one pool: the loyalty program + reward catalog, each customer's loyalty wallet, gift cards and the customer CRM are keyed by this group (see base44/shared/restaurantGroup.ts). Empty = standalone, which behaves exactly as before. Written ONLY by the admin-only manageRestaurantGroup function - never accepted from a vendor, customer, order or loyalty request body. Two unrelated stores are never pooled by name: only by this id."
+      "description": "Admin-assigned Restaurant Group id (grp_...). Vendors sharing the same NON-EMPTY group_id form one pool: the loyalty program + reward catalog, each customer's loyalty wallet, gift cards and the customer CRM are keyed by this group (see base44/shared/restaurantGroup.ts). Empty = standalone, which behaves exactly as before. Written ONLY by the admin-only manageRestaurantGroup function - never accepted from a vendor, customer, order or loyalty request body. Two unrelated stores are never pooled by name: only by this id.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "design_role": {
       "type": "string",
@@ -22,22 +29,50 @@
         "blue",
         "gray"
       ],
-      "description": "This store's part in its group's design: 'master' controls the design for the whole group, 'clone' only receives it. Written by cloneVendor (source stays/promoted to master, the new branch is a clone)."
+      "description": "This store's part in its group's design: 'master' controls the design for the whole group, 'clone' only receives it. Written by cloneVendor (source stays/promoted to master, the new branch is a clone).",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "design_locked": {
       "type": "boolean",
       "default": false,
-      "description": "When true this store cannot edit, save, publish, apply or schedule any design: its look is managed by the group's main store and arrives through the group-wide apply. Enforced server-side (applyVendorTemplate, manageVendorTemplate, sanitizeDesignConfig), not only in the Design Studio UI."
+      "description": "When true this store cannot edit, save, publish, apply or schedule any design: its look is managed by the group's main store and arrives through the group-wide apply. Enforced server-side (applyVendorTemplate, manageVendorTemplate, sanitizeDesignConfig), not only in the Design Studio UI.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "cloned_from_vendor_id": {
       "type": "string",
       "default": "",
-      "description": "Vendor this listing was CLONED from (cloneVendor writes it on the new clone). Lineage only: the clone stays an independent store with its own menu, orders and money \u2014 nothing is merged or shared because of this field. Empty for a store that was not cloned. Declared here because the DB drops undeclared keys on write."
+      "description": "Vendor this listing was CLONED from (cloneVendor writes it on the new clone). Lineage only: the clone stays an independent store with its own menu, orders and money \u2014 nothing is merged or shared because of this field. Empty for a store that was not cloned. Declared here because the DB drops undeclared keys on write.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "store_family_id": {
       "type": "string",
       "default": "",
-      "description": "Store-family id grouping a source store with its clones: every member carries the SAME id, which equals the ORIGINAL store's own vendor_id. Written at clone time (cloneVendor sets it on the clone and, on the first clone, on the source too) or by an admin one-time 'Link to family' backfill. Display/grouping only \u2014 each member keeps its own menu, orders, loyalty and gift cards. For loyalty pooling the family must additionally be given one group_id (manageRestaurantGroup). Declared here because the DB drops undeclared keys on write."
+      "description": "Store-family id grouping a source store with its clones: every member carries the SAME id, which equals the ORIGINAL store's own vendor_id. Written at clone time (cloneVendor sets it on the clone and, on the first clone, on the source too) or by an admin one-time 'Link to family' backfill. Display/grouping only \u2014 each member keeps its own menu, orders, loyalty and gift cards. For loyalty pooling the family must additionally be given one group_id (manageRestaurantGroup). Declared here because the DB drops undeclared keys on write.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "is_preview_mode": {
       "type": "boolean",
@@ -52,16 +87,37 @@
         "pending"
       ],
       "default": "claimed",
-      "description": "Whether this restaurant listing has been claimed by its owner. Admin-created listings start as 'unclaimed' until a vendor claims them."
+      "description": "Whether this restaurant listing has been claimed by its owner. Admin-created listings start as 'unclaimed' until a vendor claims them.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "claimed_date": {
       "type": "string",
-      "description": "ISO timestamp of when the listing was claimed by its owner"
+      "description": "ISO timestamp of when the listing was claimed by its owner",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "is_admin_created": {
       "type": "boolean",
       "default": false,
-      "description": "Whether this restaurant was created by an admin (not self-registered by the vendor)"
+      "description": "Whether this restaurant was created by an admin (not self-registered by the vendor)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "vendor_slug": {
       "type": "string",
