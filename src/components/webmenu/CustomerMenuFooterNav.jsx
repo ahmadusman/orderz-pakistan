@@ -159,6 +159,8 @@ export default function CustomerMenuFooterNav({
   if (barStyle === 'festive') {
     const fbg = design?.footer_bg_color || '#103026';
     const fgold = design?.footer_active_color || '#e3c069';
+    const festiveChips = design?.festive_chips === true;   // backing disc behind side icons (for full-colour art)
+    const festiveClip = design?.festive_clip_cart === true; // clip the centre cart image to a clean circle
     const labelFont = 'system-ui, -apple-system, "Segoe UI", sans-serif';
     const iconUrl = (it) => (it && it.icon && it.icon.type === 'upload' && it.icon.url ? it.icon.url : null);
     const cartItem = items.find((it) => it.system === 'cart');
@@ -172,9 +174,84 @@ export default function CustomerMenuFooterNav({
       if (e.preventDefault) e.preventDefault();
       runItem(item);
     };
+    const frame = design?.festive_frame || 'notch';
+    const labelColor = design?.festive_label_color || fgold;
+    if (frame === 'image') {
+      // Pixel-exact frame: the whole bar is a supplied image; invisible tap
+      // zones over the five slots drive the same runItem routing.
+      const barImg = design?.festive_bar_image;
+      festiveBar = (
+        <div className="fixed bottom-0 left-0 right-0 z-50" style={{ pointerEvents: 'none', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+          <div style={{ position: 'relative', maxWidth: 480, margin: '0 auto' }}>
+            {barImg && <img src={barImg} alt="" style={{ display: 'block', width: '100%', pointerEvents: 'none' }} />}
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', display: 'flex', pointerEvents: 'none' }}>
+              {items.slice(0, 5).map((item) => (
+                <button key={item.id} aria-label={item.label} onClick={() => runItem(item)} style={{ flex: 1, background: 'transparent', border: 0, padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} />
+              ))}
+            </div>
+            {cart.length > 0 && (
+              <div style={{ position: 'absolute', left: '56.5%', top: '7%', minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: fgold, color: '#13321f', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                {cart.length}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    } else if (frame === 'arch') {
+      // Onion-dome (mihrab) frame: a frosted panel with a glowing gold arch
+      // cradling the cart at the centre (Eid-ul-Fitr style).
+      const ARCH = 'M180 72 C170 58 170 44 184 32 C196 22 210 18 220 6 C230 18 244 22 256 32 C270 44 270 58 260 72 Z';
+      festiveBar = (
+        <div className="fixed bottom-0 left-0 right-0 z-50" style={{ pointerEvents: 'none', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+          <svg viewBox="0 0 440 158" width="100%" preserveAspectRatio="xMidYMax meet" style={{ display: 'block', maxWidth: 480, margin: '0 auto' }}>
+            <defs>
+              <radialGradient id="festiveGlow" cx="50%" cy="46%" r="55%">
+                <stop offset="0" stopColor={fgold} stopOpacity="0.8" />
+                <stop offset="55%" stopColor={fgold} stopOpacity="0.25" />
+                <stop offset="100%" stopColor={fgold} stopOpacity="0" />
+              </radialGradient>
+              <linearGradient id="festiveArchFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#fbeec0" stopOpacity="0.25" />
+                <stop offset="1" stopColor={fgold} stopOpacity="0.55" />
+              </linearGradient>
+              <clipPath id="festiveArchClip"><path d={ARCH} /></clipPath>
+            </defs>
+            <rect x="10" y="70" width="420" height="80" rx="24" fill={fbg} fillOpacity="0.95" stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" style={{ pointerEvents: 'auto' }} />
+            <ellipse cx="220" cy="46" rx="78" ry="60" fill="url(#festiveGlow)" style={{ pointerEvents: 'none' }} />
+            <path d={ARCH} fill="url(#festiveArchFill)" style={{ pointerEvents: 'none' }} />
+            {sideItems.map((item, i) => {
+              const url = iconUrl(item);
+              const x = sideX[i];
+              return (
+                <g key={item.id} role="button" tabIndex={0} aria-label={item.label} style={{ cursor: 'pointer', pointerEvents: 'auto' }} onClick={activate(item)} onKeyDown={activate(item)}>
+                  <rect x={x - 28} y="74" width="56" height="64" fill="transparent" />
+                  {festiveChips && <circle cx={x} cy="103" r="21" fill="rgba(255,255,255,0.12)" stroke={fgold} strokeWidth="1" strokeOpacity="0.5" />}
+                  {url && <image href={url} x={x - 17} y="86" width="34" height="34" />}
+                  {showLabels && <text x={x} y="138" textAnchor="middle" fill={labelColor} fontFamily={labelFont} fontSize="12" fontWeight="600">{item.label}</text>}
+                </g>
+              );
+            })}
+            {cartItem && (
+              <g role="button" tabIndex={0} aria-label={cartItem.label} style={{ cursor: 'pointer', pointerEvents: 'auto' }} onClick={activate(cartItem)} onKeyDown={activate(cartItem)}>
+                {iconUrl(cartItem) && <image href={iconUrl(cartItem)} x="184" y="14" width="72" height="72" clipPath="url(#festiveArchClip)" />}
+                <path d={ARCH} fill="none" stroke={fgold} strokeWidth="2.5" style={{ pointerEvents: 'none' }} />
+                {showLabels && <text x="220" y="138" textAnchor="middle" fill={labelColor} fontFamily={labelFont} fontSize="12" fontWeight="800">{cartItem.label}</text>}
+                {cart.length > 0 && (
+                  <g>
+                    <circle cx="250" cy="20" r="10" fill={fgold} />
+                    <text x="250" y="24" textAnchor="middle" fontFamily={labelFont} fontSize="12" fontWeight="700" fill="#13321f">{cart.length}</text>
+                  </g>
+                )}
+              </g>
+            )}
+          </svg>
+        </div>
+      );
+    } else {
     festiveBar = (
       <div className="fixed bottom-0 left-0 right-0 z-50" style={{ pointerEvents: 'none', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
         <svg viewBox="0 0 440 168" width="100%" preserveAspectRatio="xMidYMax meet" style={{ display: 'block', maxWidth: 480, margin: '0 auto' }}>
+          {festiveClip && (<defs><clipPath id="festiveCartClip"><circle cx="220" cy="54" r="33" /></clipPath></defs>)}
           <path
             d="M34 60 L172 60 C196 60 196 94 220 94 C244 94 244 60 268 60 L406 60 Q430 60 430 84 L430 132 Q430 156 406 156 L34 156 Q10 156 10 132 L10 84 Q10 60 34 60 Z"
             fill={fbg} stroke={fgold} strokeWidth="1.4" strokeOpacity="0.7" style={{ pointerEvents: 'auto' }}
@@ -195,6 +272,7 @@ export default function CustomerMenuFooterNav({
                  style={{ cursor: 'pointer', pointerEvents: 'auto' }}
                  onClick={activate(item)} onKeyDown={activate(item)}>
                 <rect x={x - 28} y="62" width="56" height="66" fill="transparent" />
+                {festiveChips && <circle cx={x} cy="92" r="20" fill="rgba(255,255,255,0.10)" stroke={fgold} strokeWidth="1" strokeOpacity="0.5" />}
                 {url && <image href={url} x={x - 16} y="76" width="32" height="32" />}
                 {showLabels && <text x={x} y="130" textAnchor="middle" fill={fgold} fontFamily={labelFont} fontSize="12" fontWeight="600">{item.label}</text>}
               </g>
@@ -205,7 +283,10 @@ export default function CustomerMenuFooterNav({
                style={{ cursor: 'pointer', pointerEvents: 'auto' }}
                onClick={activate(cartItem)} onKeyDown={activate(cartItem)}>
               <circle cx="220" cy="54" r="34" fill="rgba(0,0,0,0.28)" />
-              {iconUrl(cartItem) && <image href={iconUrl(cartItem)} x="182" y="16" width="76" height="76" />}
+              {iconUrl(cartItem) && (
+                <image href={iconUrl(cartItem)} x="182" y="16" width="76" height="76" clipPath={festiveClip ? 'url(#festiveCartClip)' : undefined} />
+              )}
+              {festiveClip && <circle cx="220" cy="54" r="33" fill="none" stroke={fgold} strokeWidth="2" />}
               {showLabels && <text x="220" y="130" textAnchor="middle" fill={fgold} fontFamily={labelFont} fontSize="12" fontWeight="800">{cartItem.label}</text>}
               {cart.length > 0 && (
                 <g>
@@ -218,6 +299,7 @@ export default function CustomerMenuFooterNav({
         </svg>
       </div>
     );
+    }
   }
 
   return (
