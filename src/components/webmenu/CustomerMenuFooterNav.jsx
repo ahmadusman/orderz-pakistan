@@ -204,7 +204,7 @@ export default function CustomerMenuFooterNav({
             <g role="button" tabIndex={0} aria-label={cartItem.label}
                style={{ cursor: 'pointer', pointerEvents: 'auto' }}
                onClick={activate(cartItem)} onKeyDown={activate(cartItem)}>
-              <circle cx="220" cy="54" r="34" fill="#0c2a1c" />
+              <circle cx="220" cy="54" r="34" fill="rgba(0,0,0,0.28)" />
               {iconUrl(cartItem) && <image href={iconUrl(cartItem)} x="182" y="16" width="76" height="76" />}
               {showLabels && <text x="220" y="130" textAnchor="middle" fill={fgold} fontFamily={labelFont} fontSize="12" fontWeight="800">{cartItem.label}</text>}
               {cart.length > 0 && (
