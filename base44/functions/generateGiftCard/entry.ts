@@ -6,6 +6,19 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
+    // C1: only real vendors (or admins) may issue gift cards — not arbitrary
+    // signed-in customers. Otherwise a customer could mint a high-balance,
+    // multi-branch card and spend it at a real store's POS.
+    const isAdmin = user.role === 'admin';
+    let isVendor = false;
+    if (!isAdmin) {
+      const ownProfiles = await base44.asServiceRole.entities.PublicVendorProfile.filter({ vendor_id: user.id });
+      isVendor = Array.isArray(ownProfiles) && ownProfiles.length > 0;
+    }
+    if (!isAdmin && !isVendor) {
+      return Response.json({ error: 'Only a store can issue gift cards.' }, { status: 403 });
+    }
+
     const body = await req.json();
     const {
       initial_balance,
@@ -59,7 +72,7 @@ Deno.serve(async (req) => {
         currency: vendorCurrency,
         status: 'active',
         expiry_date: expiry_date || null,
-        is_multi_branch: is_multi_branch !== false,
+        is_multi_branch: is_multi_branch === true,
         created_by_branch_id: created_by_branch_id || null,
         customer_name: customer_name || '',
         customer_email: customer_email || '',
