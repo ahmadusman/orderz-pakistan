@@ -141,8 +141,8 @@ export const CLASSIC_DESIGNS = [
   },
   {
     id: 'shabebarat',
-    label: 'Shab-e-Barat',
-    description: 'Gentle night-sky indigo & silver for a blessed night of prayer.',
+    label: 'Shab-e-Qadar',
+    description: 'Deep night-sky navy & gold for Laylat al-Qadr, the Night of Power.',
   },
   {
     id: 'muharram',
