@@ -82,6 +82,7 @@ Deno.serve(async (req) => {
       });
       return resolvePlatformSettings(all);
     }
+    
 
     // Server-side POS entitlement gate. A client route guard is bypassable by
     // calling this function directly; this check ensures a vendor whose plan
