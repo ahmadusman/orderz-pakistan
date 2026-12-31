@@ -150,6 +150,76 @@ export default function CustomerMenuFooterNav({
     ? 'var(--of-color-success)'
     : 'var(--of-color-text-muted)');
 
+  // ── Festive ornate bar (occasion designs) ──────────────────────────────────
+  // A green-glass panel with gold filigree corners and a centre notch cradling
+  // an ornate cart medallion. Reuses the same items + runItem routing + cart
+  // badge as every other style; colours come from footer_bg_color (panel) and
+  // footer_active_color (gold). Icons are the items' own uploaded images.
+  let festiveBar = null;
+  if (barStyle === 'festive') {
+    const fbg = design?.footer_bg_color || '#103026';
+    const fgold = design?.footer_active_color || '#e3c069';
+    const labelFont = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+    const iconUrl = (it) => (it && it.icon && it.icon.type === 'upload' && it.icon.url ? it.icon.url : null);
+    const cartItem = items.find((it) => it.system === 'cart');
+    const sideItems = items.filter((it) => it.system !== 'cart').slice(0, 4);
+    const sideX = sideItems.length === 4
+      ? [55, 140, 300, 385]
+      : sideItems.map((_, i) => (sideItems.length <= 1 ? 110 : 40 + (360 / (sideItems.length - 1)) * i));
+    const flourishes = ['translate(22 72)', 'translate(418 72) scale(-1 1)', 'translate(22 148) scale(1 -1)', 'translate(418 148) scale(-1 -1)'];
+    const activate = (item) => (e) => {
+      if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.preventDefault) e.preventDefault();
+      runItem(item);
+    };
+    festiveBar = (
+      <div className="fixed bottom-0 left-0 right-0 z-50" style={{ pointerEvents: 'none', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+        <svg viewBox="0 0 440 168" width="100%" preserveAspectRatio="xMidYMax meet" style={{ display: 'block', maxWidth: 480, margin: '0 auto' }}>
+          <path
+            d="M34 60 L172 60 C196 60 196 94 220 94 C244 94 244 60 268 60 L406 60 Q430 60 430 84 L430 132 Q430 156 406 156 L34 156 Q10 156 10 132 L10 84 Q10 60 34 60 Z"
+            fill={fbg} stroke={fgold} strokeWidth="1.4" strokeOpacity="0.7" style={{ pointerEvents: 'auto' }}
+          />
+          {flourishes.map((t, i) => (
+            <g key={i} transform={t} style={{ pointerEvents: 'none' }}>
+              <path d="M2 24 C2 11 11 2 24 2" fill="none" stroke={fgold} strokeWidth="1.3" />
+              <path d="M8 24 C8 16 16 8 24 8" fill="none" stroke={fgold} strokeWidth="0.8" opacity="0.6" />
+              <circle cx="24" cy="2" r="1.4" fill={fgold} />
+              <path d="M8.5 9 c4.5 -1.3 7 1 6 5 c-2.8 -3 -4.4 -3 -6 -5Z" fill={fgold} opacity="0.85" />
+            </g>
+          ))}
+          {sideItems.map((item, i) => {
+            const url = iconUrl(item);
+            const x = sideX[i];
+            return (
+              <g key={item.id} role="button" tabIndex={0} aria-label={item.label}
+                 style={{ cursor: 'pointer', pointerEvents: 'auto' }}
+                 onClick={activate(item)} onKeyDown={activate(item)}>
+                <rect x={x - 28} y="62" width="56" height="66" fill="transparent" />
+                {url && <image href={url} x={x - 16} y="76" width="32" height="32" />}
+                {showLabels && <text x={x} y="130" textAnchor="middle" fill={fgold} fontFamily={labelFont} fontSize="12" fontWeight="600">{item.label}</text>}
+              </g>
+            );
+          })}
+          {cartItem && (
+            <g role="button" tabIndex={0} aria-label={cartItem.label}
+               style={{ cursor: 'pointer', pointerEvents: 'auto' }}
+               onClick={activate(cartItem)} onKeyDown={activate(cartItem)}>
+              <circle cx="220" cy="54" r="34" fill="#0c2a1c" />
+              {iconUrl(cartItem) && <image href={iconUrl(cartItem)} x="182" y="16" width="76" height="76" />}
+              {showLabels && <text x="220" y="130" textAnchor="middle" fill={fgold} fontFamily={labelFont} fontSize="12" fontWeight="800">{cartItem.label}</text>}
+              {cart.length > 0 && (
+                <g>
+                  <circle cx="246" cy="26" r="10" fill={fgold} />
+                  <text x="246" y="30" textAnchor="middle" fontFamily={labelFont} fontSize="12" fontWeight="700" fill="#13321f">{cart.length}</text>
+                </g>
+              )}
+            </g>
+          )}
+        </svg>
+      </div>
+    );
+  }
+
   return (
     <>
       {/* Destination dialogs — booking and gift-card balance, opened by items pointed at them */}
@@ -186,6 +256,8 @@ export default function CustomerMenuFooterNav({
         <div className="fixed bottom-0 left-0 right-0 z-50"><TalabatNavBar {...barProps} /></div>
       ) : barStyle === 'amber-bar' ? (
         <div className="fixed bottom-0 left-0 right-0 z-50"><EatEasyNavBar {...barProps} /></div>
+      ) : barStyle === 'festive' ? (
+        festiveBar
       ) : (
         /* Themeable branch (curved / flat / floating / pill) — the vendor's
            items in order; the cart item keeps its elevated bump + badge. */
