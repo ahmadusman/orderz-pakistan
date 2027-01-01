@@ -107,7 +107,7 @@ export default async function(req: Request) {
     // CHANNEL: `source` is canonical. A caller that still sends only the legacy
     // `order_source` has it expanded by channelOf(); the stored mirror is
     // derived from the canonical value alone (shared/orderChannel.ts).
-    const canonicalSource = channelOf({ source, order_source });
+    let canonicalSource = channelOf({ source, order_source });
 
     if (!vendor_id || typeof vendor_id !== 'string') {
       return Response.json({ error: 'vendor_id is required' }, { status: 400 });
@@ -188,6 +188,14 @@ export default async function(req: Request) {
     let sessionUser: any = null;
 
     const useTrusted = trusted === true;
+
+    // C6: a guest cannot fabricate a privileged channel (POS / kiosk / phone /
+    // aggregator). Those skew counter/commission reporting, the token series and
+    // kiosk-only code paths. Trusted POS/owner callers keep their channel.
+    if (!useTrusted && ['pos', 'kiosk', 'phone', 'aggregator'].includes(canonicalSource)) {
+      canonicalSource = 'web_menu';
+    }
+
     if (useTrusted) {
       // Authenticate. Only the owning vendor or an admin may use trusted pricing.
       let user: any = null;
@@ -549,7 +557,13 @@ export default async function(req: Request) {
       }
     }
 
-    const orderType = body.order_type || (delivery_type === 'delivery' ? 'delivery' : delivery_type === 'dine_in' ? 'dine_in' : 'pickup');
+    // C6: the STORED fulfilment must match the one the order was PRICED on
+    // (delivery_type drives the delivery fee). A guest could otherwise price as
+    // "pickup" (no fee) while storing "delivery". Only the trusted POS path may
+    // pass a separate order_type.
+    const orderType = (useTrusted && body.order_type)
+      ? body.order_type
+      : (delivery_type === 'delivery' ? 'delivery' : delivery_type === 'dine_in' ? 'dine_in' : 'pickup');
     // Mint the short, shared token + order number. A caller-supplied token
     // (e.g. a table order that already minted one client-side) is honoured.
     let finalToken = order_token || '';
@@ -572,7 +586,11 @@ export default async function(req: Request) {
     const scheduled = useTrusted
       ? (is_scheduled && scheduled_for)
       : (placedScheduledForMs ? (scheduled_for || new Date(placedScheduledForMs).toISOString()) : null);
-    let finalStatus: string = clientStatus || (scheduled ? 'scheduled' : 'pending');
+    // C6: a guest/customer cannot dictate order status. Only the trusted POS
+    // path may set it; a customer order's status is always derived server-side,
+    // so a fake "delivered"/"confirmed" on an unpaid order can't count as
+    // revenue or earn loyalty.
+    let finalStatus: string = (useTrusted ? clientStatus : '') || (scheduled ? 'scheduled' : 'pending');
     // An order that will be charged through an online gateway (Stripe / PayPal)
     // is created in an awaiting-payment state: invisible to the vendor's board,
     // silent to the alert path and excluded from revenue until the payment
@@ -598,8 +616,10 @@ export default async function(req: Request) {
       referring_channel: referring_channel || null,
       table_id: table_id || null,
       table_number: table_number || null,
-      staff_id: staff_id || null,
-      staff_name: staff_name || null,
+      // C6: staff attribution is a trusted-POS concept; a guest order can never
+      // claim to have been rung in by a staff member.
+      staff_id: useTrusted ? (staff_id || null) : null,
+      staff_name: useTrusted ? (staff_name || null) : null,
       customer_name,
       customer_phone: customer_phone || '',
       customer_address: customer_address || '',
