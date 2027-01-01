@@ -1374,10 +1374,24 @@
         "starter",
         "standard",
         "all_in_one"
-      ]
+      ],
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "subscription_expires": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "orders_paused_until": {
       "type": "string",
