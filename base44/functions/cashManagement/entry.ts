@@ -5,6 +5,7 @@ import {
   panelCashMovement, takeByKind, expectedDrawerCash, hasOvernightCash,
 } from '../../shared/cashCompute.ts';
 import { resolveSettings, parseRollover, businessDayWindow } from '../../shared/businessDay.ts';
+import { creditOrderPoints } from '../../shared/loyaltyEngine.ts';
 
 // Cash Management backend — the single writer for the cash ledger. Tills,
 // sessions, movements and rider settlements are all created here so the
@@ -155,6 +156,24 @@ export default async function (req: Request): Promise<Response> {
         // derives from this, never from a flag.
         amount_paid: due,
       });
+
+      // C5: money just arrived at the counter, so the order earns its loyalty
+      // now (deferred from creation). Idempotent — a prior credit (e.g. a POS
+      // sale already credited by managePOSTerminal) is a no-op, and there is no
+      // double credit. Best-effort: loyalty never blocks the payment.
+      try {
+        if (updated.customer_phone) {
+          await creditOrderPoints(base44, {
+            vendor_id: updated.vendor_id,
+            customer_phone: updated.customer_phone,
+            customer_user_id: updated.customer_user_id || null,
+            customer_name: updated.customer_name,
+            subtotal: Number(updated.subtotal) || 0,
+            order_id: updated.id,
+            order_number: updated.order_number,
+          });
+        }
+      } catch (_) { /* non-critical */ }
 
       let movement = null;
       if (pm === 'cash') {
