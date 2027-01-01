@@ -27,13 +27,36 @@ export async function redeemGiftCardForSale(
   },
 ) {
   const amount = Number(opts.amount) || 0;
-  const newBalance = opts.card.current_balance - amount;
-  const newStatus = newBalance <= 0 ? 'used' : 'active';
-  await base44.asServiceRole.entities.GiftCard.update(opts.card.id, {
-    current_balance: newBalance,
-    status: newStatus,
-    total_redemed: (opts.card.total_redemed || 0) + amount,
-  });
+  const r2 = (n: any) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+  // C4: guarded (compare-and-set) decrement so two concurrent POS sales can
+  // never both spend the same balance. Re-read + retry if another sale moved
+  // the balance between our read and our write.
+  let live = opts.card;
+  let newBalance = 0;
+  let committed = false;
+  for (let attempt = 0; attempt < 5 && !committed; attempt++) {
+    if (!live || live.status === 'cancelled' || live.status === 'used' || live.current_balance <= 0) {
+      throw new Error('Gift card has no remaining balance.');
+    }
+    if (amount > live.current_balance) {
+      throw new Error('Insufficient gift card balance.');
+    }
+    newBalance = r2(live.current_balance - amount);
+    const claim: any = await base44.asServiceRole.entities.GiftCard.updateMany(
+      { id: live.id, current_balance: live.current_balance },
+      { $set: {
+        current_balance: newBalance,
+        status: newBalance <= 0 ? 'used' : 'active',
+        total_redemed: r2((live.total_redemed || 0) + amount),
+      } },
+    );
+    if ((Number(claim?.updated) || 0) === 1) { committed = true; break; }
+    const fresh = await base44.asServiceRole.entities.GiftCard.filter({ id: live.id });
+    live = (Array.isArray(fresh) ? fresh : [])[0];
+  }
+  if (!committed) {
+    throw new Error('Gift card is busy — please try again.');
+  }
   await base44.asServiceRole.entities.GiftCardTransaction.create({
     gift_card_id: opts.card.id,
     gift_card_code: opts.card.code,
