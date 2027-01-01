@@ -54,6 +54,23 @@ export default function FeatureHighlights({ platformSettings }) {
   const featuresTitle = platformSettings?.features_section_title || 'Everything you need to run your restaurant';
   const minPrice = PUBLIC_PLANS[0].annualTotal;
 
+  // Everything else from the shared catalog that isn't already spotlighted in the
+  // spreads / big blocks / cards above — so the main landing showcases the FULL
+  // product, not just the nine highlights. Catalog-driven, so it stays in sync
+  // with the /Features page automatically.
+  const SHOWN_ABOVE = new Set([
+    'Online Ordering', 'POS System', 'Square POS Integration',
+    'Branded Website & App', 'Mobile App (PWA)', 'iOS/Android App',
+    'Design Studio', 'WhatsApp Ordering', 'Zero Commission', 'TableSide Ordering',
+  ]);
+  // Pakistan localisation: the shared catalog still carries some Canada-era wording.
+  const PK_DESC = {
+    'Integrations': 'WhatsApp, Google Maps, Google Drive and Firebase push notifications — plus local payment rails (JazzCash, EasyPaisa, Raast).',
+  };
+  const moreFeatures = FEATURES
+    .filter((f) => !SHOWN_ABOVE.has(f.title))
+    .map((f) => ({ ...f, description: PK_DESC[f.title] || f.description }));
+
   return (
     <section id="features" className="feat">
       <h2 className="sech">{featuresTitle}</h2>
@@ -102,6 +119,20 @@ export default function FeatureHighlights({ platformSettings }) {
               <h5>{c.title}</h5>
               <p>{c.description}</p>
               <PlanTag title={c.title} />
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid6">
+        {moreFeatures.map((f) => {
+          const Icon = f.icon;
+          return (
+            <div className="card" key={f.title}>
+              <Icon style={{ color: '#0E7A46' }} strokeWidth={1.6} />
+              <h5>{f.title}</h5>
+              <p>{f.description}</p>
+              <PlanTag title={f.title} />
             </div>
           );
         })}
