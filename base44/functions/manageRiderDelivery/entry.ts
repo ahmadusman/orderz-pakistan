@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { riderFloat } from '../../shared/cashCompute.ts';
 import { setOrderStatus } from '../../shared/orderStatusWriter.ts';
+import { creditOrderPoints } from '../../shared/loyaltyEngine.ts';
 import { assignRiderToOrder } from '../../shared/riderAssign.ts';
 import { clearRiderMirror, releaseRiderIfIdle } from '../../shared/riderMirror.ts';
 
@@ -163,6 +164,26 @@ Deno.serve(async (req) => {
         reason: 'delivery completed',
         force: true,
       });
+
+      // C5: COD collected in full → the order is now paid, so it earns its
+      // loyalty now (deferred from creation). Idempotent and best-effort — a
+      // short/zero collection leaves payment_status 'partial'/'pending' and
+      // earns nothing until the balance is settled.
+      if (orderUpdate.payment_status === 'paid') {
+        try {
+          if (order.customer_phone) {
+            await creditOrderPoints(base44, {
+              vendor_id: order.vendor_id,
+              customer_phone: order.customer_phone,
+              customer_user_id: order.customer_user_id || null,
+              customer_name: order.customer_name,
+              subtotal: Number(order.subtotal) || 0,
+              order_id: order.id,
+              order_number: order.order_number,
+            });
+          }
+        } catch (_) { /* non-critical */ }
+      }
 
       // A short collection must not surface later as a phantom drawer variance:
       // a session's expected cash counts the order GROSS (sessionExpected's
