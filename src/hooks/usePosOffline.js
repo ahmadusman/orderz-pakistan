@@ -40,6 +40,22 @@ export default function usePosOffline({ terminalToken }) {
     loadServerClock().then(refresh);
   }, [refresh]);
 
+  // C7: keep isOnline in sync with real connectivity after page load. Without
+  // this, isOnline is frozen at the load-time value: a till that loads online
+  // then loses Wi-Fi keeps thinking it is online (checkout hits the network and
+  // the cash sale is NOT queued), and one booted offline stays "offline" after
+  // reconnecting until a reload.
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine);
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
   const syncQueue = useCallback(async () => {
     if (syncRef.current || !navigator.onLine) return;
     const pending = (await listQueue()).filter(
