@@ -92,7 +92,12 @@ Deno.serve(async (req) => {
       // Create branch, inheriting relevant config from parent
       const slug = (body.branch_name || 'branch').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-      const branch = await base44.entities.Branch.create({
+      // H14: Branch.create is locked to admin-only at the entity RLS so a vendor
+      // can't self-grant branches by writing the entity directly and bypassing the
+      // limit + yearly-subscription gate above. The limit-checked creation therefore
+      // runs as service role (which bypasses RLS) — this function is now the ONLY
+      // way a branch is created, and the checks above are its single gate.
+      const branch = await base44.asServiceRole.entities.Branch.create({
         parent_vendor_id: parentVendorId,
         parent_vendor_name: pickConfig('vendor_store_name', 'Unknown'),
         branch_name: body.branch_name,
