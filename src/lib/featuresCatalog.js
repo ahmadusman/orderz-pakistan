@@ -1,7 +1,7 @@
 import {
   ShoppingBag, CreditCard, ChefHat, Users, Smartphone, Palette,
   BarChart3, Gift, Truck, MapPin, Boxes, UserCog, Megaphone,
-  Tag, Settings, Wallet, QrCode, MessageSquare, Receipt,
+  Tag, Settings, Wallet, QrCode, MessageSquare, Receipt, Landmark,
   Layout as LayoutIcon
 } from 'lucide-react';
 
@@ -34,6 +34,7 @@ export const FEATURES = [
   { icon: QrCode, title: 'Digital Menu & QR', description: 'Beautiful QR-code menus customers scan to browse and order instantly.' },
   { icon: MessageSquare, title: 'Customer Reviews', description: 'Collect ratings and reviews to build trust and improve your service.' },
   { icon: Receipt, title: 'Invoicing & Accounting', description: 'Generate invoices, track income and expenses, and export financial reports.' },
+  { icon: Landmark, title: 'FBR-Integrated POS & Tax Invoicing', description: 'Real-time, FBR-certified digital invoicing built into the POS — each vendor files under its own credentials. Provincial tax authorities supported too (PRA Punjab, with SRB, KPRA and BRA to follow).' },
   { icon: Smartphone, title: 'Kiosk Ordering', description: 'Self-service kiosk mode lets customers place their own orders and pay on-screen.' },
   { icon: Tag, title: 'Token Management & Display', description: 'Auto-generate order tokens and show a live queue display for pickup and counter orders.' },
   { icon: Gift, title: 'Gift Cards', description: 'Issue, track, and redeem digital gift cards customers apply at checkout for instant value.' }
