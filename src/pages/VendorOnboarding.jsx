@@ -512,23 +512,16 @@ export default function VendorOnboarding() {
 
   const completeOnboardingMutation = useMutation({
     mutationFn: async () => {
-      // Calculate trial period for Starter (30-day free trial)
-      const isStarter = subscriptionData.subscription_package === 'starter';
-      const trialData = isStarter ? {
-        is_trial_active: true,
-        trial_start_date: new Date().toISOString(),
-        trial_end_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-      } : {};
-
-      // Save all data and mark onboarding as complete
+      // Save all data and mark onboarding as complete. The subscription package
+      // and trial dates are set server-side by startFreeTrial (service role)
+      // immediately after this (see handleNext final step); the client must not
+      // write those billing fields — they are admin/service-role locked.
       await base44.auth.updateMe({
         ...storeData,
-        ...subscriptionData,
         ...brandingData,
         ...locationData,
         ...deliveryData,
         ...paymentData,
-        ...trialData,
         onboarding_completed: true,
         onboarding_step: ONBOARDING_STEPS.length,
         onboarding_progress: {
@@ -554,7 +547,6 @@ export default function VendorOnboarding() {
         // Only store which payment methods are enabled on the public profile.
         // Sensitive gateway credentials stay on the vendor's private User record.
         vendor_payment_methods: sanitizePaymentMethods(paymentData.vendor_payment_methods),
-        subscription_package: subscriptionData.subscription_package,
         vendor_delivery_zone_type: 'radius',
         vendor_delivery_zone_polygon: [],
         vendor_banners: [],
@@ -699,7 +691,7 @@ ${locationData.vendor_location?.address ? `📌 *Address:* ${locationData.vendor
     // Save progress
     let dataToSave = {};
     if (currentStep === 1) dataToSave = storeData;
-    if (currentStep === 2) dataToSave = subscriptionData;
+    if (currentStep === 2) dataToSave = {}; // plan applied server-side by startFreeTrial; subscription_package is schema-locked
     if (currentStep === 3) dataToSave = brandingData;
     if (currentStep === 4) dataToSave = locationData;
     if (currentStep === 6) dataToSave = deliveryData;
@@ -745,7 +737,7 @@ ${locationData.vendor_location?.address ? `📌 *Address:* ${locationData.vendor
     // Save current step data before completing
     let dataToSave = {};
     if (currentStep === 1) dataToSave = storeData;
-    if (currentStep === 2) dataToSave = subscriptionData;
+    if (currentStep === 2) dataToSave = {}; // plan applied server-side by startFreeTrial; subscription_package is schema-locked
     if (currentStep === 3) dataToSave = brandingData;
     if (currentStep === 4) dataToSave = locationData;
     if (currentStep === 6) dataToSave = deliveryData;
