@@ -731,17 +731,16 @@ export default async function(req: Request) {
     // checkout is not a sale — vendorPayment credits the points when the
     // capture completes).
     let loyalty: any = null;
-    // C5: loyalty is earned when money is RECEIVED, never at order creation.
-    // A non-trusted customer order is never 'paid' at creation (payment_status
-    // is only set server-side on confirmation), so its points are credited by
-    // the confirmation paths instead — gatewayCapture (prepaid), verifyManualPayment
-    // (bank transfer / Raast / JazzCash / EasyPaisa / PayFast), cashManagement
-    // (cash/card recorded at the counter) and manageRiderDelivery (COD collected).
-    // This stops a cash/COD customer from farming points on orders they never pay.
+    // A manual transfer nobody has verified is not a sale yet: its points are
+    // credited by verifyManualPayment when the vendor confirms the money.
+    // (C5 — deferring cash/COD credit to the payment step — is reverted for now;
+    // see security-audit-status.md. Crediting at creation is the known-good
+    // behaviour and is restored here until the deferral is done with a test for
+    // every "mark paid" path.)
     if (
       !useTrusted && customer_phone
-      && record.payment_status === 'paid'
-      && finalStatus !== 'cancelled'
+      && !['cancelled', AWAITING_STATUS].includes(finalStatus)
+      && record.payment_status !== AWAITING_VERIFICATION_STATUS
     ) {
       try {
         loyalty = await creditOrderPoints(base44, {
