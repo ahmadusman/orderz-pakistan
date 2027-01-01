@@ -161,16 +161,20 @@ export default async function (req: Request): Promise<Response> {
       // now (deferred from creation). Idempotent — a prior credit (e.g. a POS
       // sale already credited by managePOSTerminal) is a no-op, and there is no
       // double credit. Best-effort: loyalty never blocks the payment.
+      // NOTE: read from the full pre-fetched `order` — base44 .update() returns
+      // only the patched fields, so `updated.customer_phone`/`.subtotal` would be
+      // undefined and silently skip the credit. These fields are unchanged by the
+      // payment write, so `order.*` is both correct and complete.
       try {
-        if (updated.customer_phone) {
+        if (order.customer_phone) {
           await creditOrderPoints(base44, {
-            vendor_id: updated.vendor_id,
-            customer_phone: updated.customer_phone,
-            customer_user_id: updated.customer_user_id || null,
-            customer_name: updated.customer_name,
-            subtotal: Number(updated.subtotal) || 0,
-            order_id: updated.id,
-            order_number: updated.order_number,
+            vendor_id: order.vendor_id,
+            customer_phone: order.customer_phone,
+            customer_user_id: order.customer_user_id || null,
+            customer_name: order.customer_name,
+            subtotal: Number(order.subtotal) || 0,
+            order_id: order.id,
+            order_number: order.order_number,
           });
         }
       } catch (_) { /* non-critical */ }
