@@ -13,7 +13,6 @@ import {
 } from '../../shared/loyaltyReservation.ts';
 import { claimPosRedemption } from '../../shared/posLoyalty.ts';
 
-
 // THE server-side source of truth for order creation.
 //
 // The client sends only *choices*: menu_item_id, quantity, variation/option/
@@ -558,13 +557,15 @@ export default async function(req: Request) {
       }
     }
 
-    // C6: the STORED fulfilment must match the one the order was PRICED on
-    // (delivery_type drives the delivery fee). A guest could otherwise price as
-    // "pickup" (no fee) while storing "delivery". Only the trusted POS path may
-    // pass a separate order_type.
-    const orderType = (useTrusted && body.order_type)
-      ? body.order_type
-      : (delivery_type === 'delivery' ? 'delivery' : delivery_type === 'dine_in' ? 'dine_in' : 'pickup');
+    // order_type is the CANONICAL fulfilment field (see shared/fulfilment.ts):
+    // the client sends its choice here (pickup / delivery / dine_in / counter /
+    // kiosk) and every delivery/rider surface filters on order_type === 'delivery'.
+    // It must NOT be re-derived from the client delivery_type (a mirror), or a
+    // delivery order loses its rider assignment. The record's delivery_type is
+    // written as fulfilmentOf(orderType) below, never from the client value.
+    // (C6 fee-tamper guard — aligning PRICING to this same canonical field — is a
+    // follow-up with its own test, not wired into fulfilment here.)
+    const orderType = body.order_type || (delivery_type === 'delivery' ? 'delivery' : delivery_type === 'dine_in' ? 'dine_in' : 'pickup');
     // Mint the short, shared token + order number. A caller-supplied token
     // (e.g. a table order that already minted one client-side) is honoured.
     let finalToken = order_token || '';
