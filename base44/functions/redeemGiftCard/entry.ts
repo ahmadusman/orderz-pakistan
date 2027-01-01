@@ -370,25 +370,66 @@ Deno.serve(async (req) => {
     }
     }
 
-    // Check sufficient balance
-    if (amount > card.current_balance) {
-      return Response.json({
-        error: `Insufficient balance. Card has ${card.currency} ${card.current_balance.toFixed(2)} remaining.`,
-        current_balance: card.current_balance,
-        currency: card.currency
-      }, { status: 400 });
+    // C4: eligibility + cap. A gift card is a TENDER — never debit it beyond
+    // what the order still owes, and never charge it against a cancelled /
+    // already-settled order (which would re-debit the card and could flip a
+    // refunded order back to paid).
+    const round2gc = (n: any) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+    let redeemAmount = round2gc(amount);
+    if (redeemedOrder) {
+      if (redeemedOrder.status === 'cancelled') {
+        return Response.json({ error: 'This order was cancelled — the gift card was not charged.' }, { status: 400 });
+      }
+      const due = round2gc(
+        (Number(redeemedOrder.total_amount) || 0) -
+        (Number(redeemedOrder.amount_paid) || 0) -
+        (Number(redeemedOrder.refund_total) || 0)
+      );
+      if (due <= 0) {
+        return Response.json({ error: 'This order is already fully paid — the gift card was not charged.' }, { status: 400 });
+      }
+      if (redeemAmount > due) redeemAmount = due; // never debit more than is owed
+    }
+    if (redeemAmount <= 0) {
+      return Response.json({ error: 'Nothing to redeem against this order.' }, { status: 400 });
     }
 
-    const newBalance = card.current_balance - amount;
-    const newStatus = newBalance <= 0 ? 'used' : 'active';
-    const totalRedeemed = (card.total_redemed || 0) + amount;
-
-    // Update the gift card
-    await base44.asServiceRole.entities.GiftCard.update(card.id, {
-      current_balance: newBalance,
-      status: newStatus,
-      total_redemed: totalRedeemed
-    });
+    // C4: guarded (compare-and-set) decrement. Two concurrent redemptions can
+    // never both spend the same balance — the updateMany only matches while the
+    // balance is still what we read; if another redemption changed it, we
+    // re-read and retry. (Same CAS pattern as loyalty reservations.)
+    let liveCard = card;
+    let newBalance = 0;
+    let committed = false;
+    for (let attempt = 0; attempt < 5 && !committed; attempt++) {
+      if (liveCard.status === 'cancelled' || liveCard.status === 'used' || liveCard.current_balance <= 0) {
+        return Response.json({ error: 'This gift card has no remaining balance.' }, { status: 400 });
+      }
+      if (redeemAmount > liveCard.current_balance) {
+        return Response.json({
+          error: `Insufficient balance. Card has ${liveCard.currency} ${round2gc(liveCard.current_balance).toFixed(2)} remaining.`,
+          current_balance: liveCard.current_balance,
+          currency: liveCard.currency,
+        }, { status: 400 });
+      }
+      newBalance = round2gc(liveCard.current_balance - redeemAmount);
+      const claim: any = await base44.asServiceRole.entities.GiftCard.updateMany(
+        { id: liveCard.id, current_balance: liveCard.current_balance },
+        { $set: {
+          current_balance: newBalance,
+          status: newBalance <= 0 ? 'used' : 'active',
+          total_redemed: round2gc((liveCard.total_redemed || 0) + redeemAmount),
+        } },
+      );
+      if ((Number(claim?.updated) || 0) === 1) { committed = true; break; }
+      // Lost the race — re-read the card and try again.
+      const fresh = await base44.asServiceRole.entities.GiftCard.filter({ id: liveCard.id });
+      liveCard = (Array.isArray(fresh) ? fresh : [])[0];
+      if (!liveCard) return Response.json({ error: 'Gift card not found.' }, { status: 400 });
+    }
+    if (!committed) {
+      return Response.json({ error: 'Gift card is busy — please try again.' }, { status: 409 });
+    }
 
     // Create redemption transaction — attributed to the server-resolved
     // redeeming vendor, not to the caller's account.
@@ -400,7 +441,7 @@ Deno.serve(async (req) => {
       order_id: order_id || null,
       order_number: order_number || null,
       transaction_type: 'redemption',
-      amount: amount,
+      amount: redeemAmount,
       balance_after: newBalance,
       branch_id: branch_id || null,
       processed_by: user.full_name || user.id,
@@ -417,7 +458,7 @@ Deno.serve(async (req) => {
     if (redeemedOrder && redeemedOrder.status !== 'cancelled') {
       const round2 = (n: any) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
       const orderTotal = round2(redeemedOrder.total_amount);
-      const collected = Math.min(round2((Number(redeemedOrder.amount_paid) || 0) + amount), orderTotal);
+      const collected = Math.min(round2((Number(redeemedOrder.amount_paid) || 0) + redeemAmount), orderTotal);
       const fullyPaid = collected >= orderTotal - 0.005;
       const orderUpdate: any = {
         amount_paid: collected,
