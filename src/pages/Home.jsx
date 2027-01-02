@@ -1,461 +1,741 @@
-import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useNavigate, Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { createPageUrl } from '@/utils';
-import {
-  Store, Users, Shield, CheckCircle, ArrowRight,
-  Zap, Clock, Package, Headphones, TrendingUp,
-  Layout, Boxes, Megaphone, Wallet, Settings, BookOpen, HelpCircle, Mail,
-  MessageCircle, Star, DollarSign } from
-'lucide-react';
-import CountdownTimer from '../components/home/CountdownTimer';
-import IntegrationMarquee from '@/components/landing/IntegrationMarquee';
-import FeatureHighlights from '@/components/home/FeatureHighlights';
-import CommissionCalculator from '@/components/home/CommissionCalculator';
-import LandingHeader from '@/components/home/LandingHeader';
-import LandingFooter from '@/components/home/LandingFooter';
-import EditorialHero from '@/components/home/EditorialHero';
-import EditorialPricing from '@/components/home/EditorialPricing';
-import FaqAccordion from '@/components/home/FaqAccordion';
-import VendorLogos from '@/components/home/VendorLogos';
-import { pricingFaqAnswer } from '@/lib/plans';
-import '@/components/home/editorial.css';
+import React, { useEffect, useRef } from 'react';
 
-const FALLBACK_FAQS = [
-{ question: "What is OrderFlow?", answer: "OrderFlow is an all-in-one digital ordering platform for restaurants, cafes, food trucks, home chefs, and multi-chain restaurant groups. It lets you build a branded restaurant app without coding — with online ordering, POS, kitchen display, delivery management, loyalty programs, gift cards, and WhatsApp integration, all from one dashboard." },
-{ question: "How does OrderFlow work?", answer: "Sign up, set up your restaurant profile, add your menu items with photos and prices, and share your ordering link or QR code. Customers browse your menu, place orders for pickup, delivery, or dine-in, and pay through WhatsApp, Square, or cash on delivery. You receive orders instantly through the dashboard, POS, or WhatsApp." },
-{ question: "What pricing plans does OrderFlow offer?", answer: pricingFaqAnswer() },
-{ question: "Is there a free trial available?", answer: "Yes! All paid plans (Starter, Standard, and All in One Package) come with a 30-day free trial — no credit card required. You can explore every feature before committing. Yearly subscriptions also include a free custom domain name." },
-{ question: "Is OrderFlow a good GloriaFood alternative?", answer: "Yes. OrderFlow is a full GloriaFood replacement with more features including POS, kitchen display, loyalty programs, gift cards, and delivery management. We migrate your entire menu for free within 24 hours. GloriaFood is shutting down April 2027." },
-{ question: "Does OrderFlow include a POS system?", answer: "Yes. The All in One Package includes a built-in POS system with barcode scanning, counter sales, and receipt printing." },
-{ question: "Can customers order through WhatsApp?", answer: "Yes. OrderFlow has built-in WhatsApp integration — customers can browse the menu, add items to cart, and send their order directly to your WhatsApp for instant checkout. You can also run WhatsApp marketing campaigns and bulk messages." },
-{ question: "Does OrderFlow support delivery management?", answer: "Yes. The All in One Package includes delivery management with rider assignment, live tracking, delivery zones by radius or custom polygon, and dynamic fee calculation by distance." },
-{ question: "Can I build a mobile app for my restaurant?", answer: "Yes. The Standard plan and above include a Progressive Web App (PWA) that customers install on any phone — it works offline, feels native, and shows your branding. The All in One Package also supports publishing native Android/iOS apps (requires your own Apple Developer and Google Play Console accounts)." },
-{ question: "What types of businesses use OrderFlow?", answer: "OrderFlow is used by restaurants, cafes, food trucks, home chefs, bakeries, cloud kitchens, and multi-chain restaurant groups. It works for any food business that needs online ordering, POS, or delivery management." },
-{ question: "What integrations does OrderFlow support?", answer: "OrderFlow integrates with Google Maps, Google Drive, Square, Firebase push notifications, and the WhatsApp Business API." },
-{ question: "Can I cancel my subscription anytime?", answer: "Yes, you can cancel anytime with no hidden fees. You'll retain access until the end of your billing period, and you can always export your data." }];
+// OrderFlow Pakistan — premium main landing page.
+// Self-contained: its styles live in the <style> below (scoped to this page's
+// lifetime — React removes them on navigation away), its markup is rendered as
+// HTML, and the commission calculator + launch countdown are wired in useEffect.
+// Light by default, with automatic dark for visitors whose OS prefers dark.
 
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap');
+:root{
+  --ink:#17130c; --paper:#f8f4ec; --surface:#f2ebdc; --surface2:#ebe2cf;
+  --line:#e2d8c3; --line-strong:#d2c4a6; --muted:#776e5c; --body:#433c2e;
+  --gold:#ab8636; --gold-soft:#c3a25b; --gold-bg:#f0e6cf;
+  --forest:#16301f; --wa:#1c9b52;
+  --shadow-s:0 1px 2px rgba(23,19,12,.04);
+  --shadow:0 2px 6px rgba(23,19,12,.05),0 20px 50px -24px rgba(23,19,12,.22);
+  --shadow-lift:0 4px 10px rgba(23,19,12,.07),0 30px 60px -28px rgba(23,19,12,.3);
+  --disp:"Fraunces",Georgia,serif; --sans:"Inter",system-ui,sans-serif;
+  --gut:max(22px,env(safe-area-inset-left,0px)); --gutr:max(22px,env(safe-area-inset-right,0px));
+}
+@media (prefers-color-scheme:dark){:root{
+  --ink:#f4eedf; --paper:#100d07; --surface:#191509; --surface2:#221c0e;
+  --line:#2b2414; --line-strong:#3b3118; --muted:#a99d84; --body:#cfc6b2;
+  --gold:#d3ad58; --gold-soft:#e0c079; --gold-bg:#251d0c;
+  --forest:#0f2417; --wa:#2bb565;
+  --shadow-s:0 1px 2px rgba(0,0,0,.4);
+  --shadow:0 2px 8px rgba(0,0,0,.4),0 26px 60px -26px rgba(0,0,0,.7);
+  --shadow-lift:0 6px 14px rgba(0,0,0,.5),0 36px 70px -28px rgba(0,0,0,.8);
+}}
+.ofp *{box-sizing:border-box}
+.ofp{background:var(--paper);color:var(--body);font-family:var(--sans);line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.ofp h1,.ofp h2,.ofp h3,.ofp h4{font-family:var(--disp);color:var(--ink);margin:0;line-height:1.1;letter-spacing:-.01em;font-weight:600;text-wrap:balance}
+.ofp p{margin:0}
+.ofp a{color:inherit;text-decoration:none}
+.ofp .wrap{width:100%;max-width:1160px;margin:0 auto;padding-left:var(--gut);padding-right:var(--gutr)}
+.ofp .sec{padding-block:clamp(64px,9vw,128px)}
+.ofp .eyebrow{font-family:var(--sans);font-weight:600;font-size:11.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);display:inline-flex;align-items:center;gap:10px}
+.ofp .eyebrow::before{content:"";width:22px;height:1px;background:var(--gold);opacity:.7}
+.ofp .eyebrow.ctr{justify-content:center}
+.ofp .lead{color:var(--muted);font-size:clamp(16px,2.2vw,18.5px);line-height:1.7}
+.ofp .hair{height:1px;background:linear-gradient(90deg,transparent,var(--line-strong),transparent);border:0;margin:0}
+.ofp .btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--sans);font-weight:600;font-size:15px;padding:14px 26px;border-radius:2px;cursor:pointer;border:1px solid transparent;transition:transform .14s ease,box-shadow .14s ease,background .14s ease,color .14s ease;white-space:nowrap}
+.ofp .btn:active{transform:translateY(1px)}
+.ofp .btn-gold{background:linear-gradient(180deg,var(--gold-soft),var(--gold));color:#1b1405;box-shadow:var(--shadow-s);font-weight:600}
+.ofp .btn-gold:hover{box-shadow:var(--shadow-lift);transform:translateY(-1px)}
+.ofp .btn-ink{background:var(--ink);color:var(--paper)}
+.ofp .btn-ink:hover{opacity:.9}
+.ofp .btn-ghost{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.ofp .btn-ghost:hover{border-color:var(--gold);color:var(--gold)}
+.ofp .btn-lg{padding:16px 32px;font-size:16px}
+.ofp .min0{min-width:0}
+.ofp .announce{background:var(--ink);color:var(--paper);text-align:center;font-size:12.5px;letter-spacing:.04em;padding:9px 16px}
+.ofp .announce b{color:var(--gold-soft);font-weight:600}
+.ofp header.nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--paper) 85%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.ofp .nav-in{display:flex;align-items:center;justify-content:space-between;height:72px;gap:18px}
+.ofp .brand{display:flex;align-items:center;gap:11px;font-family:var(--disp);font-weight:600;font-size:22px;color:var(--ink);letter-spacing:-.01em}
+.ofp .brand .mk{width:34px;height:34px;border:1px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-size:16px;border-radius:2px;background:var(--gold-bg)}
+.ofp .nlinks{display:none;align-items:center;gap:30px}
+.ofp .nlinks a{font-size:14px;color:var(--body);font-weight:500;position:relative}
+.ofp .nlinks a:hover{color:var(--gold)}
+.ofp .nav-r{display:flex;align-items:center;gap:12px}
+.ofp .nav-r .ghostlink{display:none}
+@media(min-width:940px){.ofp .nlinks{display:flex}.ofp .nav-r .ghostlink{display:inline-flex}}
+.ofp .hero{position:relative;background:var(--ink);color:var(--paper);overflow:hidden}
+.ofp .hero .paper-fade{position:absolute;inset:auto 0 0 0;height:120px;background:linear-gradient(transparent,var(--paper))}
+.ofp .hero::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 78% 12%,rgba(211,173,88,.16),transparent 60%),radial-gradient(50% 40% at 10% 90%,rgba(43,181,101,.08),transparent 60%);pointer-events:none}
+.ofp .hero-in{position:relative;z-index:2;padding-block:clamp(60px,10vw,120px);max-width:880px}
+.ofp .hero .eyebrow{color:var(--gold-soft)}
+.ofp .hero .eyebrow::before{background:var(--gold-soft)}
+.ofp .hero h1{color:var(--paper);font-size:clamp(40px,7vw,76px);font-weight:500;line-height:1.02;margin:22px 0 0;letter-spacing:-.02em}
+.ofp .hero h1 em{font-style:italic;color:var(--gold-soft)}
+.ofp .hero .sub{margin-top:26px;font-size:clamp(17px,2.4vw,21px);color:#e8e0cf;max-width:46ch;line-height:1.6}
+.ofp .hero-cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
+.ofp .hero-trust{margin-top:44px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.ofp .hero-trust .t{font-size:12.5px;letter-spacing:.04em;color:#cfc6b2;display:flex;align-items:center;gap:8px}
+.ofp .hero-trust .t::before{content:"\\25C6";color:var(--gold-soft);font-size:8px}
+.ofp .hero-in.hero-grid{max-width:1160px;display:grid;grid-template-columns:1fr;gap:clamp(34px,5vw,60px);align-items:center}
+@media(min-width:960px){.ofp .hero-in.hero-grid{grid-template-columns:1.05fr .95fr}}
+.ofp .hero-micro{margin-top:16px;font-size:12.5px;color:#c9bf9f;letter-spacing:.02em}
+.ofp .hero-proof{margin-top:24px;display:flex;align-items:center;gap:11px;flex-wrap:wrap;font-size:12.5px;color:#d3cab5;max-width:42ch}
+.ofp .hero-proof .stars{color:var(--gold-soft);letter-spacing:2px;font-size:13px}
+.ofp .hero-visual{justify-self:center;position:relative;width:min(290px,76vw)}
+.ofp .hp{position:relative;width:100%;aspect-ratio:290/590;background:#0b0905;border:1px solid rgba(211,173,88,.38);border-radius:40px;padding:12px;box-shadow:0 44px 90px -34px rgba(0,0,0,.85)}
+.ofp .hp .scr{height:100%;border-radius:30px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column}
+.ofp .hp .sh{padding:30px 16px 16px;background:linear-gradient(160deg,#22351f,#0c1f14);color:#eadfbf}
+.ofp .hp .sh .e{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-soft)}
+.ofp .hp .sh .n{font-family:var(--disp);font-size:20px;color:#fff;margin-top:3px}
+.ofp .hp .sb{flex:1;padding:14px;display:flex;flex-direction:column;gap:9px;background:var(--paper)}
+.ofp .hp .it{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px;background:var(--paper)}
+.ofp .hp .it .th{width:40px;height:40px;border-radius:9px;background:linear-gradient(135deg,var(--gold-soft),var(--gold));flex:none}
+.ofp .hp .it .nm{font-size:12px;font-weight:600;color:var(--ink)}
+.ofp .hp .it .pr{font-size:11px;color:var(--muted)}
+.ofp .hp .it .pl{margin-left:auto;width:24px;height:24px;border-radius:7px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-size:15px;flex:none}
+.ofp .hp .pts{margin-top:auto;background:#16301f;color:#eadfbf;border-radius:12px;padding:11px 13px;font-size:11.5px;display:flex;align-items:center;gap:2px}
+.ofp .hp .pts b{color:var(--gold-soft);font-family:var(--disp);font-size:14px}
+.ofp .hfloat{position:absolute;background:var(--paper);border:1px solid var(--line-strong);border-radius:12px;box-shadow:var(--shadow);padding:10px 13px;font-size:12px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;z-index:3}
+.ofp .hfloat .d{width:8px;height:8px;border-radius:50%;background:var(--wa);box-shadow:0 0 0 4px rgba(28,155,82,.22)}
+.ofp .hfloat.a{top:8%;left:-9%}
+.ofp .hfloat.b{bottom:12%;right:-7%;color:var(--wa)}
+@media(max-width:600px){.ofp .hfloat{display:none}}
+.ofp .stats{background:var(--surface);border-bottom:1px solid var(--line)}
+.ofp .stats-in{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+@media(min-width:760px){.ofp .stats-in{grid-template-columns:repeat(4,1fr)}}
+.ofp .stat{background:var(--surface);padding:30px 18px;text-align:center}
+.ofp .stat .n{font-family:var(--disp);font-size:clamp(28px,4vw,40px);font-weight:600;color:var(--ink);line-height:1}
+.ofp .stat .l{font-size:12.5px;color:var(--muted);margin-top:8px;letter-spacing:.03em}
+.ofp .vend{padding-block:40px;text-align:center}
+.ofp .vend .cap{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.ofp .vend-row{margin-top:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:14px 40px}
+.ofp .vend-row span{font-family:var(--disp);font-size:clamp(17px,2.4vw,23px);color:var(--ink);opacity:.72;font-weight:500}
+.ofp .shead{max-width:680px}
+.ofp .shead.ctr{margin-inline:auto;text-align:center}
+.ofp .shead h2{font-size:clamp(28px,4.4vw,46px);font-weight:500;margin-top:14px}
+.ofp .shead p{margin-top:16px}
+.ofp .cmp{display:grid;grid-template-columns:1fr;gap:1px;margin-top:48px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+@media(min-width:800px){.ofp .cmp{grid-template-columns:1fr 1fr}}
+.ofp .cmp > div{background:var(--paper);padding:34px clamp(22px,3vw,40px)}
+.ofp .cmp .bad{background:var(--surface)}
+.ofp .cmp h3{font-size:19px;font-weight:600;display:flex;align-items:center;gap:10px}
+.ofp .cmp .tag{font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;padding:5px 10px;border-radius:2px}
+.ofp .cmp .bad .tag{background:var(--surface2);color:var(--muted)}
+.ofp .cmp .good .tag{background:var(--gold);color:#1b1405}
+.ofp .cmp ul{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-direction:column;gap:15px}
+.ofp .cmp li{display:flex;gap:13px;font-size:15px;line-height:1.5}
+.ofp .mk-x,.ofp .mk-v{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;margin-top:2px}
+.ofp .mk-x{background:color-mix(in srgb,#b0402f 15%,transparent);color:#b0402f}
+.ofp .mk-v{background:color-mix(in srgb,var(--wa) 18%,transparent);color:var(--wa)}
+.ofp .calc{background:var(--forest);color:#eadfbf;border-radius:6px;padding:clamp(28px,4vw,52px);margin-top:48px;display:grid;grid-template-columns:1fr;gap:36px;box-shadow:var(--shadow)}
+@media(min-width:860px){.ofp .calc{grid-template-columns:1fr 1fr;align-items:center}}
+.ofp .calc .eyebrow{color:var(--gold-soft)}.ofp .calc .eyebrow::before{background:var(--gold-soft)}
+.ofp .calc h3{color:#fff;font-size:clamp(24px,3.2vw,34px);font-weight:500;margin-top:12px}
+.ofp .calc .fine{color:#b8ad8f;font-size:14px;margin-top:10px}
+.ofp .calc .field{margin-top:20px}
+.ofp .calc label{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:#c9bf9f;font-weight:600;display:block;margin-bottom:8px}
+.ofp .calc .inrow{display:flex;align-items:center;gap:12px}
+.ofp .calc input[type=range]{flex:1;accent-color:var(--gold-soft);height:3px}
+.ofp .calc .val{font-family:var(--disp);font-size:20px;color:#fff;min-width:118px;text-align:right}
+.ofp .calc .out{background:rgba(255,255,255,.06);border:1px solid rgba(211,173,88,.3);border-radius:4px;padding:26px}
+.ofp .calc .out .row{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.ofp .calc .out .row:last-child{border:0;padding-bottom:0}
+.ofp .calc .out .k{font-size:14px;color:#c9bf9f}
+.ofp .calc .out .v{font-family:var(--disp);font-size:clamp(20px,3vw,26px);color:#fff;font-weight:600}
+.ofp .calc .out .v.loss{color:#e9a38f}
+.ofp .calc .out .v.keep{color:var(--gold-soft)}
+.ofp .calc .payoff{margin-top:18px;font-size:14.5px;color:#eadfbf;text-align:center;line-height:1.5}
+.ofp .calc .payoff b{color:var(--gold-soft)}
+.ofp .fcat{margin-top:56px}
+.ofp .fcat + .fcat{margin-top:56px;padding-top:52px;border-top:1px solid var(--line)}
+.ofp .fcat-h{display:flex;align-items:center;gap:14px;margin-bottom:26px}
+.ofp .fcat-h .ci{width:42px;height:42px;border:1px solid var(--line-strong);border-radius:3px;display:grid;place-items:center;color:var(--gold);background:var(--gold-bg);flex:none}
+.ofp .fcat-h h3{font-size:22px;font-weight:600}
+.ofp .fcat-h .cn{font-family:var(--sans);font-size:12px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.ofp .fgrid{display:grid;grid-template-columns:1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+@media(min-width:640px){.ofp .fgrid{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.ofp .fgrid{grid-template-columns:repeat(3,1fr)}}
+.ofp .fitem{background:var(--paper);padding:24px 22px;transition:background .15s ease}
+.ofp .fitem:hover{background:var(--surface)}
+.ofp .fitem h4{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:9px}
+.ofp .fitem h4::before{content:"\\25C6";color:var(--gold);font-size:8px}
+.ofp .fitem p{margin-top:9px;font-size:13.5px;color:var(--muted);line-height:1.55}
+.ofp .spot{margin-top:52px;background:var(--ink);color:var(--paper);border-radius:6px;overflow:hidden;display:grid;grid-template-columns:1fr;box-shadow:var(--shadow)}
+@media(min-width:820px){.ofp .spot{grid-template-columns:1.05fr .95fr;align-items:center}}
+.ofp .spot-t{padding:clamp(30px,4vw,54px)}
+.ofp .spot-t .eyebrow{color:var(--gold-soft)}.ofp .spot-t .eyebrow::before{background:var(--gold-soft)}
+.ofp .spot-t h3{color:#fff;font-size:clamp(24px,3.4vw,36px);font-weight:500;margin-top:14px}
+.ofp .spot-t p{color:#d8cfbb;margin-top:14px}
+.ofp .spot-v{background:linear-gradient(150deg,#22351f,#16301f);min-height:280px;display:grid;place-items:center;padding:36px}
+.ofp .loyal{width:210px;background:rgba(255,255,255,.05);border:1px solid rgba(211,173,88,.35);border-radius:14px;padding:22px;text-align:center}
+.ofp .loyal .lab{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-soft)}
+.ofp .loyal .pts{font-family:var(--disp);font-size:54px;color:#fff;font-weight:600;line-height:1;margin:6px 0}
+.ofp .loyal .add{font-size:13px;color:var(--wa)}
+.ofp .loyal .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:16px;overflow:hidden}
+.ofp .loyal .bar b{display:block;height:100%;width:74%;background:var(--gold-soft)}
+.ofp .loyal .nx{font-size:11.5px;color:#b8ad8f;margin-top:9px}
+.ofp .steps{display:grid;grid-template-columns:1fr;gap:26px;margin-top:48px}
+@media(min-width:800px){.ofp .steps{grid-template-columns:repeat(3,1fr)}}
+.ofp .step{position:relative;padding-top:20px}
+.ofp .step .sn{font-family:var(--disp);font-size:14px;color:var(--gold);letter-spacing:.1em;border-top:2px solid var(--gold);padding-top:14px;display:inline-block}
+.ofp .step h4{font-size:20px;font-weight:600;margin-top:16px}
+.ofp .step p{margin-top:10px;color:var(--muted);font-size:14.5px}
+.ofp .tiers{display:grid;grid-template-columns:1fr;gap:20px;margin-top:48px}
+@media(min-width:860px){.ofp .tiers{grid-template-columns:repeat(3,1fr)}}
+.ofp .tier{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:32px 28px;display:flex;flex-direction:column}
+.ofp .tier.pop{border-color:var(--gold);box-shadow:var(--shadow);position:relative}
+.ofp .tier.pop::before{content:"Most Chosen";position:absolute;top:-12px;left:28px;background:var(--gold);color:#1b1405;font-family:var(--sans);font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:5px 12px;border-radius:2px}
+.ofp .tier .tn{font-family:var(--disp);font-size:22px;font-weight:600}
+.ofp .tier .tdesc{font-size:13px;color:var(--muted);margin-top:6px;min-height:36px}
+.ofp .tier .tp{margin-top:18px;display:flex;align-items:baseline;gap:6px}
+.ofp .tier .tp .amt{font-family:var(--disp);font-size:36px;font-weight:600;color:var(--ink)}
+.ofp .tier .tp .per{font-size:13px;color:var(--muted)}
+.ofp .tier ul{list-style:none;padding:0;margin:22px 0 26px;display:flex;flex-direction:column;gap:12px;flex:1}
+.ofp .tier li{display:flex;gap:10px;font-size:14px;color:var(--body)}
+.ofp .tier li .mk-v{width:18px;height:18px;font-size:11px}
+.ofp .tier .btn{width:100%;justify-content:center}
+.ofp .chain{margin-top:20px;border:1px solid var(--line-strong);border-radius:5px;padding:24px 28px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;background:var(--surface)}
+.ofp .chain h4{font-size:18px;font-weight:600}.ofp .chain p{font-size:13.5px;color:var(--muted);margin-top:4px}
+.ofp .price-note{text-align:center;font-size:12.5px;color:var(--gold);margin-top:18px;font-weight:600}
+.ofp .band{background:var(--surface);border-block:1px solid var(--line)}
+.ofp .band-in{display:grid;grid-template-columns:1fr;gap:34px;align-items:center}
+@media(min-width:820px){.ofp .band-in{grid-template-columns:1.1fr .9fr}}
+.ofp .band h2{font-size:clamp(24px,3.4vw,36px);font-weight:500;margin-top:12px}
+.ofp .band p{margin-top:14px}
+.ofp .seal{justify-self:center;width:min(260px,70vw);aspect-ratio:1;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 50% 30%,var(--gold-bg),var(--surface));box-shadow:var(--shadow)}
+.ofp .seal .st{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.ofp .seal .bg{font-family:var(--disp);font-size:46px;color:var(--ink);font-weight:600;line-height:1;margin:8px 0}
+.ofp .seal .sm{font-size:12px;color:var(--muted);max-width:20ch}
+.ofp .count{background:var(--ink);color:var(--paper);border-radius:6px;padding:clamp(30px,4vw,48px);margin-top:48px;text-align:center}
+.ofp .count .eyebrow{color:var(--gold-soft);justify-content:center}.ofp .count .eyebrow::before{background:var(--gold-soft)}
+.ofp .count h3{color:#fff;font-size:clamp(22px,3.2vw,32px);font-weight:500;margin-top:12px}
+.ofp .cd{display:flex;justify-content:center;gap:14px;margin-top:26px}
+.ofp .cd .u{min-width:72px}
+.ofp .cd .u .d{font-family:var(--disp);font-size:clamp(30px,5vw,46px);color:var(--gold-soft);font-weight:600;line-height:1;background:rgba(255,255,255,.05);border:1px solid rgba(211,173,88,.3);border-radius:4px;padding:14px 8px}
+.ofp .cd .u .ul{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8ad8f;margin-top:8px}
+.ofp .faq{max-width:800px;margin:48px auto 0}
+.ofp details{border-bottom:1px solid var(--line);padding:6px 4px}
+.ofp summary{cursor:pointer;list-style:none;font-family:var(--disp);font-size:17.5px;font-weight:500;color:var(--ink);padding:18px 0;display:flex;justify-content:space-between;gap:18px;align-items:baseline}
+.ofp summary::-webkit-details-marker{display:none}
+.ofp summary::after{content:"+";font-family:var(--sans);font-size:22px;color:var(--gold);font-weight:300;line-height:1}
+.ofp details[open] summary::after{content:"\\2013"}
+.ofp details p{padding:0 0 20px;color:var(--muted);font-size:15px;line-height:1.65;max-width:68ch}
+.ofp .final{text-align:center;background:var(--forest);color:#eadfbf;border-radius:6px;padding:clamp(40px,7vw,80px);margin-block:clamp(48px,7vw,80px);position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.ofp .final::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 50% 0%,rgba(211,173,88,.18),transparent 60%)}
+.ofp .final > *{position:relative}
+.ofp .final .eyebrow{color:var(--gold-soft);justify-content:center}.ofp .final .eyebrow::before{background:var(--gold-soft)}
+.ofp .final h2{color:#fff;font-size:clamp(30px,5vw,56px);font-weight:500;margin-top:16px;letter-spacing:-.02em}
+.ofp .final p{color:#d8cfbb;margin-top:16px;font-size:17px;max-width:48ch;margin-inline:auto}
+.ofp .final .hero-cta{justify-content:center;margin-top:30px}
+.ofp footer{border-top:1px solid var(--line);background:var(--surface);padding-block:48px 32px}
+.ofp .foot{display:grid;grid-template-columns:1fr 1fr;gap:30px 24px}
+@media(min-width:700px){.ofp .foot{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1000px){.ofp .foot{grid-template-columns:2.2fr 1fr 1.15fr 1.25fr 1fr 1fr}}
+.ofp .foot .fbrand{grid-column:1/-1}
+@media(min-width:1000px){.ofp .foot .fbrand{grid-column:auto}}
+.ofp .fcontact{margin-top:16px;display:flex;flex-direction:column;gap:9px;font-size:13.5px}
+.ofp .fcontact a{color:var(--body)}.ofp .fcontact a:hover{color:var(--gold)}
+.ofp .foot .fd{color:var(--muted);font-size:14px;margin-top:14px;max-width:36ch;line-height:1.6}
+.ofp .fcol h5{font-family:var(--sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.ofp .fcol a{display:block;font-size:14.5px;color:var(--body);margin-top:12px}
+.ofp .fcol a:hover{color:var(--gold)}
+.ofp .foot-b{margin-top:38px;padding-top:22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.ofp .wa-ic{width:16px;height:16px}
+`;
 
-const HOW_IT_WORKS_STEPS = [
-{ step: '01', icon: Store, title: 'Create Account', desc: 'Sign up and set up your restaurant profile in minutes' },
-{ step: '02', icon: Package, title: 'Add Menu', desc: 'Upload your menu items with photos and prices' },
-{ step: '03', icon: Zap, title: 'Go Live', desc: 'Share your link and start receiving orders instantly' }];
+const MARKUP = `
+<div class="announce">0% commission \u00b7 Free done-for-you setup \u00b7 <b>Live the same day</b></div>
 
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top"><span class="mk">\u25C6</span>OrderFlow</a>
+    <nav class="nlinks">
+      <a href="#why">Why us</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <a class="btn btn-ghost ghostlink" href="/VendorOnboarding" style="padding:11px 18px;font-size:14px">Get started</a>
+      <a class="btn btn-gold" href="https://wa.me/923006722673" target="_blank" rel="noopener" style="padding:11px 20px;font-size:14px">WhatsApp</a>
+    </div>
+  </div>
+</header>
 
-const ABOUT_CARDS = [
-{ icon: Boxes, span: 2, title: 'One Unified Dashboard', desc: 'Run ordering, POS, kitchen, delivery and marketing from a single screen. One system instead of four or five separate tools.' },
-{ icon: Wallet, span: 1, title: 'Own Your Data', desc: "Payments go straight to your own Stripe or PayPal account. Your customer list is yours, not a marketplace's." },
-{ icon: Layout, span: 2, title: 'Build & Sell Without Coding', desc: 'Launch a branded ordering website and app without a developer. Set up your menu, prices and design yourself in an afternoon.' },
-{ icon: Zap, span: 1, title: 'Instant Launch', desc: "Sign up and take your first order the same day. Free menu migration if you're moving from another platform." },
-{ icon: Megaphone, span: 1, title: 'Marketing Suite', desc: 'WhatsApp campaigns, coupons, gift cards and a loyalty programme, all connected to your customer database.' },
-{ icon: Package, span: 2, title: 'Everything You Need to Grow', desc: "Add what you need as you grow — loyalty, gift cards, inventory, staff and delivery tools switch on when you're ready. No add-ons, no extra licences." }];
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-in hero-grid">
+      <div class="hero-copy min0">
+        <span class="eyebrow">0% commission \u00b7 for Pakistani restaurants</span>
+        <h1>Own your orders.<br>Keep <em>every rupee</em>.</h1>
+        <p class="sub">Launch your own branded ordering app, website and POS \u2014 we build it for you <b>free</b>, and you're live the same day. Every payment lands straight in your account.</p>
+        <div class="hero-cta">
+          <a class="btn btn-gold btn-lg" href="https://wa.me/923006722673?text=Hi%20OrderFlow%2C%20I%20want%20my%20own%20restaurant%20app" target="_blank" rel="noopener">
+            <svg class="wa-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.87 11.87 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 018.413 3.488 11.82 11.82 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24z"/></svg>
+            Start on WhatsApp \u2014 it's free
+          </a>
+          <a class="btn btn-ghost btn-lg" href="#why" style="color:#f4eedf;border-color:rgba(211,173,88,.5)">Calculate your savings</a>
+        </div>
+        <div class="hero-micro">Free done-for-you setup \u00b7 Live today \u00b7 No card needed</div>
+        <div class="hero-proof">
+          <span class="stars">\u2605\u2605\u2605\u2605\u2605</span>
+          <span>Restaurants already live \u2014 Caf\u00e9 d'bono, Cravings, Grace Pizza &amp; more</span>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="hfloat a"><span class="d"></span>New order \u00b7 Rs 1,450</div>
+        <div class="hfloat b">\u2605 +145 points</div>
+        <div class="hp">
+          <div class="scr">
+            <div class="sh"><div class="e">Your brand \u00b7 Rahim Yar Khan</div><div class="n">Caf\u00e9 d'bono</div></div>
+            <div class="sb">
+              <div class="it"><span class="th"></span><div class="min0"><div class="nm">Chicken Tikka Pizza</div><div class="pr">Rs 1,150</div></div><span class="pl">+</span></div>
+              <div class="it"><span class="th"></span><div class="min0"><div class="nm">Loaded Fries</div><div class="pr">Rs 450</div></div><span class="pl">+</span></div>
+              <div class="it"><span class="th"></span><div class="min0"><div class="nm">Cold Coffee</div><div class="pr">Rs 350</div></div><span class="pl">+</span></div>
+              <div class="pts"><b>195</b>&nbsp;points earned on this order</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="paper-fade"></div>
+  </section>
 
+  <section class="stats">
+    <div class="wrap" style="padding:0">
+      <div class="stats-in">
+        <div class="stat"><div class="n">0%</div><div class="l">Commission, ever</div></div>
+        <div class="stat"><div class="n">Same&nbsp;day</div><div class="l">From signup to live</div></div>
+        <div class="stat"><div class="n">5</div><div class="l">Local payment rails</div></div>
+        <div class="stat"><div class="n">27+</div><div class="l">Features included</div></div>
+      </div>
+    </div>
+  </section>
 
-const ALT_LINK = { color: '#046A38', textDecoration: 'underline' };
+  <section class="vend wrap">
+    <div class="cap">Already live on OrderFlow</div>
+    <div class="vend-row">
+      <span>Caf\u00e9 d'bono</span><span>Cravings</span><span>Grace Pizza</span><span>Paprika</span>
+      <span>Muff-Inns</span><span>Foodies Cafe</span><span>Bonfire</span>
+    </div>
+    <p style="margin-top:18px;font-size:13.5px;color:var(--muted)">Live across Rahim Yar Khan, Multan, Bahawalpur, Khanpur &amp; Ghotki \u2014 menus built free, live the same day.</p>
+  </section>
+  <div class="wrap"><hr class="hair"></div>
 
-export default function Home() {
-  const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [billingCycle, setBillingCycle] = useState('yearly');
-
-  const navigate = useNavigate();
-
-  const { data: platformSettings } = useQuery({
-    queryKey: ['home-platform-settings'],
-    queryFn: async () => {
-      const results = await base44.entities.PlatformSettings.filter({ setting_key: 'main' });
-      return results[0] || null;
-    },
-    staleTime: 60 * 1000
-  });
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const isAuthenticated = await base44.auth.isAuthenticated();
-        if (isAuthenticated) {
-          const currentUser = await base44.auth.me();
-          setUser(currentUser);
-        }
-      } catch (error) {}
-      setIsLoading(false);
-    };
-    checkAuth();
-  }, []);
-
-  useEffect(() => {
-    const staticManifest = document.querySelector('link[rel="manifest"]:not([data-dynamic]):not([data-pwa])');
-    if (staticManifest) {
-      staticManifest.remove();
-    }
-  }, []);
-
-  const handleGetStarted = () => {
-    if (user) {
-      if (user.onboarding_completed) {
-        navigate(createPageUrl('VendorDashboard'));
-      } else {
-        navigate(createPageUrl('VendorOnboarding'));
-      }
-    } else {
-      base44.auth.redirectToLogin(`${window.location.origin}${createPageUrl('VendorOnboarding')}`);
-    }
-  };
-
-  const handlePackageSelect = (packageKey, isFree) => {
-    localStorage.setItem('selected_package', packageKey);
-    if (!user) {
-      base44.auth.redirectToLogin(`${window.location.origin}${createPageUrl('VendorOnboarding')}`);
-    } else {
-      navigate(createPageUrl('VendorOnboarding'));
-    }
-  };
-
-  const hero = {
-    ctaSecondaryText: platformSettings?.hero_cta_secondary_text || "Watch Demo",
-    stats: platformSettings?.hero_stats || [
-    { value: "0%", label: "Commission on every order" },
-    { value: "24 hrs", label: "Menu migrated from GloriaFood" },
-    { value: "30 days", label: "Free trial, no credit card" },
-    { value: "100%", label: "Payments to your own Square account" }]
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#046A38]"></div>
-      </div>);
-  }
-
-  return (
-    <div className="ed">
-      <LandingHeader
-        user={user}
-        onDashboard={() => navigate(createPageUrl('VendorDashboard'))}
-        onSignIn={() => base44.auth.redirectToLogin()}
-        onGetStarted={handleGetStarted} />
-      
-
-      {/* GloriaFood Shutdown Banner */}
-      
-
-
-
-
-
-
-
-
-
-
-      
-
-      <EditorialHero hero={hero} onGetStarted={handleGetStarted} />
-
-      {/* Vendor logos */}
-      <VendorLogos />
-
-      {/* No Setup Fee & Free Migration Banner */}
-      <div className="band" style={{ paddingTop: 56 }}>
-        <div className="nofee">
-          <CheckCircle className="w-6 h-6 text-[#046A38] flex-shrink-0" />
-          <b>NO Setup or Deployment Fee</b>
-          <span>We will help you migrate your whole data to OrderFlow without any fee.</span>
+  <section class="sec" id="why">
+    <div class="wrap">
+      <div class="shead ctr">
+        <span class="eyebrow ctr">The problem</span>
+        <h2>You do the cooking. The delivery apps take the profit.</h2>
+        <p class="lead">Every order through the aggregators hands away a slice of your margin \u2014 and the customer, their number, and any way to bring them back. On a Rs 800 order, that commission can be more than you made on the food. You're not running your restaurant; you're renting your customers.</p>
+      </div>
+      <div class="cmp">
+        <div class="bad">
+          <h3><span class="tag">The aggregators</span></h3>
+          <ul>
+            <li><span class="mk-x">\u2715</span><span>A commission skimmed from <b>every order</b> \u2014 often more than your profit on small tickets.</span></li>
+            <li><span class="mk-x">\u2715</span><span>Their customer, not yours \u2014 no numbers, no data, no way back.</span></li>
+            <li><span class="mk-x">\u2715</span><span>One logo in a crowded list, undercut by the shop next door.</span></li>
+            <li><span class="mk-x">\u2715</span><span>No loyalty, no marketing, no brand of your own.</span></li>
+          </ul>
+        </div>
+        <div class="good">
+          <h3><span class="tag">Your own app</span></h3>
+          <ul>
+            <li><span class="mk-v">\u2713</span><span><b>0% commission.</b> One flat yearly fee \u2014 you keep every rupee.</span></li>
+            <li><span class="mk-v">\u2713</span><span>Paid <b>straight to your account</b> \u2014 JazzCash, EasyPaisa, Raast, COD.</span></li>
+            <li><span class="mk-v">\u2713</span><span>Every customer and order history is <b>yours to keep</b> and market to.</span></li>
+            <li><span class="mk-v">\u2713</span><span>Loyalty, WhatsApp ordering and delivery \u2014 all under your name.</span></li>
+          </ul>
         </div>
       </div>
 
-      {/* Commission Savings Calculator */}
-      <section className="calc">
-        <CommissionCalculator onGetStarted={handleGetStarted} />
-      </section>
-
-      {/* Integrations Marquee */}
-      <IntegrationMarquee variant="editorial" />
-
-      <FeatureHighlights platformSettings={platformSettings} />
-
-      {/* Business Types Section */}
-      {platformSettings?.business_types && platformSettings.business_types.length > 0 &&
-      <section className="band">
-          <h2 className="sech">
-            {platformSettings.business_section_title || 'Built for Local Business'}
-          </h2>
-          <p className="sub-line">
-            {platformSettings.business_section_subtitle || 'From restaurants to cafes, we help food businesses grow'}
-          </p>
-          <div className="biz">
-            {platformSettings.business_types.map((business, i) =>
-          <div className="bc" key={i}>
-                <img src={business.image_url} alt={business.title} loading="lazy" />
-                <div>
-                  <h5>{business.title}</h5>
-                  <p>{business.description}</p>
-                </div>
-              </div>
-          )}
+      <div class="calc">
+        <div class="min0">
+          <span class="eyebrow">The real cost</span>
+          <h3>See what the aggregators take from you</h3>
+          <p class="fine">Slide your numbers. The commission you're giving away each year usually dwarfs a whole year of OrderFlow.</p>
+          <div class="field">
+            <label>Orders per month</label>
+            <div class="inrow"><input id="ord" type="range" min="50" max="3000" step="50" value="600"><span class="val" id="ordV">600</span></div>
           </div>
-        </section>
-      }
-
-      {/* TESTIMONIALS PLACEHOLDER — hidden until real, verifiable testimonials exist.
-              Do NOT ship invented quotes. When you have 3 real customers, flip the
-              flag below to `true` and fill the array (quote, restaurant, city, owner, logo). */}
-      {false &&
-      <section className="band">
-          <h2 className="sech">What restaurants say about OrderFlow</h2>
-          <div className="grid6">
-            {[
-            // { quote: '', restaurant: '', city: '', owner: '', logo: '' },
-          ].map((t, i) =>
-          <div className="card" key={i}>
-                {t.logo && <img src={t.logo} alt={t.restaurant} style={{ height: 32, width: 'auto' }} />}
-                <p style={{ fontStyle: 'italic' }}>"{t.quote}"</p>
-                <p><b>{t.owner}</b><br />{t.restaurant} — {t.city}</p>
-              </div>
-          )}
+          <div class="field">
+            <label>Average order value</label>
+            <div class="inrow"><input id="aov" type="range" min="300" max="5000" step="100" value="1200"><span class="val" id="aovV">Rs 1,200</span></div>
           </div>
-        </section>
-      }
-
-      {/* Data Ownership Section */}
-      {platformSettings?.data_cards && platformSettings.data_cards.length > 0 &&
-      <section className="band">
-          <span className="kick">Data Ownership</span>
-          <h2 className="sech">
-            {platformSettings.data_section_title || 'Your Data. Your Customers.'}
-          </h2>
-          <p className="sub-line">
-            {platformSettings.data_section_subtitle || 'Build your customer database'}
-          </p>
-          <div className="grid6">
-            {platformSettings.data_cards.map((card, i) => {
-            const iconMap = { Users, Star, MessageCircle, DollarSign, Package, TrendingUp, CheckCircle };
-            const CardIcon = iconMap[card.icon] || Users;
-            return (
-              <div className="card" key={i}>
-                  <CardIcon strokeWidth={1.6} />
-                  <h5>{card.title}</h5>
-                  <p>{card.description}</p>
-                </div>);
-
-          })}
-          </div>
-        </section>
-      }
-
-      {/* WhatsApp Section */}
-      {platformSettings?.whatsapp_features && platformSettings.whatsapp_features.length > 0 &&
-      <section className="band">
-          <span className="kick">WhatsApp Integration</span>
-          <h2 className="sech">
-            {platformSettings.whatsapp_section_title || 'Connect with WhatsApp'}
-          </h2>
-          <p className="sub-line">
-            {platformSettings.whatsapp_section_description || 'Instant customer communication'}
-          </p>
-          <div className="spread" style={{ alignItems: 'start' }}>
-            <div className="txt">
-              {platformSettings.whatsapp_features.map((feature, i) =>
-            <div key={i} style={{ display: 'flex', gap: 14, padding: '14px 0', borderBottom: '1px solid #E1EAE3' }}>
-                  <CheckCircle className="w-5 h-5 text-[#046A38] flex-shrink-0 mt-1" />
-                  <div>
-                    <h5 style={{ fontSize: 18, fontWeight: 700 }}>{feature.title}</h5>
-                    <p style={{ fontSize: 14, color: '#55655C', marginTop: 2 }}>{feature.description}</p>
-                  </div>
-                </div>
-            )}
-            </div>
-            {platformSettings.whatsapp_section_video &&
-          <div>
-                <video src={platformSettings.whatsapp_section_video} className="w-full" style={{ borderRadius: 22, border: '1px solid #E1EAE3', boxShadow: '0 24px 50px -24px rgba(27,36,48,.25)' }} autoPlay loop muted playsInline controls />
-              </div>
-          }
-          </div>
-        </section>
-      }
-
-      {/* Trust Badges Section */}
-      {platformSettings?.show_trust_badges && platformSettings?.trust_badges && platformSettings.trust_badges.length > 0 &&
-      <section className="band">
-          <h3 className="sech" style={{ fontSize: 28, marginBottom: 32 }}>
-            {platformSettings.trust_badges_title || 'Trusted By'}
-          </h3>
-          <div className="biz">
-            {platformSettings.trust_badges.map((badge, i) => {
-            const iconMap = { Store, Shield, Headphones, CheckCircle, Users, TrendingUp };
-            const BadgeIcon = iconMap[badge.icon] || Store;
-            return (
-              <div className="card" key={i} style={{ alignItems: 'center', textAlign: 'center' }}>
-                  <BadgeIcon strokeWidth={1.6} />
-                  <h5 style={{ fontSize: 16 }}>{badge.name}</h5>
-                </div>);
-
-          })}
-          </div>
-        </section>
-      }
-
-      {/* Trust & Support Section */}
-      {platformSettings?.show_support_section && platformSettings?.support_cards && platformSettings.support_cards.length > 0 &&
-      <section className="band">
-          <span className="kick">Trust &amp; Support</span>
-          <h2 className="sech">
-            {platformSettings.support_section_title || "We've Got Your Back"}
-          </h2>
-          <p className="sub-line">
-            {platformSettings.support_section_subtitle || 'Your success is our priority'}
-          </p>
-          <div className="steps">
-            {platformSettings.support_cards.map((card, i) => {
-            const iconMap = { Headphones, Clock, Shield, CheckCircle };
-            const CardIcon = iconMap[card.icon] || Headphones;
-            return (
-              <div className="card" key={i} style={{ alignItems: 'center', textAlign: 'center' }}>
-                  <CardIcon strokeWidth={1.6} />
-                  <h5 style={{ fontSize: 30, color: '#046A38', fontWeight: 800 }}>{card.value}</h5>
-                  <h5>{card.title}</h5>
-                  <p>{card.description}</p>
-                </div>);
-
-          })}
-          </div>
-        </section>
-      }
-
-      {/* How It Works */}
-      <section className="band">
-        <span className="kick">Simple Process</span>
-        <h2 className="sech" style={{ marginBottom: 40 }}>Launch in 3 Easy Steps</h2>
-        <div className="steps">
-          {HOW_IT_WORKS_STEPS.map((item, i) => {
-            const Icon = item.icon;
-            return (
-              <div className="card" key={i}>
-                <div className="num">STEP {item.step}</div>
-                <Icon strokeWidth={1.6} />
-                <h5>{item.title}</h5>
-                <p>{item.desc}</p>
-              </div>);
-
-          })}
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <EditorialPricing
-        platformSettings={platformSettings}
-        billingCycle={billingCycle}
-        setBillingCycle={setBillingCycle}
-        onSelect={handlePackageSelect} />
-      
-
-      {/* About OrderFlow */}
-      <section id="about" aria-label="About OrderFlow" className="band">
-        <span className="kick">About OrderFlow</span>
-        <h2 className="sech">
-          The All-in-One Restaurant Ordering Platform
-        </h2>
-        <p className="sub-line">
-          Everything you need to run, grow, and own your restaurant's digital presence — in one place.
-        </p>
-
-        <div className="grid6">
-          {ABOUT_CARDS.map((c) => {
-            const Icon = c.icon;
-            return (
-              <div className="card" key={c.title} style={c.span === 2 ? { gridColumn: 'span 2' } : undefined}>
-                <Icon strokeWidth={1.6} />
-                <h5>{c.title}</h5>
-                <p>{c.desc}</p>
-              </div>);
-
-          })}
-
-          {/* Integrations & Alternatives */}
-          <div className="card" style={{ gridColumn: 'span 3' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Settings strokeWidth={1.6} />
-              <h5 style={{ fontSize: 20 }}>Integrations &amp; Alternatives</h5>
-            </div>
-            <div className="steps" style={{ gridTemplateColumns: '1fr 1fr' }}>
-              <div>
-                <p style={{ fontWeight: 700, color: '#0E1F16', marginBottom: 6 }}>Integrations</p>
-                <p>
-                  Live today: <strong>Stripe</strong>, <strong>PayPal</strong>, <strong>WhatsApp Business API</strong> and <strong>Google Maps</strong>.
-                </p>
-              </div>
-              <div>
-                <p style={{ fontWeight: 700, color: '#0E1F16', marginBottom: 6 }}>Alternatives</p>
-                <p>
-                  A modern alternative to <Link to="/gloriafood-alternative" style={ALT_LINK}>GloriaFood</Link> (shutting down April 2027), <Link to="/compare/orderflow-vs-ordrz-pk" style={ALT_LINK}>Ordrz.pk</Link>, <Link to="/compare/orderflow-vs-onlineorder-pk" style={ALT_LINK}>onlineorder.pk</Link>, <Link to="/compare/orderflow-vs-olo" style={ALT_LINK}>Olo</Link>, <Link to="/compare/orderflow-vs-menufly" style={ALT_LINK}>Menufly</Link>, <Link to="/compare/orderflow-vs-sociavore" style={ALT_LINK}>Sociavore</Link>, <Link to="/compare/orderflow-vs-eatapp" style={ALT_LINK}>Eatapp</Link> and <Link to="/compare/orderflow-vs-better-resto" style={ALT_LINK}>Better Resto</Link> — try OrderFlow with a 30-day free trial.
-                </p>
-              </div>
-            </div>
+          <div class="field">
+            <label>Aggregator commission</label>
+            <div class="inrow"><input id="com" type="range" min="10" max="35" step="1" value="25"><span class="val" id="comV">25%</span></div>
           </div>
         </div>
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" className="faqw">
-        <h2 className="sech" style={{ marginBottom: 40 }}>Common Questions</h2>
-        <FaqAccordion items={platformSettings?.faq_list || FALLBACK_FAQS} />
-      </section>
-
-      {/* Support Center Section */}
-      <section className="help">
-        <span className="kick">We're Here to Help</span>
-        <h2 className="sech">Need Assistance?</h2>
-        <p className="sub-line">
-          Our comprehensive support center has everything you need to get the most out of OrderFlow
-        </p>
-        <div className="grid3">
-          {[
-          { icon: BookOpen, title: 'Step-by-Step Guides', desc: 'Learn how to use every feature with detailed tutorials' },
-          { icon: HelpCircle, title: 'Troubleshooting', desc: 'Find quick solutions to common issues and error messages' },
-          { icon: Mail, title: 'Direct founder support', desc: 'Most replies within a few hours — no ticket queue, no offshore call centre.' }].
-          map((card, i) => {
-            const Icon = card.icon;
-            return (
-              <div className="card" key={i} style={{ alignItems: 'center', textAlign: 'center' }}>
-                <Icon strokeWidth={1.6} />
-                <h5>{card.title}</h5>
-                <p>{card.desc}</p>
-              </div>);
-
-          })}
+        <div class="min0">
+          <div class="out">
+            <div class="row"><span class="k">Lost to commission / year</span><span class="v loss" id="loss">Rs 0</span></div>
+            <div class="row"><span class="k">You keep with OrderFlow</span><span class="v keep" id="keep">Rs 0</span></div>
+            <div class="row"><span class="k">OrderFlow All-in-One / year</span><span class="v">Rs 35,000</span></div>
+          </div>
+          <p class="payoff" id="payoff"></p>
         </div>
-        <div style={{ textAlign: 'center' }}>
-          <button
-            type="button"
-            className="btn pri"
-            onClick={() => navigate(createPageUrl('SupportCenter'))}>
-            <HelpCircle className="w-4 h-4" />
-            Visit Support Center
-            <ArrowRight className="w-4 h-4" />
-          </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="features" style="background:var(--surface);border-block:1px solid var(--line)">
+    <div class="wrap">
+      <div class="shead ctr">
+        <span class="eyebrow ctr">The solution</span>
+        <h2>Your own system \u2014 everything the aggregators won't give you</h2>
+        <p class="lead">One platform, under your brand, from the customer's first tap to the kitchen, the rider and the FBR invoice. You keep the customer, you keep the data, and you keep 100% of the money.</p>
+      </div>
+
+      <div class="fcat">
+        <div class="fcat-h"><span class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 18h6"/></svg></span><div><div class="cn">01 \u00b7 Storefront</div><h3>Ordering &amp; storefront</h3></div></div>
+        <div class="fgrid">
+          <div class="fitem"><h4>Online Ordering</h4><p>Pickup, delivery and dine-in with real-time tracking and WhatsApp checkout built in.</p></div>
+          <div class="fitem"><h4>Mobile App (PWA)</h4><p>A branded app customers install from your link \u2014 works offline, feels native, carries your brand.</p></div>
+          <div class="fitem"><h4>iOS / Android App</h4><p>Publish native apps to the App Store and Google Play under your restaurant's name.</p></div>
+          <div class="fitem"><h4>Design Studio</h4><p>Colours, fonts, layouts and templates you control \u2014 design your app without code.</p></div>
+          <div class="fitem"><h4>Digital Menu &amp; QR</h4><p>Beautiful QR menus customers scan to browse and order instantly.</p></div>
+          <div class="fitem"><h4>TableSide Ordering</h4><p>A QR on every table \u2014 guests browse, order and pay from their phone.</p></div>
+          <div class="fitem"><h4>Kiosk Ordering</h4><p>Self-service kiosk mode lets customers place and pay for their own orders on-screen.</p></div>
+          <div class="fitem"><h4>WhatsApp Ordering</h4><p>Customers browse, order and check out entirely over WhatsApp \u2014 no download needed.</p></div>
         </div>
-      </section>
+      </div>
 
-      {/* CTA */}
-      <section className="close">
-        <img src="https://media.base44.com/images/public/694db571cf9dcb239e37fc90/d5235021e_generated_0f8eb536.jpg" alt="Chef plating a dish at a restaurant pass" />
-        <div className="in">
-          <h2>{platformSettings?.cta_title || 'Ready to Launch Your App?'}</h2>
-          <p>{platformSettings?.cta_description || 'Built for independent restaurants across Canada and Pakistan. Start free — no credit card, no contract.'}</p>
-          <button type="button" className="btn pri" onClick={handleGetStarted}>
-            {platformSettings?.cta_button_text || 'Start Free Trial'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
+      <div class="fcat">
+        <div class="fcat-h"><span class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><div><div class="cn">02 \u00b7 Counter</div><h3>Point of sale &amp; kitchen</h3></div></div>
+        <div class="fgrid">
+          <div class="fitem"><h4>POS System</h4><p>Ring up counter sales fast, with barcode scanning and receipt printing.</p></div>
+          <div class="fitem"><h4>FBR-Integrated POS &amp; Tax Invoicing</h4><p>FBR-certified real-time digital invoicing \u2014 each vendor files under its own credentials. Provincial authorities supported too (PRA Punjab, with SRB, KPRA, BRA to follow).</p></div>
+          <div class="fitem"><h4>Kitchen Display</h4><p>Route tickets to the right kitchen sections and track prep status in real time.</p></div>
+          <div class="fitem"><h4>Token Management &amp; Display</h4><p>Auto-generate order tokens and show a live queue display for pickup and counter.</p></div>
+          <div class="fitem"><h4>Table Management</h4><p>Manage tables, assign staff and turn tables faster with live status tracking.</p></div>
         </div>
-      </section>
+      </div>
 
-      <LandingFooter platformSettings={platformSettings} />
+      <div class="fcat">
+        <div class="fcat-h"><span class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h18v10H3z"/><circle cx="12" cy="12" r="2.5"/></svg></span><div><div class="cn">03 \u00b7 Money</div><h3>Payments &amp; finance</h3></div></div>
+        <div class="fgrid">
+          <div class="fitem"><h4>Zero Commission</h4><p>0% on every order \u2014 payments go straight into your own account.</p></div>
+          <div class="fitem"><h4>Local Payment Rails</h4><p>JazzCash, EasyPaisa, Raast, bank transfer and cash on delivery \u2014 plus PayFast for automated cards.</p></div>
+          <div class="fitem"><h4>Invoicing &amp; Accounting</h4><p>Generate invoices, track income and expenses, and export financial reports.</p></div>
+          <div class="fitem"><h4>Gift Cards</h4><p>Issue, track and redeem digital gift cards customers apply at checkout.</p></div>
+          <div class="fitem"><h4>Rider Cash Reconciliation</h4><p>Track cash collected by riders and reconcile against orders effortlessly.</p></div>
+        </div>
+      </div>
 
-      {/* Floating Support Assistant Button */}
-      <Link to="/SupportAssistant" className="fab">
-        <MessageCircle className="w-4 h-4" />
-        <span className="hidden sm:inline">Support Assistant</span>
-      </Link>
-    </div>);
+      <div class="fcat">
+        <div class="fcat-h"><span class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0114 0v2"/></svg></span><div><div class="cn">04 \u00b7 Growth</div><h3>Growth &amp; loyalty</h3></div></div>
+        <div class="fgrid">
+          <div class="fitem"><h4>Loyalty Program</h4><p>Reward repeat customers with points, tiers and redeemable rewards \u2014 live on their phone.</p></div>
+          <div class="fitem"><h4>Customer CRM</h4><p>Build customer profiles, track order history and grow repeat business.</p></div>
+          <div class="fitem"><h4>Marketing</h4><p>Run WhatsApp campaigns, coupons and promotions to drive repeat orders.</p></div>
+          <div class="fitem"><h4>Coupons &amp; Promos</h4><p>Create discount codes, percentage deals and limited-time promotions.</p></div>
+          <div class="fitem"><h4>Customer Reviews</h4><p>Collect ratings and reviews to build trust and improve your service.</p></div>
+        </div>
+      </div>
+
+      <div class="fcat">
+        <div class="fcat-h"><span class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 4-6"/></svg></span><div><div class="cn">05 \u00b7 Control</div><h3>Operations &amp; insight</h3></div></div>
+        <div class="fgrid">
+          <div class="fitem"><h4>Vendor Dashboard</h4><p>Run the whole restaurant from one dashboard \u2014 orders, menu, staff, delivery, analytics.</p></div>
+          <div class="fitem"><h4>Analytics &amp; Reports</h4><p>Insights into sales, popular items, peak hours and customer behaviour.</p></div>
+          <div class="fitem"><h4>Inventory Management</h4><p>Track stock, get low-stock alerts and auto-generate purchase orders.</p></div>
+          <div class="fitem"><h4>Staff Management</h4><p>Roles, shifts, GPS clock-in attendance and payroll.</p></div>
+          <div class="fitem"><h4>Integrations</h4><p>WhatsApp, Google Maps, Google Drive and Firebase push \u2014 plus local payment rails.</p></div>
+        </div>
+      </div>
+
+      <div class="fcat">
+        <div class="fcat-h"><span class="ci"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11l2-6h14l2 6"/><path d="M5 11v8h14v-8"/><circle cx="8.5" cy="19" r="1.5"/><circle cx="15.5" cy="19" r="1.5"/></svg></span><div><div class="cn">06 \u00b7 Delivery</div><h3>Delivery</h3></div></div>
+        <div class="fgrid">
+          <div class="fitem"><h4>Delivery Management</h4><p>Assign riders, track deliveries live and calculate fees by distance or zone. Bykea &amp; pandago built in.</p></div>
+          <div class="fitem"><h4>Delivery Zones</h4><p>Define delivery areas by radius or custom polygon, with dynamic fee rules.</p></div>
+          <div class="fitem"><h4>Your Own Riders</h4><p>Run your own delivery team alongside Bykea and pandago, with cash-on-delivery handling.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" style="padding-bottom:0">
+    <div class="wrap">
+      <div class="spot">
+        <div class="spot-t">
+          <span class="eyebrow">A world first</span>
+          <h3>Your customer's phone becomes the display</h3>
+          <p>With the integrated POS, the order and the customer's loyalty points update live on their own phone as they pay \u2014 turning every checkout into a reason to come back.</p>
+        </div>
+        <div class="spot-v">
+          <div class="loyal">
+            <div class="lab">Your points</div>
+            <div class="pts">1,240</div>
+            <div class="add">+195 added just now</div>
+            <div class="bar"><b></b></div>
+            <div class="nx">55 points to your next reward</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="shead ctr">
+        <span class="eyebrow ctr">Done for you</span>
+        <h2>Live the same day \u2014 you don't lift a finger</h2>
+        <p class="lead">No menus to type, no photos to upload. Send us what you have and we build the whole thing, free.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><span class="sn">01</span><h4>Send your menu</h4><p>A photo, a PDF, or just your Foodpanda page \u2014 whatever you have. We take it from there.</p></div>
+        <div class="step"><span class="sn">02</span><h4>We build it, free</h4><p>Your branded app, website and menu \u2014 designed, loaded and ready, usually the same day.</p></div>
+        <div class="step"><span class="sn">03</span><h4>Share &amp; earn</h4><p>Post your link on WhatsApp and Instagram. Orders come in, and you keep 100%.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap sec band-in" style="padding-block:clamp(56px,7vw,96px)">
+      <div>
+        <span class="eyebrow">Built for compliance</span>
+        <h2>FBR-certified, and ready for your province</h2>
+        <p class="lead">OrderFlow is one of the few restaurant platforms with real-time FBR Digital Invoicing built in \u2014 each vendor filing under its own credentials \u2014 with provincial tax authorities (PRA Punjab next, then SRB, KPRA, BRA) on the roadmap. Stay compliant without a second system.</p>
+      </div>
+      <div class="seal">
+        <div>
+          <div class="st">Certified</div>
+          <div class="bg">FBR</div>
+          <div class="sm">Real-time digital invoicing, per vendor</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="pricing">
+    <div class="wrap">
+      <div class="shead ctr">
+        <span class="eyebrow ctr">Honest pricing</span>
+        <h2>One flat fee. No commission, ever.</h2>
+        <p class="lead">Free done-for-you setup. Live the same day. Cancel anytime.</p>
+      </div>
+      <div class="tiers">
+        <div class="tier">
+          <div class="tn">Starter</div>
+          <div class="tdesc">Home kitchens, food carts &amp; new restaurants</div>
+          <div class="tp"><span class="amt">PKR 15,000</span><span class="per">/ year</span></div>
+          <ul>
+            <li><span class="mk-v">\u2713</span>Branded app (PWA + Play Store)</li>
+            <li><span class="mk-v">\u2713</span>WhatsApp ordering</li>
+            <li><span class="mk-v">\u2713</span>Design Studio</li>
+            <li><span class="mk-v">\u2713</span>0% commission</li>
+          </ul>
+          <a class="btn btn-ghost" href="/VendorOnboarding">Get started</a>
+        </div>
+        <div class="tier pop">
+          <div class="tn">Standard</div>
+          <div class="tdesc">Growing restaurants that want it all</div>
+          <div class="tp"><span class="amt">PKR 25,000</span><span class="per">/ year</span></div>
+          <ul>
+            <li><span class="mk-v">\u2713</span>Everything in Starter</li>
+            <li><span class="mk-v">\u2713</span>Your own website + app</li>
+            <li><span class="mk-v">\u2713</span>JazzCash, EasyPaisa, Raast &amp; COD</li>
+            <li><span class="mk-v">\u2713</span>Loyalty, gift cards &amp; coupons</li>
+            <li><span class="mk-v">\u2713</span>Bykea &amp; pandago delivery</li>
+          </ul>
+          <a class="btn btn-gold" href="https://wa.me/923006722673" target="_blank" rel="noopener">Start on WhatsApp</a>
+        </div>
+        <div class="tier">
+          <div class="tn">All-in-One</div>
+          <div class="tdesc">Full stack \u2014 POS, FBR &amp; marketing</div>
+          <div class="tp"><span class="amt">PKR 35,000</span><span class="per">/ year</span></div>
+          <ul>
+            <li><span class="mk-v">\u2713</span>Everything in Standard</li>
+            <li><span class="mk-v">\u2713</span>POS with live customer display</li>
+            <li><span class="mk-v">\u2713</span>FBR-integrated invoicing</li>
+            <li><span class="mk-v">\u2713</span>WhatsApp marketing</li>
+            <li><span class="mk-v">\u2713</span>Priority support</li>
+          </ul>
+          <a class="btn btn-ghost" href="/VendorOnboarding">Get started</a>
+        </div>
+      </div>
+      <div class="chain">
+        <div class="min0"><h4>Running a chain or multi-brand group?</h4><p>One app across every branch, one loyalty wallet chain-wide, a central HQ dashboard.</p></div>
+        <a class="btn btn-ink" href="https://wa.me/923006722673" target="_blank" rel="noopener">Talk to us</a>
+      </div>
+
+      <div class="count">
+        <span class="eyebrow">Launch offer</span>
+        <h3>Onboard this month and we build everything free</h3>
+        <div class="cd" id="cd">
+          <div class="u"><div class="d" id="cd-d">00</div><div class="ul">Days</div></div>
+          <div class="u"><div class="d" id="cd-h">00</div><div class="ul">Hours</div></div>
+          <div class="u"><div class="d" id="cd-m">00</div><div class="ul">Mins</div></div>
+          <div class="u"><div class="d" id="cd-s">00</div><div class="ul">Secs</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" style="background:var(--surface);border-block:1px solid var(--line)">
+    <div class="wrap">
+      <div class="shead ctr"><span class="eyebrow ctr">Questions</span><h2>Everything you're wondering</h2></div>
+      <div class="faq">
+        <details open><summary>How much commission does OrderFlow take?</summary><p>Zero. You pay a flat yearly fee and keep 100% of every order \u2014 payments go straight into your own account.</p></details>
+        <details><summary>Which payment methods are supported?</summary><p>JazzCash, EasyPaisa, Raast, bank transfer and cash on delivery \u2014 plus PayFast for automated card/wallet payments. Customers pay you directly and you confirm from your dashboard.</p></details>
+        <details><summary>Do you set up my menu?</summary><p>Yes \u2014 we build your full menu for you, free, from whatever you send us (even your Foodpanda page), and your app can be live the same day.</p></details>
+        <details><summary>Is there a free trial?</summary><p>Yes. Paid plans come with a 30-day free trial \u2014 no card required. Yearly subscriptions also include a free custom domain.</p></details>
+        <details><summary>Can customers order on WhatsApp?</summary><p>Yes. Customers can browse your menu and place their order entirely over WhatsApp \u2014 it lands in your dashboard as a pending order.</p></details>
+        <details><summary>Does OrderFlow include a POS?</summary><p>Yes. The All-in-One package includes a POS with counter sales, barcode scanning, receipt printing, and FBR-integrated tax invoicing.</p></details>
+        <details><summary>Do you support delivery?</summary><p>Yes \u2014 delivery dispatch through Bykea and pandago, plus your own riders, live tracking, delivery zones by radius or polygon, and cash on delivery.</p></details>
+        <details><summary>Can I build a mobile app for my restaurant?</summary><p>Yes. Standard and above include an installable PWA; All-in-One also supports publishing native Android/iOS apps under your own brand.</p></details>
+        <details><summary>Can I run more than one branch?</summary><p>Yes. One app covers every branch, customers pick their location, and one loyalty wallet works across them all.</p></details>
+        <details><summary>Can I cancel anytime?</summary><p>Yes \u2014 cancel anytime with no hidden fees. You keep access to the end of your billing period and can always export your data.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="demo">
+    <div class="final">
+      <span class="eyebrow">Your move</span>
+      <h2>Your app can be live before tonight's dinner rush</h2>
+      <p>Send us your menu on WhatsApp now. We build everything for you free, you're live the same day, and you start keeping 100% of every order \u2014 no card, no commitment, cancel anytime.</p>
+      <div class="hero-cta">
+        <a class="btn btn-gold btn-lg" href="https://wa.me/923006722673?text=Hi%20OrderFlow%2C%20I%27d%20like%20to%20launch%20my%20app" target="_blank" rel="noopener">
+          <svg class="wa-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.87 11.87 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 018.413 3.488 11.82 11.82 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24z"/></svg>
+          Start on WhatsApp
+        </a>
+        <a class="btn btn-ghost btn-lg" style="color:#eadfbf;border-color:rgba(211,173,88,.5)" href="/VendorOnboarding">Get started yourself</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="fbrand">
+        <a class="brand" href="#top"><span class="mk">\u25C6</span>OrderFlow</a>
+        <p class="fd">Empowering restaurants with their own branded ordering app, website and POS \u2014 0% commission.</p>
+        <div class="fcontact">
+          <a href="https://wa.me/923006722673" target="_blank" rel="noopener">WhatsApp \u00b7 0300 6722673</a>
+          <a href="mailto:info@orderz.pk">info@orderz.pk</a>
+        </div>
+      </div>
+      <div class="fcol">
+        <h5>Product</h5>
+        <a href="/Features">Features</a>
+        <a href="/Pricing">Pricing</a>
+        <a href="/lifetime-subscription">Lifetime subscription</a>
+        <a href="/gloriafood-alternative">Switch from GloriaFood</a>
+        <a href="/ComparisonPage">All comparisons</a>
+        <a href="/AppDownloads">App downloads</a>
+      </div>
+      <div class="fcol">
+        <h5>Solutions</h5>
+        <a href="/canada">Canada</a>
+        <a href="/pakistan">Pakistan</a>
+        <a href="/CaseStudyRestaurant">Case study \u2014 Restaurant</a>
+        <a href="/CaseStudyCafe">Case study \u2014 Cafe</a>
+        <a href="/CaseStudyHomeChef">Case study \u2014 Home chef</a>
+        <a href="/CaseStudyFoodTruck">Case study \u2014 Food truck</a>
+      </div>
+      <div class="fcol">
+        <h5>Comparisons</h5>
+        <a href="/compare/orderflow-vs-better-resto">OrderFlow vs Better Resto</a>
+        <a href="/compare/orderflow-vs-eatapp">OrderFlow vs Eatapp</a>
+        <a href="/compare/orderflow-vs-sociavore">OrderFlow vs Sociavore</a>
+        <a href="/compare/orderflow-vs-ordrz-pk">OrderFlow vs Ordrz.pk</a>
+        <a href="/compare/orderflow-vs-onlineorder-pk">OrderFlow vs onlineorder.pk</a>
+        <a href="/compare/orderflow-vs-restolab">OrderFlow vs Restolab</a>
+        <a href="/compare/orderflow-vs-owner">OrderFlow vs Owner.com</a>
+        <a href="/compare/orderflow-vs-olo">OrderFlow vs Olo.com</a>
+        <a href="/compare/orderflow-vs-menufly">OrderFlow vs Menufly</a>
+        <a href="/compare/orderflow-vs-square">OrderFlow vs Square</a>
+      </div>
+      <div class="fcol">
+        <h5>Company</h5>
+        <a href="/About">About</a>
+        <a href="/FAQ">FAQ</a>
+        <a href="/SupportCenter">Support Center</a>
+        <a href="/SupportAssistant">Support Assistant</a>
+      </div>
+      <div class="fcol">
+        <h5>Legal</h5>
+        <a href="/TermsAndConditions">Terms &amp; Conditions</a>
+        <a href="/PrivacyPolicy">Privacy Policy</a>
+        <a href="/AccountDeletion">Account Deletion</a>
+        <a href="/PCICompliance">PCI Compliance</a>
+      </div>
+    </div>
+    <div class="foot-b"><span>\u00a9 2027 OrderFlow. All rights reserved.</span><span>OrderFlow is at orderz.pk</span></div>
+  </div>
+</footer>
+`;
+
+export default function Home() {
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const q = (sel) => root.querySelector(sel);
+
+    // Smooth-scroll for in-page hash links
+    const onClick = (e) => {
+      const a = e.target.closest('a[href^="#"]');
+      if (!a) return;
+      const id = a.getAttribute('href');
+      if (!id || id.length < 2) return;
+      const el = root.querySelector(id);
+      if (!el) return;
+      e.preventDefault();
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    root.addEventListener('click', onClick);
+
+    // Commission calculator
+    const ord = q('#ord'), aov = q('#aov'), com = q('#com');
+    const PKR = (n) => 'Rs ' + Math.round(n).toLocaleString('en-PK');
+    const PLAN = 35000;
+    const calc = () => {
+      if (!ord) return;
+      const o = +ord.value, a = +aov.value, c = +com.value / 100;
+      q('#ordV').textContent = o.toLocaleString('en-PK');
+      q('#aovV').textContent = PKR(a);
+      q('#comV').textContent = com.value + '%';
+      const yearly = o * a * 12, loss = yearly * c;
+      q('#loss').textContent = PKR(loss);
+      q('#keep').textContent = PKR(yearly);
+      const days = PLAN / (loss / 365);
+      q('#payoff').innerHTML = loss <= PLAN
+        ? 'OrderFlow costs less than a year of what you lose to commission.'
+        : 'You lose <b>' + (loss / PLAN).toFixed(1) + '\u00d7</b> the price of OrderFlow to commission every year \u2014 it pays for itself in about <b>' + Math.max(1, Math.round(days)) + ' days</b>.';
+    };
+    [ord, aov, com].forEach((el) => el && el.addEventListener('input', calc));
+    calc();
+
+    // Launch-offer countdown (to the first of next month)
+    const target = new Date();
+    target.setMonth(target.getMonth() + 1, 1);
+    target.setHours(0, 0, 0, 0);
+    const pad = (n) => String(n).padStart(2, '0');
+    const tick = () => {
+      if (!q('#cd-d')) return;
+      const s = Math.max(0, Math.floor((target - new Date()) / 1000));
+      q('#cd-d').textContent = pad(Math.floor(s / 86400));
+      q('#cd-h').textContent = pad(Math.floor((s % 86400) / 3600));
+      q('#cd-m').textContent = pad(Math.floor((s % 3600) / 60));
+      q('#cd-s').textContent = pad(s % 60);
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+
+    return () => {
+      root.removeEventListener('click', onClick);
+      [ord, aov, com].forEach((el) => el && el.removeEventListener('input', calc));
+      clearInterval(iv);
+    };
+  }, []);
+
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <div className="ofp" ref={rootRef} dangerouslySetInnerHTML={{ __html: MARKUP }} />
+    </>
+  );
 }
