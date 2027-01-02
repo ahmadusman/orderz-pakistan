@@ -85,6 +85,7 @@ const CSS = `
 .ofp .hero-visual{justify-self:center;position:relative;width:min(290px,76vw)}
 .ofp .hp{position:relative;width:100%;aspect-ratio:290/590;background:#0b0905;border:1px solid rgba(211,173,88,.38);border-radius:40px;padding:12px;box-shadow:0 44px 90px -34px rgba(0,0,0,.85)}
 .ofp .hp .scr{height:100%;border-radius:30px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column}
+.ofp .hp .appvid{width:100%;height:100%;object-fit:cover;display:block;background:#0b0905}
 .ofp .hp .sh{padding:30px 16px 16px;background:linear-gradient(160deg,#22351f,#0c1f14);color:#eadfbf}
 .ofp .hp .sh .e{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-soft)}
 .ofp .hp .sh .n{font-family:var(--disp);font-size:20px;color:#fff;margin-top:3px}
@@ -285,13 +286,7 @@ const MARKUP = `
         <div class="hfloat b">\u2605 +145 points</div>
         <div class="hp">
           <div class="scr">
-            <div class="sh"><div class="e">Your brand \u00b7 Rahim Yar Khan</div><div class="n">Caf\u00e9 d'bono</div></div>
-            <div class="sb">
-              <div class="it"><span class="th"></span><div class="min0"><div class="nm">Chicken Tikka Pizza</div><div class="pr">Rs 1,150</div></div><span class="pl">+</span></div>
-              <div class="it"><span class="th"></span><div class="min0"><div class="nm">Loaded Fries</div><div class="pr">Rs 450</div></div><span class="pl">+</span></div>
-              <div class="it"><span class="th"></span><div class="min0"><div class="nm">Cold Coffee</div><div class="pr">Rs 350</div></div><span class="pl">+</span></div>
-              <div class="pts"><b>195</b>&nbsp;points earned on this order</div>
-            </div>
+            <video class="appvid" autoplay muted loop playsinline preload="metadata" poster="https://res.cloudinary.com/swzqa4hl/video/upload/so_0/v1798897869/orderflow-app-demo.jpg"><source src="https://res.cloudinary.com/swzqa4hl/video/upload/v1798897869/orderflow-app-demo.mp4" type="video/mp4"></video>
           </div>
         </div>
       </div>
