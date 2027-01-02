@@ -162,6 +162,8 @@ const CSS = `
 .ofp .fitem h4{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:9px}
 .ofp .fitem h4::before{content:"\\25C6";color:var(--gold);font-size:8px}
 .ofp .fitem p{margin-top:9px;font-size:13.5px;color:var(--muted);line-height:1.55}
+.ofp .posdemo{margin-top:48px;max-width:1040px;margin-inline:auto;border-radius:12px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:var(--shadow-lift);background:#14110c}
+.ofp .posvid{width:100%;height:auto;display:block}
 .ofp .spot{margin-top:52px;background:var(--ink);color:var(--paper);border-radius:6px;overflow:hidden;display:grid;grid-template-columns:1fr;box-shadow:var(--shadow)}
 @media(min-width:820px){.ofp .spot{grid-template-columns:1.05fr .95fr;align-items:center}}
 .ofp .spot-t{padding:clamp(30px,4vw,54px)}
@@ -446,6 +448,19 @@ const MARKUP = `
           <div class="fitem"><h4>Delivery Zones</h4><p>Define delivery areas by radius or custom polygon, with dynamic fee rules.</p></div>
           <div class="fitem"><h4>Your Own Riders</h4><p>Run your own delivery team alongside Bykea and pandago, with cash-on-delivery handling.</p></div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="pos">
+    <div class="wrap">
+      <div class="shead ctr">
+        <span class="eyebrow ctr">See it in action</span>
+        <h2>Your counter, start to finish</h2>
+        <p class="lead">From opening the till to the customer watching their points land on their own phone \u2014 the whole POS flow, on one screen.</p>
+      </div>
+      <div class="posdemo">
+        <video class="posvid" autoplay muted loop playsinline preload="metadata" poster="https://res.cloudinary.com/swzqa4hl/video/upload/so_0/v1798900603/orderflow-pos-demo.jpg"><source src="https://res.cloudinary.com/swzqa4hl/video/upload/v1798900603/orderflow-pos-demo.mp4" type="video/mp4"></video>
       </div>
     </div>
   </section>
