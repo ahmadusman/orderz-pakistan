@@ -460,7 +460,20 @@ const MARKUP = `
         <p class="lead">From opening the till to the customer watching their points land on their own phone \u2014 the whole POS flow, on one screen.</p>
       </div>
       <div class="posdemo">
-        <video class="posvid" autoplay muted loop playsinline preload="metadata" poster="https://res.cloudinary.com/swzqa4hl/video/upload/so_0/v1798900603/orderflow-pos-demo.jpg"><source src="https://res.cloudinary.com/swzqa4hl/video/upload/v1798900603/orderflow-pos-demo.mp4" type="video/mp4"></video>
+        <video class="posvid" autoplay muted loop playsinline preload="metadata" poster="https://res.cloudinary.com/swzqa4hl/video/upload/so_0/v1798902700/orderflow-pos-demo_1.jpg"><source src="https://res.cloudinary.com/swzqa4hl/video/upload/v1798902700/orderflow-pos-demo_1.mp4" type="video/mp4"></video>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="kitchen" style="padding-top:0">
+    <div class="wrap">
+      <div class="shead ctr">
+        <span class="eyebrow ctr">In the kitchen</span>
+        <h2>Orders flow straight to the line</h2>
+        <p class="lead">New orders hit the Kitchen Display instantly \u2014 your team marks each item ready and bumps the ticket when it's done. No paper tickets, no missed orders.</p>
+      </div>
+      <div class="posdemo">
+        <video class="posvid" autoplay muted loop playsinline preload="metadata" poster="https://res.cloudinary.com/swzqa4hl/video/upload/so_0/v1798903984/orderflow-kitchen-demo.jpg"><source src="https://res.cloudinary.com/swzqa4hl/video/upload/v1798903984/orderflow-kitchen-demo.mp4" type="video/mp4"></video>
       </div>
     </div>
   </section>
