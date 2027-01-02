@@ -56,6 +56,8 @@ const CSS = `
 .ofp .nav-in{display:flex;align-items:center;justify-content:space-between;height:72px;gap:18px}
 .ofp .brand{display:flex;align-items:center;gap:11px;font-family:var(--disp);font-weight:600;font-size:22px;color:var(--ink);letter-spacing:-.01em}
 .ofp .brand .mk{width:34px;height:34px;border:1px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-size:16px;border-radius:2px;background:var(--gold-bg)}
+.ofp .logobox{background:var(--ink);border-radius:8px;padding:6px 11px;display:inline-flex;align-items:center}
+.ofp .logobox img{height:26px;width:auto;display:block}
 .ofp .nlinks{display:none;align-items:center;gap:30px}
 .ofp .nlinks a{font-size:14px;color:var(--body);font-weight:500;position:relative}
 .ofp .nlinks a:hover{color:var(--gold)}
@@ -247,7 +249,7 @@ const MARKUP = `
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="#top"><span class="mk">\u25C6</span>OrderFlow</a>
+    <a class="brand" href="#top"><span class="logobox"><img src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png" alt="OrderFlow"/></span></a>
     <nav class="nlinks">
       <a href="#why">Why us</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
     </nav>
@@ -609,7 +611,7 @@ const MARKUP = `
   <div class="wrap">
     <div class="foot">
       <div class="fbrand">
-        <a class="brand" href="#top"><span class="mk">\u25C6</span>OrderFlow</a>
+        <a class="brand" href="#top"><span class="logobox"><img src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/694db571cf9dcb239e37fc90/de48dd8d8_Gemini_Generated_Image_soeowosoeowosoeo1.png" alt="OrderFlow"/></span></a>
         <p class="fd">Empowering restaurants with their own branded ordering app, website and POS \u2014 0% commission.</p>
         <div class="fcontact">
           <a href="https://wa.me/923006722673" target="_blank" rel="noopener">WhatsApp \u00b7 0300 6722673</a>
